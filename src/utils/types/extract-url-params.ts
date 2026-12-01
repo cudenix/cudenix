@@ -1,4 +1,3 @@
-import type { NormalizePathSeparators } from "@/utils/types/normalize-path-separators";
 import type { Prettify } from "@/utils/types/prettify";
 
 export type ExtractUrlParams<
@@ -7,7 +6,7 @@ export type ExtractUrlParams<
 	Accumulated extends Record<string, string | string[] | undefined> =
 		NonNullable<unknown>,
 > = Path extends `${string}:${string}` | `${string}...${string}`
-	? CollectParams<`/${NormalizePathSeparators<Path>}`, Accumulated>
+	? CollectParams<`/${Path}`, Accumulated>
 	: Accumulated;
 
 type AppendParam<
@@ -17,10 +16,10 @@ type AppendParam<
 > = Param extends `${infer Name}?`
 	? keyof Accumulated & Name extends never
 		? Accumulated & Partial<Record<Name, undefined | Value>>
-		: Override<Accumulated, Param, Value>
+		: never
 	: keyof Accumulated & Param extends never
 		? Accumulated & Record<Param, Value>
-		: Override<Accumulated, Param, Value>;
+		: never;
 
 type CaptureParam<
 	Tail extends string,

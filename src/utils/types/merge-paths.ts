@@ -1,17 +1,18 @@
-import type { NormalizePathSeparators } from "@/utils/types/normalize-path-separators";
-
 export type MergePaths<
 	Prefix extends `/${string}`,
 	Path extends `/${string}`,
 > = Prefix extends unknown
 	? Path extends unknown
 		? Prefix extends "/"
-			? Normalize<Path>
+			? NormalizePath<Path>
 			: Path extends "/"
-				? Normalize<Prefix>
-				: JoinNormalized<Normalize<Prefix>, Normalize<Path>>
+				? NormalizePrefix<Prefix>
+				: JoinNormalized<NormalizePrefix<Prefix>, NormalizePath<Path>>
 		: never
 	: never;
+
+export type NormalizePrefix<Prefix extends `/${string}`> =
+	`/${NormalizePrefixBody<Prefix>}`;
 
 type CollapseSlashes<Path extends string> =
 	Path extends `${infer Head}//${infer Tail}`
@@ -29,17 +30,17 @@ type JoinNormalized<
 			| ("/" extends Prefix ? Path : never)
 			| `${Prefix}${Path}`;
 
-type Normalize<Path extends `/${string}`> = `/${NormalizeBody<Path>}`;
+type NormalizePath<Path extends `/${string}`> =
+	Path extends `${string}//${string}`
+		? `/${CollapseSlashes<RemoveLeadingSlash<Path>>}`
+		: Path;
 
-type NormalizeBody<Path extends `/${string}`> = Path extends `/${infer Body}`
-	? Body extends UnnormalizedBody
-		? RemoveTrailingSlash<
-				CollapseSlashes<
-					RemoveLeadingSlash<NormalizePathSeparators<Body>>
-				>
-			>
-		: Body
-	: string;
+type NormalizePrefixBody<Prefix extends `/${string}`> =
+	Prefix extends `/${infer Body}`
+		? Body extends `/${string}` | `${string}//${string}` | `${string}/`
+			? RemoveTrailingSlash<CollapseSlashes<RemoveLeadingSlash<Body>>>
+			: Body
+		: string;
 
 type RemoveLeadingSlash<Path extends string> = Path extends `/${infer Rest}`
 	? RemoveLeadingSlash<Rest>
@@ -48,9 +49,3 @@ type RemoveLeadingSlash<Path extends string> = Path extends `/${infer Rest}`
 type RemoveTrailingSlash<Path extends string> = Path extends `${infer Rest}/`
 	? RemoveTrailingSlash<Rest>
 	: Path;
-
-type UnnormalizedBody =
-	| `/${string}`
-	| `${string}//${string}`
-	| `${string}/`
-	| `${string}\\${string}`;

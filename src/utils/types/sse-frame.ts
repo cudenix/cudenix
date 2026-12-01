@@ -1,13 +1,14 @@
-import type { AnyFail, AnyOk } from "@/core/reply";
+export type AnySSEFrame = SSEFrame<unknown, string>;
 
-export type AnySSEFrame = SSEFrame<AnyFail | AnyOk, string>;
+export type SSEEventName<Frame> = Frame extends unknown
+	? "event" extends keyof Frame
+		? Exclude<Frame["event" & keyof Frame], undefined>
+		: never
+	: never;
 
-export interface SSEFrame<
-	Data extends AnyFail | AnyOk,
-	Event extends string = "message",
-> {
+export interface SSEFrame<Data = unknown, Event extends string = "message"> {
 	data: Data;
-	event?: Event;
-	id?: string;
-	retry?: number;
+	event?: Event | undefined;
+	id?: string | undefined;
+	retry?: number | undefined;
 }

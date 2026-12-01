@@ -1,214 +1,185 @@
 import type { ExtractContent } from "@/utils/types/extract-content";
+import type { HasBigInt } from "@/utils/types/has-bigint";
+import type {
+	ErrorStatus,
+	NullBodyStatus,
+	SuccessStatus,
+} from "@/utils/types/http-status";
 
-/**
- * Response envelope returned by handlers.
- *
- * @example
- * ```typescript
- * const a: Reply<{ a: "v1" }, 200, true> = {
- *   content: { a: "v1" },
- *   status: 200,
- *   success: true,
- * };
- * ```
- */
-export interface Reply<
-	Content,
-	Status extends number = 200,
-	Ok extends boolean = true,
-> {
-	content: ExtractContent<Content>;
-	status: Status;
-	success: Ok;
-}
+export type AnyFail = Reply<any, any, false>;
 
-/**
- * Any {@link Reply} regardless of its generics.
- */
-type AnyReply = Reply<any, any, any>;
+export type AnyOk = Reply<any, any>;
 
-/**
- * Error {@link Reply} with a `false` discriminant.
- *
- * @example
- * ```typescript
- * const a: Fail<{ a: "v1" }, 400> = {
- *   content: { a: "v1" },
- *   status: 400,
- *   success: false,
- * };
- * ```
- */
-export type Fail<Content, Status extends number = 400> = Reply<
+export type Fail<Content, Status extends ErrorStatus = 400> = Reply<
 	Content,
 	Status,
 	false
 >;
 
-/**
- * Any {@link Fail} regardless of its generics.
- *
- * @example
- * ```typescript
- * const a: AnyFail = fail({ a: "v1" });
- *
- * a.success; // false
- * ```
- */
-export type AnyFail = Reply<any, any, false>;
-
-/**
- * Success {@link Reply} with a `true` discriminant.
- *
- * @example
- * ```typescript
- * const a: Ok<{ a: "v1" }, 200> = {
- *   content: { a: "v1" },
- *   status: 200,
- *   success: true,
- * };
- * ```
- */
-export type Ok<Content, Status extends number = 200> = Reply<
+export type Ok<Content, Status extends SuccessStatus = 200> = Reply<
 	Content,
-	Status,
-	true
+	Status
 >;
 
-/**
- * Any {@link Ok} regardless of its generics.
- *
- * @example
- * ```typescript
- * const a: AnyOk = ok({ a: "v1" });
- *
- * a.success; // true
- * ```
- */
-export type AnyOk = Reply<any, any, true>;
-
-/**
- * Union the fields of two replies sharing the same status.
- */
-type MergeReply<T, U> = {
-	[K in keyof T | keyof U]: K extends keyof T
-		? K extends keyof U
-			? T[K] | U[K]
-			: T[K]
-		: K extends keyof U
-			? U[K]
-			: never;
-};
-
-/**
- * Deeply merge two status-keyed reply dictionaries.
- *
- * @example
- * ```typescript
- * type A = MergeReplies<
- *   { 400: { content: ["a"]; status: 400; success: false } },
- *   { 400: { content: ["b"]; status: 400; success: false } }
- * >;
- * // { 400: { content: ["a"] | ["b"]; status: 400; success: false } }
- * ```
- */
-export type MergeReplies<T extends object, U extends object> = {
-	[K in keyof T | keyof U]: K extends keyof T
-		? K extends keyof U
-			? MergeReply<T[K], U[K]>
-			: T[K]
-		: K extends keyof U
-			? U[K]
-			: never;
-};
-
-/**
- * Constructor signature of {@link Reply}.
- */
-interface ReplyConstructor {
-	new <const Content, const Status extends number, const Ok extends boolean>(
-		content: Content,
-		options: { status: Status; success: Ok },
-	): Reply<Content, Status, Ok>;
+export interface Reply<
+	Content,
+	Status extends number = 200,
+	Success extends boolean = true,
+> {
+	readonly content: ExtractContent<Content>;
+	readonly status: Status;
+	readonly success: Success;
 }
 
-/**
- * Construct a {@link Reply} envelope.
- *
- * @example
- * ```typescript
- * const a = new Reply("v1", { status: 200, success: true });
- *
- * a.content; // "v1"
- * a.success; // true
- * ```
- */
-export const Reply = function Reply(
-	this: AnyReply,
+interface MutableReply {
+	content: unknown;
+	status: number;
+	success: boolean;
+}
+
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an alias inlines into consumer declarations, where an interface outside the package exports cannot be named (TS2883)
+type ReplyConstructor = {
+	[Symbol.hasInstance]: (
+		value: unknown,
+	) => value is Reply<unknown, number, boolean>;
+	readonly prototype: Reply<unknown, number, boolean>;
+};
+
+interface ReplyFactory {
+	new (
+		content: unknown,
+		options: { readonly status: number; readonly success: boolean },
+	): AnyFail | AnyOk;
+}
+
+const ReplyFunction = function (
+	this: MutableReply,
 	content: unknown,
 	{ status, success }: { status: number; success: boolean },
 ) {
 	this.content = content;
 	this.status = status;
 	this.success = success;
-} as unknown as ReplyConstructor;
+} as unknown as ReplyFactory;
 
-/**
- * Options accepted by the {@link ok} / {@link fail} factories.
- */
-interface ReplyOptions<Status extends number = number> {
-	status?: Status;
-}
+export const Reply = ReplyFunction as unknown as ReplyConstructor;
 
-/**
- * Any {@link ReplyOptions} regardless of its status generic.
- */
-type AnyReplyOptions = ReplyOptions<any>;
+export const withContent = (
+	reply: AnyFail | AnyOk,
+	content: unknown,
+): AnyFail | AnyOk => new ReplyFunction(content, reply);
 
-/**
- * Call signature of {@link fail}.
- */
-type FailFactory = <const Content, const Status extends number = 400>(
-	content: Content,
-	options?: ReplyOptions<Status>,
-) => Fail<Content, Status>;
+export const withResponse = (response: Response): AnyFail | AnyOk => {
+	const { status } = response;
 
-/**
- * Build a {@link Fail} reply.
- *
- * @example
- * ```typescript
- * const a = fail({ a: "v1" }); // status 400, success false
- *
- * const b = fail({ a: 1 }, { status: 401 }); // status 401
- * ```
- */
-export const fail = ((content: unknown, options?: AnyReplyOptions) =>
-	new Reply(content, {
+	// Response.error() has status 0, which Bun refuses to send
+	if (status === 0) {
+		throw new TypeError(
+			"a route returned Response.error(), which has no status",
+		);
+	}
+
+	return new ReplyFunction(response, { status, success: status < 400 });
+};
+
+type FailContent<Content> = [ExtractContent<Content>] extends [Response]
+	? IsLoose<ExtractContent<Content>> extends true
+		? ReplyContent<Content>
+		: "return a Response with ok(); its status decides success"
+	: ReplyContent<Content>;
+
+type IsLoose<Content> = 0 extends 1 & Content
+	? true
+	: [Content] extends [never]
+		? true
+		: false;
+
+type IsWireChunk<Chunk> = 0 extends 1 & Chunk
+	? true
+	: unknown extends Chunk
+		? true
+		: [Chunk] extends [ArrayBuffer | ArrayBufferView | string]
+			? true
+			: false;
+
+type OkReply<Content, Status extends SuccessStatus> = [
+	ExtractContent<Content>,
+] extends [Response]
+	? IsLoose<ExtractContent<Content>> extends true
+		? Ok<Content, Status>
+		: Reply<Content, number, boolean>
+	: Ok<Content, Status>;
+
+type ReplyContent<Content> = [Content] extends [PromiseLike<unknown>]
+	? "await the content before replying"
+	: true extends HasBigInt<ExtractContent<Content>>
+		? "a bigint is not JSON; convert it with String() or Number() before replying"
+		: [WireError<ExtractContent<Content>>] extends [never]
+			? Content
+			: WireError<ExtractContent<Content>>;
+
+type ReplyOptions<Content, Status> = ([Content] extends [Response]
+	? IsLoose<Content> extends true
+		? unknown
+		: "a Response reply keeps the status of the Response"
+	: [Status] extends [NullBodyStatus]
+		? [Content] extends [null | undefined]
+			? unknown
+			: "a 204, 205 or 304 reply carries no content"
+		: unknown) & { status?: Status | undefined };
+
+type WireError<Value> = 0 extends 1 & Value
+	? never
+	: Value extends AnyFail | AnyOk
+		? "return the reply itself; a reply cannot be the content of another reply"
+		: Value extends { readonly [Symbol.asyncIterator]: unknown }
+			? Value extends AsyncIterable<infer Chunk>
+				? IsWireChunk<Chunk> extends true
+					? never
+					: "a stream reply yields strings or bytes; serialize each chunk first"
+				: never
+			: Value extends {
+						next: (...args: never) => unknown;
+						readonly [Symbol.iterator]: unknown;
+				  }
+				? "a sync iterator is not JSON; stream with an async generator or send a list with Array.from()"
+				: never;
+
+export function fail<const Content, const Status extends ErrorStatus = 400>(
+	content: FailContent<Content>,
+	options?: ReplyOptions<ExtractContent<Content>, Status>,
+): Fail<Content, NoInfer<Status>>;
+export function fail(
+	content: unknown,
+	options?: { status?: number },
+): AnyFail | AnyOk {
+	return new ReplyFunction(content, {
 		status: options?.status ?? 400,
 		success: false,
-	})) as unknown as FailFactory;
+	});
+}
 
-/**
- * Call signature of {@link ok}.
- */
-type OkFactory = <const Content, const Status extends number = 200>(
-	content: Content,
-	options?: ReplyOptions<Status>,
-) => Ok<Content, Status>;
+export function ok<
+	const Content,
+	const Status extends SuccessStatus = Content extends null | undefined
+		? 204
+		: 200,
+>(
+	content: ReplyContent<Content>,
+	options?: ReplyOptions<ExtractContent<Content>, Status>,
+): OkReply<Content, NoInfer<Status>>;
+export function ok(
+	content: unknown,
+	options?: { status?: number },
+): AnyFail | AnyOk {
+	if (content instanceof Response) {
+		return withResponse(content);
+	}
 
-/**
- * Build an {@link Ok} reply.
- *
- * @example
- * ```typescript
- * const a = ok({ a: "v1" }); // status 200, success true
- *
- * const b = ok({ a: 1 }, { status: 201 }); // status 201
- * ```
- */
-export const ok = ((content: unknown, options?: AnyReplyOptions) =>
-	new Reply(content, {
-		status: options?.status ?? 200,
+	return new ReplyFunction(content, {
+		status:
+			options?.status ??
+			(content === undefined || content === null ? 204 : 200),
 		success: true,
-	})) as unknown as OkFactory;
+	});
+}

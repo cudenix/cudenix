@@ -17,12 +17,19 @@ describe("parseQuery", () => {
 	});
 
 	it.each(["/a", "", "/a?", "/a?#b", "/a#c?b=v1"])(
-		"should return an empty plain object for %p",
+		"should return an empty dictionary without a prototype for %p",
 		(url) => {
 			const result = parseQuery(url);
 
 			expect(Object.keys(result)).toHaveLength(0);
-			expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+			expect(Object.getPrototypeOf(result)).toBeNull();
+		},
+	);
+
+	it.each(["/a?b=v1", "/a?constructor=v1&constructor=v2"])(
+		"should return a dictionary without a prototype for %p",
+		(url) => {
+			expect(Object.getPrototypeOf(parseQuery(url))).toBeNull();
 		},
 	);
 

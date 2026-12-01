@@ -1,54 +1,19 @@
 import type { AnyModule } from "@/core/module";
 
-/**
- * Options accepted by `module.group`.
- *
- * @example
- * ```typescript
- * const a: GroupOptions<"/v1"> = { prefix: "/v1" };
- * const b: GroupOptions<"/"> = {};
- * ```
- */
-export interface GroupOptions<Prefix extends `/${string}`> {
-	prefix?: Prefix;
-}
+export type AnyGroup = Group<any, any, any>;
 
-/**
- * Any {@link GroupOptions} regardless of its prefix generic.
- *
- * @example
- * ```typescript
- * const fn = (options: AnyGroupOptions) => options.prefix;
- * ```
- */
+export type AnyGroupFn = GroupFn<any, any>;
+
 export type AnyGroupOptions = GroupOptions<any>;
 
-/**
- * Factory that builds a group's module from its inner module.
- *
- * @example
- * ```typescript
- * const fn: GroupFn<AnyModule, AnyModule> = (module) =>
- *   module.route("GET", "/a", () => ok("v1"));
- * ```
- */
 export type GroupFn<Module extends AnyModule, Return extends AnyModule> = (
 	module: Module,
 ) => Return;
 
-/**
- * Any {@link GroupFn} regardless of its module or return generics.
- *
- * @example
- * ```typescript
- * const fn: AnyGroupFn = (module) => module;
- * ```
- */
-export type AnyGroupFn = GroupFn<any, any>;
+export interface GroupOptions<Prefix extends `/${string}`> {
+	prefix?: Prefix | undefined;
+}
 
-/**
- * Compiled {@link GroupFn} descriptor tagged `"GROUP"`.
- */
 interface Group<
 	Module extends AnyModule,
 	Prefix extends `/${string}`,
@@ -58,13 +23,3 @@ interface Group<
 	prefix: Prefix;
 	type: "GROUP";
 }
-
-/**
- * Any {@link Group} regardless of its module, prefix, or return generics.
- *
- * @example
- * ```typescript
- * const a: AnyGroup[] = [];
- * ```
- */
-export type AnyGroup = Group<any, any, any>;

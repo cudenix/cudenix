@@ -10,7 +10,7 @@ describe("ExtractUrlParams", () => {
 	describe("paths without captures", () => {
 		it("should resolve to an empty record", () => {
 			expectTypeOf<ExtractUrlParams<"/">>().toEqualTypeOf<Empty>();
-			expectTypeOf<ExtractUrlParams<"/a/*/b">>().toEqualTypeOf<Empty>();
+			expectTypeOf<ExtractUrlParams<"/a/b/">>().toEqualTypeOf<Empty>();
 		});
 
 		it("should ignore a marker that does not start a segment", () => {
@@ -72,40 +72,32 @@ describe("ExtractUrlParams", () => {
 			}>();
 		});
 
-		it("should treat backslashes as separators", () => {
+		it("should not treat backslashes as separators", () => {
 			expectTypeOf<
-				ExtractUrlParams<"/a\\:p1?//\\...r1\\b">
-			>().toEqualTypeOf<{ p1?: string | undefined; r1: RestParam }>();
+				ExtractUrlParams<"/a\\:p1?//...r1/b">
+			>().toEqualTypeOf<{ r1: RestParam }>();
+		});
+
+		it("should read a capture before a trailing slash", () => {
+			expectTypeOf<ExtractUrlParams<"/users/:id/">>().toEqualTypeOf<{
+				id: string;
+			}>();
 		});
 	});
 
 	describe("duplicate names", () => {
-		it("should let a later required capture replace the earlier one", () => {
-			expectTypeOf<ExtractUrlParams<"/:p1?/:p1">>().toEqualTypeOf<{
-				p1: string;
-			}>();
-			expectTypeOf<ExtractUrlParams<"/:p1/...p1">>().toEqualTypeOf<{
-				p1: RestParam;
-			}>();
-		});
-
-		it("should union a later optional capture with a required earlier one", () => {
-			expectTypeOf<ExtractUrlParams<"/:p1/...p1?">>().toEqualTypeOf<{
-				p1: RestParam | string;
-			}>();
-		});
-
-		it("should stay optional only when every occurrence is optional", () => {
-			expectTypeOf<ExtractUrlParams<"/:p1?/...p1?">>().toEqualTypeOf<{
-				p1?: RestParam | string | undefined;
-			}>();
+		it("should resolve a repeated name to never, as compile() rejects it", () => {
+			expectTypeOf<ExtractUrlParams<"/:p1?/:p1">>().toBeNever();
+			expectTypeOf<ExtractUrlParams<"/:p1/...p1">>().toBeNever();
+			expectTypeOf<ExtractUrlParams<"/:p1/...p1?">>().toBeNever();
+			expectTypeOf<ExtractUrlParams<"/:p1?/...p1?">>().toBeNever();
 		});
 	});
 
 	describe("paths that are not a single literal", () => {
 		it("should distribute over a union of paths", () => {
 			expectTypeOf<
-				ExtractUrlParams<"/a/:p1" | "/a/b" | "/c\\:p2">
+				ExtractUrlParams<"/a/:p1" | "/a/b" | "/c/:p2">
 			>().toEqualTypeOf<{ p1: string } | { p2: string } | Empty>();
 		});
 
@@ -133,10 +125,10 @@ describe("ExtractUrlParams", () => {
 			>().toEqualTypeOf<{ p1?: string | undefined; p2: string }>();
 		});
 
-		it("should let a capture of the path replace an accumulated one", () => {
+		it("should resolve a capture that repeats an accumulated name to never", () => {
 			expectTypeOf<
 				ExtractUrlParams<"/...p1", { p1: string }>
-			>().toEqualTypeOf<{ p1: RestParam }>();
+			>().toBeNever();
 		});
 	});
 });

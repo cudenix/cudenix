@@ -16,7 +16,7 @@ describe("merge", () => {
 		expect(source).toEqual({ b: inner, c: undefined });
 	});
 
-	it("should copy inherited enumerable keys as own keys", () => {
+	it("should skip inherited enumerable keys", () => {
 		const target: Record<string, unknown> = {};
 		const source: Record<string, unknown> = { b: "v2" };
 
@@ -24,10 +24,8 @@ describe("merge", () => {
 
 		merge(target, source);
 
-		expect(Object.entries(target)).toEqual([
-			["b", "v2"],
-			["a", "v1"],
-		]);
+		expect(Object.entries(target)).toEqual([["b", "v2"]]);
+		expect(Object.hasOwn(target, "a")).toBe(false);
 	});
 
 	it("should skip symbol and non-enumerable keys", () => {
@@ -45,20 +43,10 @@ describe("merge", () => {
 	it("should replace the prototype of target when source owns a `__proto__` key", () => {
 		const target: Record<string, unknown> = {};
 
-		merge(target, JSON.parse('{"__proto__":{"a":"v1"}}'));
+		merge(target, Object.fromEntries([["__proto__", { a: "v1" }]]));
 
 		expect(Object.keys(target)).toHaveLength(0);
 		expect(Object.getPrototypeOf(target)).toEqual({ a: "v1" });
 		expect(({} as Record<string, unknown>).a).toBeUndefined();
-	});
-
-	it("should require the keys shared with target to keep the target's type", () => {
-		const target: { a: number; b?: string } = { a: 1 };
-
-		// @ts-expect-error - "a" is a number in the target
-		merge(target, { a: "v1" });
-		merge(target, { a: 2, b: "v1" });
-
-		expect(target).toEqual({ a: 2, b: "v1" });
 	});
 });

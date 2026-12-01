@@ -54,9 +54,9 @@ export const parseUrlencoded = (
 	end: number,
 	isQuery: boolean,
 ): Record<string, unknown> => {
-	const params: Record<string, unknown> = {};
+	const params = Object.create(null) as Record<string, unknown>;
 
-	let multiValueKeys: string[] | undefined;
+	let jsonKeys: Set<string> | undefined;
 	let i = start;
 
 	while (i < end) {
@@ -92,6 +92,7 @@ export const parseUrlencoded = (
 		if (hasValue) {
 			const valueStart = ++i;
 
+			// only an unescaped [ or { marks JSON: an escaped one is data (RFC 3986 §2.2)
 			if (isQuery && i < end) {
 				firstCharCode = text.charCodeAt(i);
 			}
@@ -139,10 +140,6 @@ export const parseUrlencoded = (
 				} catch {
 					value = decodeBytes(value);
 				}
-
-				if (isQuery) {
-					firstCharCode = value.charCodeAt(0);
-				}
 			}
 
 			let parsed: unknown = value;
@@ -166,13 +163,18 @@ export const parseUrlencoded = (
 
 			if (current === undefined) {
 				params[key] = parsed;
-			} else if (multiValueKeys?.includes(key) === true) {
-				(current as unknown[]).push(parsed);
-			} else {
-				multiValueKeys ??= [];
-				multiValueKeys.push(key);
 
+				if (parsed !== value) {
+					jsonKeys ??= new Set();
+					jsonKeys.add(key);
+				}
+			} else if (
+				typeof current === "string" ||
+				jsonKeys?.delete(key) === true
+			) {
 				params[key] = [current, parsed];
+			} else {
+				(current as unknown[]).push(parsed);
 			}
 		}
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 
 import { parseCookies } from "@/utils/cookies/parse-cookies";
 
+import { random } from "../../helpers/random";
+
 const bunCookies = (header: string): Record<string, string> =>
 	new Bun.CookieMap(header).toJSON();
 
@@ -69,66 +71,127 @@ describe("parseCookies", () => {
 			expect(bunCookies(header)).toEqual(expected);
 		});
 
-		it("should match Bun.CookieMap on generated ASCII headers, except inherited names", () => {
-			const alphabet = [
-				"a",
-				"b",
-				"A",
-				"1",
-				"2",
-				"=",
-				";",
-				" ",
-				"\t",
-				"%",
-				"%2",
-				"%20",
-				"%ZZ",
-				"%C3%A9",
-				"%7B",
-				"%3D",
-				"%3B",
-				"_",
-				"+",
-				"-",
-				"__proto__",
-				"constructor",
-			];
+		it.each(["__proto__", "constructor", "toString"])(
+			"should keep the first `%s` cookie as an own property",
+			(name) => {
+				for (const [raw, value] of [
+					["v%201", "v 1"],
+					["", ""],
+				] as const) {
+					const header = `${name}=${raw}; b=v2; ${name}=later`;
+					const result = parseCookies(header);
 
-			let seed = 987_654_321;
-
-			const random = (): number => {
-				seed = (seed * 48_271) % 2_147_483_647;
-
-				return seed / 2_147_483_647;
-			};
-
-			for (let iteration = 0; iteration < 5000; iteration++) {
-				let header = "";
-
-				for (
-					let part = 1 + Math.floor(random() * 11);
-					part > 0;
-					part--
-				) {
-					header += alphabet[Math.floor(random() * alphabet.length)];
+					expect(result).toEqual(bunCookies(header));
+					expect(Object.getPrototypeOf(result)).toBe(
+						Object.prototype,
+					);
+					expect(
+						Object.getOwnPropertyDescriptor(result, name),
+					).toEqual({
+						configurable: true,
+						enumerable: true,
+						value,
+						writable: true,
+					});
 				}
+			},
+		);
 
-				expect(parseCookies(header)).toEqual(
-					Object.fromEntries(
-						Object.entries(bunCookies(header)).filter(
-							([name]) => !(name in Object.prototype),
-						),
-					),
-				);
-			}
-		});
+		it.each([
+			[
+				"ASCII",
+				987_654_321,
+				[
+					"a",
+					"b",
+					"A",
+					"1",
+					"2",
+					"=",
+					";",
+					" ",
+					"\t",
+					"%",
+					"%2",
+					"%20",
+					"%ZZ",
+					"%C3%A9",
+					"%7B",
+					"%3D",
+					"%3B",
+					"_",
+					"+",
+					"-",
+					"__proto__",
+					"constructor",
+				],
+			],
+			[
+				"non-ASCII",
+				123_456_789,
+				[
+					"a",
+					"b",
+					"1",
+					"=",
+					";",
+					" ",
+					"%",
+					"%2",
+					"%A",
+					"%G",
+					"%20",
+					"%ZZ",
+					"%C3",
+					"%80",
+					"%C3%A9",
+					"%E2%82%AC",
+					"%F0%9F%98%80",
+					"é",
+					"Ã",
+					"©",
+					"Ā",
+					"€",
+					"０",
+					"😀",
+					"%é",
+					"%2é",
+					"%Ã©",
+					"%Ā",
+					"%A€",
+					"%０",
+					"%😀",
+					"%1😀",
+					"__proto__",
+				],
+			],
+		] as const)(
+			"should match Bun.CookieMap on generated %s headers",
+			(_, initialSeed, alphabet) => {
+				const next = random(initialSeed);
+
+				for (let iteration = 0; iteration < 5000; iteration++) {
+					let header = "";
+
+					for (
+						let part = 1 + Math.floor(next() * 11);
+						part > 0;
+						part--
+					) {
+						header +=
+							alphabet[Math.floor(next() * alphabet.length)];
+					}
+
+					expect(parseCookies(header)).toEqual(bunCookies(header));
+				}
+			},
+		);
 	});
 
 	describe("divergences from Bun.CookieMap", () => {
-		it("should keep a non-ASCII character after a malformed escape", () => {
-			expect(parseCookies("a=%é")).toEqual({ a: "�é" });
-			expect(bunCookies("a=%é")).toEqual({ a: "�" });
+		it("should keep a lone surrogate outside an escape", () => {
+			expect(parseCookies("a=\uD800%20")).toEqual({ a: "\uD800 " });
+			expect(bunCookies("a=\uD800%20")).toEqual({ a: "� " });
 		});
 
 		it("should trim only spaces and tabs", () => {
@@ -137,19 +200,6 @@ describe("parseCookies", () => {
 				"\nb": "v2\r",
 			});
 		});
-
-		it.each(["__proto__", "constructor", "toString"])(
-			"should drop a `%s` cookie because the inherited member wins",
-			(name) => {
-				const header = `${name}=v1; b=v2`;
-				const result = parseCookies(header);
-
-				expect(Object.keys(result)).toEqual(["b"]);
-				expect(Object.hasOwn(result, name)).toBe(false);
-				expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
-				expect(new Bun.CookieMap(header).get(name)).toBe("v1");
-			},
-		);
 	});
 
 	describe("name cache", () => {

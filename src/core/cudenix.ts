@@ -1,158 +1,191 @@
-import { dispatchMethod } from "@/core/chain";
-import { compile } from "@/core/compile";
-import type { AnyMiddleware } from "@/core/middleware";
+import { EMPTY_ALLOW } from "@/core/compile/allow";
+import { type AppState, compile } from "@/core/compile/compile";
+import { dispatch } from "@/core/compile/router";
+import { internalServerError } from "@/core/guard";
+import { joinRoutes, type ServedFetch } from "@/core/listen-routes";
 import type { AnyModule } from "@/core/module";
-import { NOT_FOUND } from "@/core/response";
-import type { AnyRoute } from "@/core/route";
-import type { AnyStore } from "@/core/store";
-import type { AnyValidator } from "@/core/validator";
-import { pushAll } from "@/utils/arrays/push-all";
+import { BUN_IDLE_TIMEOUT, LISTEN_SERVERS } from "@/core/servers";
+import type { SocketServerOptions } from "@/core/socket";
+import {
+	UNSERVED,
+	type UnservedRequest,
+} from "@/utils/requests/in-memory-requests";
 import type { HttpMethod } from "@/utils/types/http-method";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
+import type { PartialOrUndefined } from "@/utils/types/partial-or-undefined";
+import type { XOR } from "@/utils/types/xor";
 
-export interface CompiledCudenix extends CudenixState {
-	fetch(request: Request): MaybePromise<Response>;
-	listen(options?: ListenOptions): ListeningCudenix;
+export interface Cudenix<App extends AnyModule> {
+	readonly "~module"?: App;
+	compile: () => this;
+	fetch: (
+		this: void,
+		request: Request,
+		server?: Bun.Server<unknown>,
+	) => Promise<Response> | Response;
+	listen: (options?: ListenOptions) => Bun.Server<unknown>;
+	server: Bun.Server<unknown> | undefined;
 }
 
-export interface Cudenix extends CudenixState {
-	compile(): CompiledCudenix;
-	listen(options?: ListenOptions): ListeningCudenix;
-	plugins(plugins: Plugin[]): Cudenix;
-}
-
-export interface CudenixState {
-	memory: Record<PropertyKey, unknown>;
-	methods: Record<HttpMethod, MethodData>;
-	routes: Record<string, Bun.Serve.Routes<unknown, string>>;
-	server?: Bun.Server<unknown>;
-}
-
-export interface Endpoint {
-	chain: EndpointChain;
-	dispatch(request: Request, match?: RegExpExecArray): MaybePromise<Response>;
-	markerOffset: number;
-	matchOffset: number;
-	paramFlags: number[];
-	paramKeys: string[];
-	path: string;
-	response?: Response;
-	route: AnyRoute;
-}
-
-export type EndpointChain = (AnyMiddleware | AnyStore | AnyValidator)[];
-
-export interface ListeningCudenix extends CudenixState {
-	server: Bun.Server<unknown>;
-}
-
-export interface MethodData {
-	endpoints: Endpoint[];
-	regexp: RegExp;
-}
-
-export type Plugin = (this: CudenixState) => (() => void) | void;
-
-interface CudenixConstructor {
-	new (module: AnyModule): Cudenix;
-	prototype: CudenixInstance;
-}
-
-type CudenixInstance = CompiledCudenix & Cudenix;
-
-type ListenOptions = Omit<
-	Extract<Bun.Serve.Options<unknown>, { websocket?: never }>,
-	"fetch" | "routes" | "unix"
+export type ListenOptions = {
+	idleTimeout?: number | undefined;
+	routes?: Readonly<Record<string, Bun.Serve.BaseRouteValue>> | undefined;
+	websocket?: SocketServerOptions | undefined;
+} & PartialOrUndefined<
+	XOR<
+		Omit<
+			Bun.Serve.HostnamePortServeOptions<unknown>,
+			"error" | "idleTimeout"
+		>,
+		Omit<Bun.Serve.UnixServeOptions<unknown>, "error">
+	>
 >;
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- We are asserting the function as CudenixConstructor which is safe in this context
-export const Cudenix = function (this: Cudenix, module: AnyModule) {
-	this.memory = { module };
-	this.methods = {} as Cudenix["methods"];
-	this.routes = {};
-} as unknown as CudenixConstructor;
-
-Cudenix.prototype.compile = function (this: CudenixInstance): CompiledCudenix {
-	if (this.memory.module === undefined) {
-		throw new Error("Cudenix is already compiled");
-	}
-
-	const plugins = this.memory.plugins as Plugin[] | undefined;
-	const deferredPlugins: (() => void)[] = [];
-
-	if (plugins) {
-		for (let i = 0; i < plugins.length; i++) {
-			const returned = plugins[i]!.call(this);
-
-			if (typeof returned === "function") {
-				deferredPlugins.push(returned);
-			}
-		}
-	}
-
-	compile(this);
-
-	for (let i = 0; i < deferredPlugins.length; i++) {
-		deferredPlugins[i]!();
-	}
-
-	this.memory.module = undefined;
-	this.memory.plugins = undefined;
-
-	return this;
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an alias inlines into consumer declarations, where an interface outside the package exports cannot be named (TS4023)
+type CudenixConstructor = {
+	new <const App extends AnyModule>(module: App): Cudenix<App>;
+	prototype: Cudenix<AnyModule>;
 };
 
-Cudenix.prototype.fetch = function (
-	this: CudenixInstance,
-	request: Request,
-): MaybePromise<Response> {
-	const methodData = this.methods[request.method as HttpMethod];
+type CudenixInstance = AppState & Cudenix<AnyModule>;
 
-	return methodData ? dispatchMethod(methodData, request) : NOT_FOUND;
+const MEBIBYTE = 1_048_576;
+
+const NO_TABLE = (): undefined => undefined;
+
+const UNIX_STREAM_IDLE_TIMEOUT = 5;
+
+export const Cudenix = function (this: CudenixInstance, module: AnyModule) {
+	const methods: AppState["methods"] = {};
+
+	this.fetch = (request, explicit): MaybePromise<Response> => {
+		const server = explicit ?? this.server;
+
+		// a request the listening server never received cannot leave a file or an idle timeout to Bun
+		if (explicit === undefined && server !== undefined) {
+			(request as UnservedRequest)[UNSERVED] = true;
+		}
+
+		// Bun passes the server only when it serves app.fetch itself, which needs the HEAD with its length and Date
+		const methodData =
+			explicit !== undefined && request.method === "HEAD"
+				? this.servedHead()
+				: methods[request.method as HttpMethod];
+
+		if (methodData === undefined) {
+			if (this.module === undefined) {
+				return explicit !== undefined && request.method === "HEAD"
+					? this.serverMiss(request, server)
+					: this.miss(request, server);
+			}
+
+			if (server === undefined) {
+				this.compile();
+			} else {
+				try {
+					this.compile();
+				} catch (error) {
+					return internalServerError(error);
+				}
+			}
+
+			return this.fetch(request, explicit);
+		}
+
+		return dispatch(methodData, request, server);
+	};
+	this.methods = methods;
+	this.miss = EMPTY_ALLOW.miss;
+	this.module = module;
+	this.paths = new Map();
+	this.routes = {};
+	this.serve = undefined;
+	this.servedHead = NO_TABLE;
+	this.server = undefined;
+	this.serverMethods = {};
+	this.serverMiss = EMPTY_ALLOW.sharedMiss;
+	this.streams = false;
+	this.websocket = undefined;
+} as unknown as CudenixConstructor;
+
+Cudenix.prototype.compile = function (this: CudenixInstance): CudenixInstance {
+	if (this.module !== undefined) {
+		compile(this, this.module);
+
+		this.module = undefined;
+	}
+
+	return this;
 };
 
 Cudenix.prototype.listen = function (
 	this: CudenixInstance,
 	options?: ListenOptions,
-): ListeningCudenix {
-	if (this.server !== undefined && this.server.port !== 0) {
-		throw new Error("Cudenix is already listening");
+): Bun.Server<unknown> {
+	this.compile();
+
+	const idleTimeout = options?.idleTimeout;
+
+	if (
+		this.streams &&
+		options?.unix &&
+		idleTimeout !== undefined &&
+		idleTimeout > 0 &&
+		idleTimeout < UNIX_STREAM_IDLE_TIMEOUT
+	) {
+		throw new Error(
+			`listen idleTimeout ${idleTimeout} closes event streams on a unix socket, where Bun cuts any response after about 4 seconds: use 0 or at least ${UNIX_STREAM_IDLE_TIMEOUT}`,
+		);
 	}
 
-	if (this.memory.module !== undefined) {
-		this.compile();
+	this.serve?.(options?.routes === undefined);
+
+	const served = this.serverMethods;
+	const fetch: ServedFetch = (request, server) => {
+		const methodData = served[request.method as HttpMethod];
+
+		if (methodData === undefined) {
+			return this.serverMiss(request, server);
+		}
+
+		return dispatch(methodData, request, server);
+	};
+	const { websocket, ...rest } = options ?? {};
+	const serveOptions = {
+		...rest,
+		// an option given as undefined, such as an unset environment variable, keeps the default instead of Bun's
+		development: rest.development ?? false,
+		error: internalServerError,
+		fetch,
+		maxRequestBodySize: rest.maxRequestBodySize ?? MEBIBYTE,
+		routes:
+			options?.routes === undefined
+				? this.routes
+				: joinRoutes(this.routes, options.routes, this.paths, fetch),
+	};
+
+	if (!serveOptions.unix) {
+		// with development false Bun turns SO_REUSEPORT on, also for the TCP it serves on an empty unix path, so a second listen would share the port silently
+		serveOptions.reusePort ??= false;
 	}
 
-	const served = this.memory.serverMethods as Cudenix["methods"];
+	// bun-types leaves idleTimeout out of UnixServeOptions, though Bun applies it to a unix socket
+	const server = Bun.serve<unknown, string>(
+		(this.websocket === undefined
+			? serveOptions
+			: {
+					...serveOptions,
+					websocket: {
+						...websocket,
+						maxPayloadLength:
+							websocket?.maxPayloadLength ?? MEBIBYTE,
+						...this.websocket,
+					},
+				}) as Bun.Serve.Options<unknown>,
+	);
 
-	this.server = Bun.serve<unknown, string>({
-		development: false,
-		...options,
-		// oxlint-disable-next-line typescript/promise-function-async -- fetch is not async but returns a MaybePromise<Response>
-		fetch: (request) => {
-			const methodData = served[request.method as HttpMethod];
+	this.server = server;
+	LISTEN_SERVERS.set(server, serveOptions.idleTimeout ?? BUN_IDLE_TIMEOUT);
 
-			return methodData ? dispatchMethod(methodData, request) : NOT_FOUND;
-		},
-		routes: this.routes,
-	});
-
-	Bun.gc();
-
-	return this as ListeningCudenix;
-};
-
-Cudenix.prototype.plugins = function (
-	this: CudenixInstance,
-	plugins: Plugin[],
-): Cudenix {
-	if (this.memory.module === undefined) {
-		throw new Error("Cudenix is already compiled");
-	}
-
-	this.memory.plugins ??= [];
-
-	pushAll(this.memory.plugins as Plugin[], plugins);
-
-	return this;
+	return server;
 };

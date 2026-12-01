@@ -1,27 +1,36 @@
 import { HEX_VALUES } from "@/utils/encodings/hex-values";
 
-const NATIVE_DECODE_MIN_LENGTH = 24;
-const NATIVE_DECODE_MIN_MIXED_LENGTH = 48;
-const NATIVE_DECODE_MIN_WIDE_LENGTH = 18;
-const NATIVE_DECODE_MIXED_ESCAPES = 4;
+// decodeURIComponent costs about 25 ns up front, more than the tolerant loop spends on a shorter tail
+const NATIVE_DECODE_MIN_LENGTH = 18;
+const NATIVE_DECODE_MIN_MIXED_LENGTH = 32;
+const NATIVE_DECODE_MIN_TWO_BYTE_LENGTH = 28;
+const NATIVE_DECODE_MIXED_ESCAPES = 6;
 const NATIVE_DECODE_MIXED_PREFIX = 16;
 const NATIVE_DECODE_MIXED_SUFFIX = 12;
 const NATIVE_DECODE_MIXED_WINDOW = 32;
+// ns model: decodeURIComponent pays a fixed cost up front, the tolerant loop pays per escape and per literal run
+const NATIVE_FIXED_COST = 5;
+const NON_ASCII_LEAD_NIBBLE = 8;
+const THREE_BYTE_LEAD_NIBBLE = 14;
+const TOLERANT_ESCAPE_COST = 5;
+const TOLERANT_RUN_COST = 13;
+const TWO_BYTE_LEAD_NIBBLE = 12;
 
-const hasDenseOpening = (
+const isDenseAtBothEnds = (
 	value: string,
 	firstPercentIndex: number,
-	secondPercentIndex: number,
+	nextPercentIndex: number,
+	leadEscapes: number,
 ): boolean => {
 	const windowEnd = firstPercentIndex + NATIVE_DECODE_MIXED_WINDOW;
 
-	let escapeCount = 1;
-	let probeIndex = secondPercentIndex;
+	let escapeCount = leadEscapes;
+	let probeIndex = nextPercentIndex;
 
 	while (probeIndex !== -1 && probeIndex < windowEnd) {
 		escapeCount++;
 
-		if (escapeCount === NATIVE_DECODE_MIXED_ESCAPES) {
+		if (escapeCount >= NATIVE_DECODE_MIXED_ESCAPES) {
 			const { length } = value;
 			const lastPercentIndex = value.lastIndexOf("%");
 
@@ -37,6 +46,23 @@ const hasDenseOpening = (
 	return false;
 };
 
+// Bun.CookieMap takes the two bytes after "%" from the UTF-8 encoding, so the rest of a cut character decodes as lone bytes
+const utf8ByteLength = (value: string, index: number): number => {
+	const charCode = value.charCodeAt(index);
+
+	if (charCode < 2048) {
+		return 2;
+	}
+
+	if (charCode < 55_296 || charCode > 56_319 || index + 1 === value.length) {
+		return 3;
+	}
+
+	const lowCharCode = value.charCodeAt(index + 1);
+
+	return lowCharCode >= 56_320 && lowCharCode <= 57_343 ? 4 : 3;
+};
+
 export const percentDecode = (value: string): string => {
 	const firstPercentIndex = value.indexOf("%");
 
@@ -45,33 +71,79 @@ export const percentDecode = (value: string): string => {
 	}
 
 	const { length } = value;
+
 	const tailLength = length - firstPercentIndex;
 
 	let isNative = false;
 	let probedFrom = -1;
 	let probedIndex = -1;
 
-	if (tailLength >= NATIVE_DECODE_MIN_WIDE_LENGTH) {
-		const leadCharCode = value.charCodeAt(firstPercentIndex + 1);
+	if (tailLength >= NATIVE_DECODE_MIN_LENGTH) {
+		probedFrom = firstPercentIndex + 3;
 
-		isNative =
-			leadCharCode < 256 &&
-			HEX_VALUES[leadCharCode]! >=
-				(tailLength >= NATIVE_DECODE_MIN_LENGTH ? 8 : 14) &&
-			value.charCodeAt(firstPercentIndex + 3) === 37 &&
-			value.charCodeAt(firstPercentIndex + 6) === 37 &&
-			value.charCodeAt(length - 3) === 37;
+		if (value.charCodeAt(probedFrom) === 37) {
+			const leadCharCode = value.charCodeAt(firstPercentIndex + 1);
+			const leadNibble =
+				leadCharCode < 256 ? HEX_VALUES[leadCharCode]! : -1;
 
-		if (
-			!isNative &&
-			tailLength >= NATIVE_DECODE_MIN_MIXED_LENGTH &&
-			firstPercentIndex < NATIVE_DECODE_MIXED_PREFIX
-		) {
-			probedFrom = firstPercentIndex + 3;
+			probedIndex = probedFrom;
+
+			if (
+				leadNibble >=
+					(tailLength >= NATIVE_DECODE_MIN_TWO_BYTE_LENGTH
+						? NON_ASCII_LEAD_NIBBLE
+						: THREE_BYTE_LEAD_NIBBLE) &&
+				value.charCodeAt(firstPercentIndex + 6) === 37 &&
+				// the last escape may sit up to four literal chars before the end
+				(value.charCodeAt(length - 3) === 37 ||
+					value.charCodeAt(length - 4) === 37 ||
+					value.charCodeAt(length - 5) === 37 ||
+					value.charCodeAt(length - 6) === 37 ||
+					value.charCodeAt(length - 7) === 37)
+			) {
+				isNative = true;
+			} else if (leadNibble >= TWO_BYTE_LEAD_NIBBLE) {
+				// a multi-byte lead brings its continuation escapes, so the next unit starts after them
+				probedFrom =
+					firstPercentIndex +
+					(leadNibble < THREE_BYTE_LEAD_NIBBLE
+						? 6
+						: leadNibble === THREE_BYTE_LEAD_NIBBLE
+							? 9
+							: 12);
+				probedIndex =
+					value.charCodeAt(probedFrom) === 37
+						? probedFrom
+						: value.indexOf("%", probedFrom);
+			}
+		} else {
 			probedIndex = value.indexOf("%", probedFrom);
+		}
+
+		if (!isNative && probedIndex !== -1) {
+			const gap = probedIndex - probedFrom;
+			const rest = length - probedIndex - 3;
+
 			isNative =
-				probedIndex !== -1 &&
-				hasDenseOpening(value, firstPercentIndex, probedIndex);
+				rest >= 0 &&
+				(gap > 0 ? TOLERANT_RUN_COST - gap : TOLERANT_ESCAPE_COST) +
+					(rest > 0
+						? TOLERANT_RUN_COST - rest
+						: TOLERANT_ESCAPE_COST) >=
+					NATIVE_FIXED_COST + firstPercentIndex;
+
+			if (
+				!isNative &&
+				tailLength >= NATIVE_DECODE_MIN_MIXED_LENGTH &&
+				firstPercentIndex < NATIVE_DECODE_MIXED_PREFIX
+			) {
+				isNative = isDenseAtBothEnds(
+					value,
+					firstPercentIndex,
+					probedIndex,
+					(probedFrom - firstPercentIndex) / 3,
+				);
+			}
 		}
 	}
 
@@ -110,8 +182,15 @@ export const percentDecode = (value: string): string => {
 		}
 
 		if (i + 2 >= length) {
-			decoded += "�";
-			i++;
+			if (i + 1 === length || value.charCodeAt(i + 1) < 128) {
+				decoded += "�";
+				i++;
+
+				continue;
+			}
+
+			decoded += "�".repeat(utf8ByteLength(value, i + 1) - 1);
+			i += 2;
 
 			continue;
 		}
@@ -123,8 +202,18 @@ export const percentDecode = (value: string): string => {
 		const lowNibble = lowCharCode < 256 ? HEX_VALUES[lowCharCode]! : -1;
 
 		if (highNibble === -1 || lowNibble === -1) {
-			decoded += "�";
-			i += highCharCode > 127 ? 1 : lowCharCode > 127 ? 2 : 3;
+			if (highCharCode < 128 && lowCharCode < 128) {
+				decoded += "�";
+				i += 3;
+
+				continue;
+			}
+
+			const cutOffset = highCharCode > 127 ? 1 : 2;
+			const byteLength = utf8ByteLength(value, i + cutOffset);
+
+			decoded += "�".repeat(byteLength + cutOffset - 2);
+			i += byteLength === 4 ? cutOffset + 2 : cutOffset + 1;
 
 			continue;
 		}

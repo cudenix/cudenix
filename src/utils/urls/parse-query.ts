@@ -4,7 +4,7 @@ export const parseQuery = (url: string): Record<string, unknown> => {
 	const queryIndex = url.indexOf("?");
 
 	if (queryIndex === -1) {
-		return {};
+		return Object.create(null) as Record<string, unknown>;
 	}
 
 	const hashIndex = url.indexOf("#");

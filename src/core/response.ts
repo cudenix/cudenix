@@ -1,77 +1,64 @@
 import type { ContextResponse } from "@/core/context";
+import { internalServerError } from "@/core/guard";
+import { untimedBody } from "@/core/servers";
+import { unservableFileError } from "@/utils/files/unservable-file-error";
+import type { StagedHeadersInstance } from "@/utils/headers/staged-headers";
+import {
+	IN_MEMORY_REQUESTS,
+	UNSERVED,
+	type UnservedRequest,
+} from "@/utils/requests/in-memory-requests";
 
-const NOT_CONTENT = new Response(undefined, { status: 204 });
+export const CONTENT_JSON = 0;
+export const CONTENT_RESPONSE = 1;
+export const CONTENT_TEXT = 2;
+export const CONTENT_BYTES = 3;
+export const CONTENT_STREAM = 4;
+
+export type ContentKind = 0 | 1 | 2 | 3 | 4;
+
+export const NOT_FOUND =
+	/* @__PURE__ */
+	new Response(undefined, { status: 404 });
+
+const NOT_CONTENT =
+	/* @__PURE__ */
+	new Response(undefined, { status: 204 });
+
+const BINARY_TYPE = "application/octet-stream";
+
+const ignore = (): void => undefined;
+
+const BINARY_HEADERS =
+	/* @__PURE__ */
+	new Headers({ "content-type": BINARY_TYPE });
+
+const BINARY_INIT = { headers: BINARY_HEADERS };
 
 const OBJECT_PROTOTYPE = Object.prototype;
 
 const STREAM_INIT = {
 	headers: {
 		"cache-control": "no-cache",
-		connection: "keep-alive",
 		"content-type": "text/event-stream",
 	},
 };
 
-/**
- * Applies staged cookies to a response.
- */
-const applyCookies = (
-	result: Response,
-	cookies?: ContextResponse["cookies"],
-): Response => {
-	if (!cookies) {
-		return result;
-	}
-
-	const setCookieHeaders = cookies.toSetCookieHeaders();
-
-	for (let i = 0; i < setCookieHeaders.length; i++) {
-		result.headers.append("set-cookie", setCookieHeaders[i]!);
-	}
-
-	return result;
-};
-
-/**
- * Applies staged headers to a response that already carries its own.
- */
-const applyHeaders = (
-	result: Response,
-	headers: ContextResponse["headers"],
-): Response => {
-	headers.forEach((value, name) => {
-		if (name === "vary") {
-			result.headers.append(name, value);
-		} else {
-			result.headers.set(name, value);
-		}
-	});
-
-	return result;
-};
-
-/**
- * Content kinds {@link classifyContent} resolves to.
- */
-const CONTENT_JSON = 0;
-const CONTENT_RESPONSE = 1;
-const CONTENT_BODY = 2;
-
-/**
- * Resolves how content materializes.
- */
-const classifyContent = (inner: unknown): 0 | 1 | 2 => {
+export const classifyContent = (inner: unknown): ContentKind => {
 	if (typeof inner !== "object") {
-		return CONTENT_BODY;
+		return typeof inner === "string" ? CONTENT_TEXT : CONTENT_JSON;
 	}
 
-	if (Array.isArray(inner)) {
+	if (inner === null || Array.isArray(inner)) {
 		return CONTENT_JSON;
 	}
 
-	const prototype = Object.getPrototypeOf(inner);
+	const prototype: unknown = Object.getPrototypeOf(inner);
 
-	if (prototype === OBJECT_PROTOTYPE || prototype === null) {
+	if (
+		(prototype === OBJECT_PROTOTYPE || prototype === null) &&
+		!(Symbol.asyncIterator in inner)
+	) {
 		return CONTENT_JSON;
 	}
 
@@ -79,20 +66,152 @@ const classifyContent = (inner: unknown): 0 | 1 | 2 => {
 		return CONTENT_RESPONSE;
 	}
 
-	// a constructor named Object, Array or absent serializes as JSON
-	const name = (inner as object).constructor?.name;
-
-	if (name === undefined || name === "Object" || name === "Array") {
-		return CONTENT_JSON;
+	if (
+		ArrayBuffer.isView(inner) ||
+		inner instanceof ArrayBuffer ||
+		inner instanceof URLSearchParams
+	) {
+		return CONTENT_BYTES;
 	}
 
-	return name === "Response" ? CONTENT_RESPONSE : CONTENT_BODY;
+	return inner instanceof Blob ||
+		inner instanceof ReadableStream ||
+		inner instanceof FormData ||
+		Symbol.asyncIterator in inner
+		? CONTENT_STREAM
+		: CONTENT_JSON;
 };
 
-/**
- * Materializes response content.
- */
-const materialize = (content: ContextResponse["content"]): Response => {
+const applyCookies = (result: Response, cookies: Bun.CookieMap): void => {
+	const setCookieHeaders = cookies.toSetCookieHeaders();
+
+	for (let i = 0; i < setCookieHeaders.length; i++) {
+		result.headers.append("set-cookie", setCookieHeaders[i]!);
+	}
+};
+
+const applyHeaders = (
+	result: Response,
+	headers: StagedHeadersInstance,
+): void => {
+	const target = result.headers;
+	const { fieldNames, fieldValues } = headers;
+
+	for (let i = 0; i < fieldNames.length; i++) {
+		const name = fieldNames[i]!;
+
+		// a materialized response holds at most these two, so the rest skip the lookup of set
+		if (name === "content-type" || name === "cache-control") {
+			target.set(name, fieldValues[i]!);
+		} else {
+			target.append(name, fieldValues[i]!);
+		}
+	}
+};
+
+const applyOwnHeaders = (
+	result: Response,
+	headers: StagedHeadersInstance,
+): void => {
+	const target = result.headers;
+	const { fieldNames, fieldValues } = headers;
+
+	for (let i = 0; i < fieldNames.length; i++) {
+		const name = fieldNames[i]!;
+
+		if (name === "set-cookie" || name === "vary") {
+			target.append(name, fieldValues[i]!);
+		} else {
+			target.set(name, fieldValues[i]!);
+		}
+	}
+};
+
+const finish = (
+	result: Response,
+	cookies: Bun.CookieMap | undefined,
+	headers: StagedHeadersInstance | undefined,
+): Response => {
+	if (headers !== undefined && headers.fieldNames.length > 0) {
+		applyHeaders(result, headers);
+	}
+
+	if (cookies !== undefined) {
+		applyCookies(result, cookies);
+	}
+
+	return result;
+};
+
+// a route may return one Response again, so the staged headers go on a clone, and the original lets go of a stream it would otherwise buffer for that clone
+export const copyResponse = (inner: Response): Response => {
+	const copy = inner.clone();
+
+	inner.body?.cancel().catch(ignore);
+
+	return copy;
+};
+
+const finishOwn = (
+	inner: Response,
+	cookies: Bun.CookieMap | undefined,
+	headers: StagedHeadersInstance | undefined,
+	raw: Request | undefined,
+	owned: Response | undefined,
+): Response => {
+	// a 200 that a GET sends is consumed, so only a HEAD or another status may come back with the staged headers
+	const result =
+		inner === owned || (raw !== undefined && inner.status === 200)
+			? inner
+			: copyResponse(inner);
+
+	if (headers !== undefined && headers.fieldNames.length > 0) {
+		applyOwnHeaders(result, headers);
+	}
+
+	if (cookies !== undefined) {
+		applyCookies(result, cookies);
+	}
+
+	return result;
+};
+
+const assertUnread = (inner: Response): Response => {
+	if (inner.bodyUsed) {
+		throw new TypeError(
+			"a route returned a Response whose body was already read",
+		);
+	}
+
+	return inner;
+};
+
+// Bun fails a missing, unreadable or directory file only once it reads the body, so HEAD, the in-memory client and a development server answer it here
+export const unservableFile = (content: unknown): Response | undefined => {
+	const error = unservableFileError(content);
+
+	return error === undefined ? undefined : internalServerError(error);
+};
+
+// listen() never serves in development, where Bun would answer with an error page that shows the path
+const servesFileItself = (
+	raw: Request | undefined,
+	server: Bun.Server<unknown> | undefined,
+): boolean =>
+	raw === undefined ||
+	(!IN_MEMORY_REQUESTS.has(raw) &&
+		server !== undefined &&
+		!server.development &&
+		(raw as UnservedRequest)[UNSERVED] !== true);
+
+const needsBinaryType = (raw: Request | undefined): boolean =>
+	raw === undefined || IN_MEMORY_REQUESTS.has(raw);
+
+const materialize = (
+	content: ContextResponse["content"],
+	raw: Request | undefined,
+	server: Bun.Server<unknown> | undefined,
+): Response => {
 	if (!content) {
 		return NOT_CONTENT.clone();
 	}
@@ -102,93 +221,180 @@ const materialize = (content: ContextResponse["content"]): Response => {
 	}
 
 	const inner = content.content;
+	const { status } = content;
 
 	if (inner === null || inner === undefined) {
-		return NOT_CONTENT.clone();
+		return status === 204
+			? NOT_CONTENT.clone()
+			: new Response(undefined, { status });
 	}
-
-	const status = content.status;
 
 	const kind = classifyContent(inner);
 
 	if (kind === CONTENT_JSON) {
-		// omit the init at the default status
 		return status === 200
 			? Response.json(inner)
 			: Response.json(inner, { status });
 	}
 
 	if (kind === CONTENT_RESPONSE) {
-		return (inner as Response).clone();
+		return assertUnread(inner as Response);
+	}
+
+	if (kind === CONTENT_STREAM) {
+		if (!(inner instanceof Blob)) {
+			// Bun names no type for a ReadableStream or an async iterable, so a browser would sniff it
+			if (!(inner instanceof FormData)) {
+				return new Response(
+					untimedBody(
+						inner as AsyncIterable<unknown>,
+						raw,
+						server,
+					) as Bun.BodyInit,
+					status === 200
+						? BINARY_INIT
+						: { headers: BINARY_HEADERS, status },
+				);
+			}
+		} else if (!servesFileItself(raw, server)) {
+			const failed = unservableFile(inner);
+
+			if (failed !== undefined) {
+				return failed;
+			}
+		}
+	}
+
+	if (
+		kind === CONTENT_BYTES &&
+		!(inner instanceof URLSearchParams) &&
+		needsBinaryType(raw)
+	) {
+		return new Response(
+			inner as Bun.BodyInit,
+			status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
+		);
 	}
 
 	return status === 200
-		? new Response(inner as BodyInit)
-		: new Response(inner as BodyInit, { status });
+		? new Response(inner as Bun.BodyInit)
+		: new Response(inner as Bun.BodyInit, { status });
 };
 
-/**
- * Materializes response content, folding staged headers into construction.
- */
 const materializeStaged = (
 	content: ContextResponse["content"],
-	headers: ContextResponse["headers"],
+	cookies?: Bun.CookieMap,
+	headers?: StagedHeadersInstance,
+	raw?: Request,
+	server?: Bun.Server<unknown>,
+	owned?: Response,
 ): Response => {
 	if (!content) {
-		return new Response(undefined, { headers, status: 204 });
+		return finish(NOT_CONTENT.clone(), cookies, headers);
 	}
 
 	if (content instanceof ReadableStream) {
-		// staged headers land on top of the stream defaults
-		return applyHeaders(new Response(content, STREAM_INIT), headers);
+		return finish(new Response(content, STREAM_INIT), cookies, headers);
 	}
 
 	const inner = content.content;
+	const { status } = content;
 
 	if (inner === null || inner === undefined) {
-		return new Response(undefined, { headers, status: 204 });
+		return finish(
+			status === 204
+				? NOT_CONTENT.clone()
+				: new Response(undefined, { status }),
+			cookies,
+			headers,
+		);
 	}
-
-	const status = content.status;
 
 	const kind = classifyContent(inner);
 
 	if (kind === CONTENT_JSON) {
-		// the init carries the staged headers
-		return Response.json(inner, { headers, status });
+		return finish(
+			status === 200
+				? Response.json(inner)
+				: Response.json(inner, { status }),
+			cookies,
+			headers,
+		);
 	}
 
 	if (kind === CONTENT_RESPONSE) {
-		// staged headers land on top of the clone's
-		return applyHeaders((inner as Response).clone(), headers);
+		return finishOwn(
+			assertUnread(inner as Response),
+			cookies,
+			headers,
+			raw,
+			owned,
+		);
 	}
 
-	return new Response(inner as BodyInit, { headers, status });
+	if (kind === CONTENT_STREAM) {
+		if (!(inner instanceof Blob)) {
+			// Bun names no type for a ReadableStream or an async iterable, so a browser would sniff it
+			if (!(inner instanceof FormData)) {
+				return finish(
+					new Response(
+						untimedBody(
+							inner as AsyncIterable<unknown>,
+							raw,
+							server,
+						) as Bun.BodyInit,
+						status === 200
+							? BINARY_INIT
+							: { headers: BINARY_HEADERS, status },
+					),
+					cookies,
+					headers,
+				);
+			}
+		} else if (!servesFileItself(raw, server)) {
+			const failed = unservableFile(inner);
+
+			if (failed !== undefined) {
+				return failed;
+			}
+		}
+	}
+
+	if (
+		kind === CONTENT_BYTES &&
+		!(inner instanceof URLSearchParams) &&
+		needsBinaryType(raw)
+	) {
+		return finish(
+			new Response(
+				inner as Bun.BodyInit,
+				status === 200
+					? BINARY_INIT
+					: { headers: BINARY_HEADERS, status },
+			),
+			cookies,
+			headers,
+		);
+	}
+
+	return finish(
+		status === 200
+			? new Response(inner as Bun.BodyInit)
+			: new Response(inner as Bun.BodyInit, { status }),
+		cookies,
+		headers,
+	);
 };
 
-/**
- * Builds the final `Response` with staged cookies and headers.
- *
- * @example
- * ```typescript
- * const a = response(ok({ a: "v1" }), new Bun.CookieMap(), new Headers());
- *
- * a.status; // 200
- *
- * const b = response(undefined);
- *
- * b.status; // 204
- * ```
- */
 export const response = (
 	content: ContextResponse["content"],
-	cookies?: ContextResponse["cookies"],
-	headers?: ContextResponse["headers"],
+	cookies?: Bun.CookieMap,
+	headers?: StagedHeadersInstance,
+	raw?: Request,
+	server?: Bun.Server<unknown>,
+	owned?: Response,
 ): Response =>
-	applyCookies(
-		// empty staged headers take the plain path
-		headers !== undefined && headers.count !== 0
-			? materializeStaged(content, headers)
-			: materialize(content),
-		cookies,
-	);
+	cookies === undefined &&
+	(headers === undefined || headers.fieldNames.length === 0)
+		? materialize(content, raw, server)
+		: materializeStaged(content, cookies, headers, raw, server, owned);

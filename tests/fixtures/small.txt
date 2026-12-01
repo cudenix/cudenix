@@ -1,0 +1,2 @@
+cudenix small fixture
+served over loopback by the Bun.file response tests

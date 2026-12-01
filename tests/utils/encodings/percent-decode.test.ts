@@ -72,8 +72,10 @@ describe("percentDecode", () => {
 			["%C3%ZZ", "��"],
 			["%C3%AG", "��"],
 			["%C3%A", "��A"],
-			["%C3%Ā1", "��Ā1"],
-			["%C3%AĀ", "��Ā"],
+			["%C3%Ā1", "��1"],
+			["%C3%AĀ", "���"],
+			["%C3%éa", "��a"],
+			["%E2%82%€", "���"],
 		] as const)(
 			"should replace the truncated sequence %j with %j",
 			(encoded, expected) => {
@@ -96,12 +98,63 @@ describe("percentDecode", () => {
 		);
 
 		it.each([
-			["%éa", "�éa"],
-			["%1é", "�é"],
-			["%０１", "�０１"],
-			["%2Ā", "�Ā"],
+			["%éa", "�a"],
+			["%Ã©x", "�©x"],
+			["%Āx", "�x"],
+			["%€x", "��x"],
+			["%０１", "��１"],
+			["%😀x", "���x"],
+			["%\uD800x", "��x"],
 		] as const)(
-			"should replace the broken escape %j with %j without dropping the non-ASCII character after it",
+			"should replace %j with %j, consuming two UTF-8 bytes of the character after '%'",
+			(encoded, expected) => {
+				expect(percentDecode(encoded)).toBe(expected);
+			},
+		);
+
+		it.each([
+			["%1é", "��"],
+			["%2Ā", "��"],
+			["%Gé", "��"],
+			["%%é", "��"],
+			["%1€x", "���x"],
+			["%A０x", "���x"],
+			["%1😀x", "����x"],
+			["%1\uDC00x", "���x"],
+		] as const)(
+			"should replace %j with %j, consuming one ASCII character and the first UTF-8 byte of the character after it",
+			(encoded, expected) => {
+				expect(percentDecode(encoded)).toBe(expected);
+			},
+		);
+
+		it.each([
+			["%é", "�"],
+			["a%Ā", "a�"],
+			["%€", "��"],
+			["%\uD800", "��"],
+			["%😀", "���"],
+			["%1😀", "����"],
+		] as const)(
+			"should replace %j with %j when the cut character ends the value",
+			(encoded, expected) => {
+				expect(percentDecode(encoded)).toBe(expected);
+			},
+		);
+
+		it.each([
+			["%ࠀx", "��x"],
+			["%Aࠀ", "���"],
+			["%𐀀x", "���x"],
+			["%🐀x", "���x"],
+			["%🟿x", "���x"],
+			["a%\u0080", "a�"],
+			["%\u0080Ax", "�Ax"],
+			["%A\u0080x", "��x"],
+			["%\u007Féx", "��x"],
+			["%C3%A9%A9", "é�"],
+		] as const)(
+			"should replace %j with %j at the bounds of each UTF-8 length and of ASCII",
 			(encoded, expected) => {
 				expect(percentDecode(encoded)).toBe(expected);
 			},
@@ -122,14 +175,34 @@ describe("percentDecode", () => {
 				"日abcé",
 			],
 			[
-				"24 characters opening on a two byte sequence",
-				`${"%C3%A9".repeat(3)}abc%41`,
-				"éééabcA",
+				"18 characters opening on a two byte sequence",
+				"%D0%B0%D0%B1%D0%B2",
+				"абв",
 			],
 			[
-				"48 characters opening on four ASCII escapes",
-				`${"a%20".repeat(11)}ab%20`,
-				`${"a ".repeat(11)}ab `,
+				"28 characters opening on a two byte sequence",
+				`${"%C3%A9".repeat(4)}abcd`,
+				"ééééabcd",
+			],
+			[
+				"a dense opening with a last escape 7 characters before the end",
+				`${CJK}abcd`,
+				"日本語abcd",
+			],
+			[
+				"a two byte sequence with a short literal run before the next escape",
+				"Fran%C3%A7ois%20M%C3%BCller",
+				"François Müller",
+			],
+			[
+				"ASCII escapes between short words",
+				"%2Fapi%2Fv1%2Fusers%2F42",
+				"/api/v1/users/42",
+			],
+			[
+				"32 characters opening on six ASCII escapes",
+				"%20a".repeat(8),
+				" a".repeat(8),
 			],
 			[
 				"a dense opening behind a 15 character prefix",
@@ -137,9 +210,9 @@ describe("percentDecode", () => {
 				`${"p".repeat(15)}${" a".repeat(12)}`,
 			],
 			[
-				"a fourth escape inside the first 32 characters",
-				`%20%20%20${"x".repeat(22)}%20${"y".repeat(14)}%20`,
-				`   ${"x".repeat(22)} ${"y".repeat(14)} `,
+				"a sixth escape inside the first 32 characters",
+				`%20%20%20${"x".repeat(13)}%20%20%20${"y".repeat(14)}%20`,
+				`   ${"x".repeat(13)}   ${"y".repeat(14)} `,
 			],
 			[
 				"a last escape 12 characters before the end",
@@ -157,31 +230,25 @@ describe("percentDecode", () => {
 				"日abé",
 			],
 			[
-				"18 characters opening on a two byte sequence",
-				"%D0%B0%D0%B1%D0%B2",
-				"абв",
-			],
-			[
-				"23 characters opening on a two byte sequence",
-				`${"%C3%A9".repeat(3)}ab%41`,
-				"éééabA",
+				"27 characters opening on a two byte sequence",
+				`${"%C3%A9".repeat(4)}abc`,
+				"ééééabc",
 			],
 			["a run opening on an ASCII escape", `%7E${CJK}`, "~日本語"],
 			[
-				"a literal right after the first escape",
-				`%E6abc${"%C3%A9".repeat(3)}%41`,
-				"�abcéééA",
+				"a dense opening with a last escape 8 characters before the end",
+				`${"p".repeat(16)}${CJK}abcde`,
+				`${"p".repeat(16)}日本語abcde`,
 			],
 			[
-				"a literal right after the second escape",
-				`%C3%A9abc${"%C3%A9".repeat(3)}`,
-				"éabcééé",
+				"a four byte sequence followed by a long literal run",
+				`%F0%9F%98%80${"x".repeat(20)}`,
+				`😀${"x".repeat(20)}`,
 			],
-			["a literal end", `${"%C3%A9".repeat(4)}abc`, "ééééabc"],
 			[
-				"47 characters opening on four ASCII escapes",
-				"a%20".repeat(12),
-				"a ".repeat(12),
+				"31 characters opening on ASCII escapes",
+				`${"%20a".repeat(7)}%20`,
+				`${" a".repeat(7)} `,
 			],
 			[
 				"a dense opening behind a 16 character prefix",
@@ -189,9 +256,9 @@ describe("percentDecode", () => {
 				`${"p".repeat(16)}${" a".repeat(12)}`,
 			],
 			[
-				"a fourth escape past the first 32 characters",
-				`%20%20%20${"x".repeat(23)}%20${"y".repeat(14)}%20`,
-				`   ${"x".repeat(23)} ${"y".repeat(14)} `,
+				"a sixth escape past the first 32 characters",
+				`%20%20%20${"x".repeat(17)}%20%20%20${"y".repeat(14)}%20`,
+				`   ${"x".repeat(17)}   ${"y".repeat(14)} `,
 			],
 			[
 				"a last escape 13 characters before the end",
@@ -204,9 +271,38 @@ describe("percentDecode", () => {
 				`${"a ".repeat(12)}�2`,
 			],
 			[
+				"sparse escapes across a long value",
+				"https%3A%2F%2Fexample.com%2Fcallback%3Fstate%3Dabc123",
+				"https://example.com/callback?state=abc123",
+			],
+			[
 				"a long value with a single escape",
 				`v%2F${"segment-".repeat(10)}`,
 				`v/${"segment-".repeat(10)}`,
+			],
+			["two byte sequences around a literal", "%C3%A9t%C3%A9", "été"],
+			[
+				"short words around two escapes",
+				"hello%20big%20world",
+				"hello big world",
+			],
+			["a list of single characters", "1%2C2%2C3%2C4%2C5", "1,2,3,4,5"],
+			[
+				"a two byte sequence followed by an escape",
+				"S%C3%A3o%20Paulo",
+				"São Paulo",
+			],
+			["a single escape", "hello%20world", "hello world"],
+			["a lone two byte sequence", "caf%C3%A9", "café"],
+			[
+				"two escapes behind a long literal prefix",
+				"eyJhbGciOiJIUzI1NiJ9eyJzdWIiOiIxMjM0NTY3ODkwIn0%3D%3D",
+				"eyJhbGciOiJIUzI1NiJ9eyJzdWIiOiIxMjM0NTY3ODkwIn0==",
+			],
+			[
+				"escapes separated by literal runs",
+				"2026-11-20T10%3A30%3A00Z",
+				"2026-11-20T10:30:00Z",
 			],
 		] as const)(
 			"should keep %s on the tolerant decoder",

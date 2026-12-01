@@ -31,49 +31,71 @@
 	"main": "dist/index.js",
 	"module": "dist/index.js",
 	"types": "dist/index.d.ts",
+	"typesVersions": {
+		"*": {
+			"client": [
+				"./dist/ecosystem/client/index.d.ts"
+			],
+			"compress": [
+				"./dist/ecosystem/plugins/compress/index.d.ts"
+			],
+			"cors": [
+				"./dist/ecosystem/plugins/cors/index.d.ts"
+			]
+		}
+	},
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js"
+			"default": "./dist/index.js"
 		},
 		"./client": {
 			"types": "./dist/ecosystem/client/index.d.ts",
-			"import": "./dist/ecosystem/client/index.js"
+			"default": "./dist/ecosystem/client/index.js"
 		},
 		"./compress": {
 			"types": "./dist/ecosystem/plugins/compress/index.d.ts",
-			"import": "./dist/ecosystem/plugins/compress/index.js"
+			"default": "./dist/ecosystem/plugins/compress/index.js"
 		},
 		"./cors": {
 			"types": "./dist/ecosystem/plugins/cors/index.d.ts",
-			"import": "./dist/ecosystem/plugins/cors/index.js"
+			"default": "./dist/ecosystem/plugins/cors/index.js"
 		},
-		"./package.json": "./package.json",
-		"./standard-schema": {
-			"types": "./dist/ecosystem/plugins/standard-schema/index.d.ts",
-			"import": "./dist/ecosystem/plugins/standard-schema/index.js"
-		}
+		"./package.json": "./package.json"
 	},
 	"publishConfig": {
 		"access": "public",
 		"registry": "https://registry.npmjs.org"
 	},
 	"scripts": {
-		"build": "bun check && bun typecheck && bun scripts/build.ts",
-		"check": "oxfmt --check && oxlint",
+		"bench:verify": "status=0; for bench in $(find bench -name '*.bench.ts' | sort); do bun \"$bench\" --verify-variants || { echo \"FAIL $bench\"; status=1; }; done; exit $status",
+		"build": "bun scripts/build.ts",
+		"check": "oxfmt --check && oxlint --deny-warnings --disable-nested-config",
 		"format": "oxfmt",
-		"lint": "oxlint",
-		"test": "bun typecheck && bun test --coverage",
-		"typecheck": "tsc --noEmit --builders 8 --checkers 8"
+		"prepublishOnly": "bun run check && bun run test && bun run build",
+		"test": "bun run typecheck && bun scripts/check-coverage.ts",
+		"typecheck": "bun check --no-script && bun check --no-script --exactOptionalPropertyTypes false"
 	},
 	"devDependencies": {
-		"@oxlint/plugins": "1.94.0",
-		"@types/bun": "1.4.4",
+		"@types/bun": "1.4.5",
 		"eslint-plugin-perfectionist": "5.14.0",
 		"oxfmt": "0.79.0",
 		"oxlint": "1.94.0",
 		"oxlint-tsgolint": "7.0.2007",
+		"tinybench": "6.2.3",
 		"typescript": "7.0.2"
+	},
+	"peerDependencies": {
+		"@types/bun": ">=1.4.5",
+		"typescript": ">=5.9"
+	},
+	"peerDependenciesMeta": {
+		"typescript": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"bun": ">=1.4.6"
 	},
 	"trustedDependencies": []
 }

@@ -183,10 +183,29 @@ describe("Merge", () => {
 		});
 	});
 
+	it("should keep the modifiers of the second operand and drop its symbols when the first has no keys", () => {
+		const symbol = Symbol("s");
+
+		type Merged = Merge<
+			NonNullable<unknown>,
+			{ a: 1; b?: 2; readonly c: 3; [symbol]: 4 }
+		>;
+
+		expectTypeOf<Merged>().branded.toEqualTypeOf<{
+			a: 1;
+			b?: 2;
+			readonly c: 3;
+		}>();
+		expectTypeOf<keyof Merged>().toEqualTypeOf<"a" | "b" | "c">();
+		expectTypeOf<
+			Merge<NonNullable<unknown>, NonNullable<unknown>>
+		>().toEqualTypeOf<NonNullable<unknown>>();
+	});
+
 	it("should reject operands that are not objects", () => {
 		// @ts-expect-error - string does not satisfy `T extends object`
-		type _A = Merge<string, { a: string }>;
+		expectTypeOf<Merge<string, { a: string }>>();
 		// @ts-expect-error - number does not satisfy `U extends object`
-		type _B = Merge<{ a: string }, number>;
+		expectTypeOf<Merge<{ a: string }, number>>();
 	});
 });

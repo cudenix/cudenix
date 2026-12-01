@@ -1,55 +1,108 @@
-import type { Cudenix } from "@/core/cudenix";
-import type { AnyFail, AnyOk } from "@/core/reply";
+import type { Reply } from "@/core/reply";
+import type { ValidatorRequest } from "@/core/validator";
+import {
+	StagedHeaders,
+	type StagedHeadersInstance,
+} from "@/utils/headers/staged-headers";
 
-/**
- * Response state materialized only when an endpoint uses it.
- *
- * @example
- * ```typescript
- * const response: ContextResponse = {
- *   content: ok({ a: "v1" }),
- *   cookies: new Bun.CookieMap(),
- *   headers: new Headers(),
- * };
- * ```
- */
-export interface ContextResponse {
-	/** Content staged by handlers. */
-	content?: AnyFail | AnyOk | ReadableStream;
-	/** Incoming cookies and staged mutations. */
-	cookies: Bun.CookieMap;
-	/** Headers staged for the response. */
-	headers: Headers;
+export interface ContextRequest extends Partial<ValidatorRequest> {
+	raw: Request;
 }
 
-/**
- * Per-request state exposed to route, middleware, and store handlers.
- *
- * @example
- * ```typescript
- * const handler = (context: Context<{ a: string }, {}>) => {
- *   context.store.a; // string
- *   context.response.content = ok({ a: "v1" });
- * };
- * ```
- */
+export type ContextResponse = Context["response"];
+
+// a Response a plugin built for this one request, which may take the staged headers itself
+export interface OwnedStagedResponse extends StagedResponse {
+	owned: Response | undefined;
+}
+
+export interface StagedResponse extends ContextResponse {
+	content: ReadableStream | Reply<unknown, number, boolean> | undefined;
+	raw: Request;
+	stagedCookies: Bun.CookieMap | undefined;
+	stagedHeaders: StagedHeadersInstance | undefined;
+}
+
+interface StagedResponseConstructor {
+	new (raw: Request): StagedResponse;
+}
+
+const StagedResponse = function (this: OwnedStagedResponse, raw: Request) {
+	this.content = undefined;
+	this.owned = undefined;
+	this.raw = raw;
+	this.stagedCookies = undefined;
+	this.stagedHeaders = undefined;
+} as unknown as StagedResponseConstructor;
+
+Object.defineProperties(StagedResponse.prototype, {
+	cookies: {
+		get(this: StagedResponse): Bun.CookieMap {
+			this.stagedCookies ??= new Bun.CookieMap();
+
+			return this.stagedCookies;
+		},
+	},
+	headers: {
+		get(this: StagedResponse): StagedHeaders {
+			this.stagedHeaders ??= new StagedHeaders();
+
+			return this.stagedHeaders;
+		},
+	},
+});
+
+export interface AnyContext extends Context<any, any> {
+	response: StagedResponse;
+}
+
 export interface Context<
-	Stores extends Record<PropertyKey, unknown>,
-	Validators extends Record<PropertyKey, unknown>,
+	Stores extends Record<PropertyKey, unknown> = Record<PropertyKey, unknown>,
+	Validators extends Record<PropertyKey, unknown> = Record<
+		PropertyKey,
+		unknown
+	>,
 > {
-	/** Application memory shared across requests. */
-	memory: Cudenix["memory"];
-	/** Raw request combined with validated input. */
 	request: { raw: Request } & Validators;
-	/** State staged for the response. */
-	response: ContextResponse;
-	/** Application server instance. */
-	server: NonNullable<Cudenix["server"]>;
-	/** Values accumulated by store handlers. */
+	response: {
+		readonly content:
+			| ReadableStream
+			| Reply<unknown, number, boolean>
+			| undefined;
+		readonly cookies: Bun.CookieMap;
+		readonly headers: StagedHeaders;
+	};
+	route: string;
+	server: Bun.Server<unknown> | undefined;
 	store: Stores;
 }
 
-/**
- * Any {@link Context} regardless of its store or validator generics.
- */
-export type AnyContext = Context<any, any>;
+interface ContextConstructor {
+	new (
+		raw: Request,
+		params: unknown,
+		route: string,
+		server: Bun.Server<unknown> | undefined,
+	): AnyContext;
+}
+
+export const Context = function (
+	this: AnyContext,
+	raw: Request,
+	params: unknown,
+	route: string,
+	server: Bun.Server<unknown> | undefined,
+) {
+	this.request = {
+		body: undefined,
+		cookies: undefined,
+		headers: undefined,
+		params,
+		query: undefined,
+		raw,
+	};
+	this.response = new StagedResponse(raw);
+	this.route = route;
+	this.server = server;
+	this.store = Object.create(null) as Record<PropertyKey, unknown>;
+} as unknown as ContextConstructor;

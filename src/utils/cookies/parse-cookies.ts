@@ -3,22 +3,24 @@ import { percentDecode } from "@/utils/encodings/percent-decode";
 const NAME_CACHE_MAX_LENGTH = 64;
 const NAME_CACHE_SIZE = 1024;
 
-const nameCache = Array.from({ length: NAME_CACHE_SIZE }, () => "");
+let nameCache: string[] | undefined;
 
 export const parseCookies = (header: string): Record<string, string> => {
-	const cookies = {} as Record<string, string>;
+	const cookies: Record<string, string> = {};
 
 	if (!header) {
 		return cookies;
 	}
 
+	const names = (nameCache ??= new Array<string>(NAME_CACHE_SIZE).fill(""));
+
 	const { length } = header;
 
 	let percentIndex = header.indexOf("%");
-	let start = 0;
+	let end = 0;
 
-	while (start < length) {
-		let end = header.indexOf(";", start);
+	for (let start = 0; start < length; start = end + 1) {
+		end = header.indexOf(";", start);
 
 		if (end === -1) {
 			end = length;
@@ -50,78 +52,97 @@ export const parseCookies = (header: string): Record<string, string> => {
 			equalsIndex++;
 		}
 
-		if (equalsIndex < end) {
-			let nameEnd = equalsIndex;
+		if (equalsIndex === end) {
+			continue;
+		}
 
-			while (nameEnd > nameStart) {
-				const charCode = header.charCodeAt(nameEnd - 1);
+		let nameEnd = equalsIndex;
 
-				if (charCode !== 32 && charCode !== 9) {
-					break;
-				}
+		while (nameEnd > nameStart) {
+			const charCode = header.charCodeAt(nameEnd - 1);
 
-				nameEnd--;
+			if (charCode !== 32 && charCode !== 9) {
+				break;
 			}
 
-			if (nameEnd > nameStart) {
-				let valueStart = equalsIndex + 1;
-				let valueEnd = end;
+			nameEnd--;
+		}
 
-				while (valueStart < valueEnd) {
-					const charCode = header.charCodeAt(valueStart);
+		if (nameEnd === nameStart) {
+			continue;
+		}
 
-					if (charCode !== 32 && charCode !== 9) {
-						break;
-					}
+		let valueStart = equalsIndex + 1;
+		let valueEnd = end;
 
-					valueStart++;
+		while (valueStart < valueEnd) {
+			const charCode = header.charCodeAt(valueStart);
+
+			if (charCode !== 32 && charCode !== 9) {
+				break;
+			}
+
+			valueStart++;
+		}
+
+		while (valueEnd > valueStart) {
+			const charCode = header.charCodeAt(valueEnd - 1);
+
+			if (charCode !== 32 && charCode !== 9) {
+				break;
+			}
+
+			valueEnd--;
+		}
+
+		const nameLength = nameEnd - nameStart;
+
+		let name: string;
+
+		if (nameLength === 1) {
+			name = header[nameStart]!;
+		} else {
+			const slot = hash & (NAME_CACHE_SIZE - 1);
+
+			name = names[slot]!;
+
+			if (
+				name.length !== nameLength ||
+				!header.startsWith(name, nameStart)
+			) {
+				name = header.slice(nameStart, nameEnd);
+
+				if (nameLength <= NAME_CACHE_MAX_LENGTH) {
+					names[slot] = name;
 				}
-
-				while (valueEnd > valueStart) {
-					const charCode = header.charCodeAt(valueEnd - 1);
-
-					if (charCode !== 32 && charCode !== 9) {
-						break;
-					}
-
-					valueEnd--;
-				}
-
-				const nameLength = nameEnd - nameStart;
-
-				let name: string;
-
-				if (nameLength === 1) {
-					name = header[nameStart]!;
-				} else {
-					const slot = hash & (NAME_CACHE_SIZE - 1);
-
-					name = nameCache[slot]!;
-
-					if (
-						name.length !== nameLength ||
-						!header.startsWith(name, nameStart)
-					) {
-						name = header.slice(nameStart, nameEnd);
-
-						if (nameLength <= NAME_CACHE_MAX_LENGTH) {
-							nameCache[slot] = name;
-						}
-					}
-				}
-
-				if (percentIndex !== -1 && percentIndex < valueStart) {
-					percentIndex = header.indexOf("%", valueStart);
-				}
-
-				cookies[name] ??=
-					percentIndex !== -1 && percentIndex < valueEnd
-						? percentDecode(header.slice(valueStart, valueEnd))
-						: header.slice(valueStart, valueEnd);
 			}
 		}
 
-		start = end + 1;
+		if (percentIndex !== -1 && percentIndex < valueStart) {
+			percentIndex = header.indexOf("%", valueStart);
+		}
+
+		if (Object.hasOwn(cookies, name)) {
+			continue;
+		}
+
+		const value = header.slice(valueStart, valueEnd);
+		const decoded =
+			percentIndex !== -1 && percentIndex < valueEnd
+				? percentDecode(value)
+				: value;
+
+		// a plain assignment would call the inherited __proto__ setter
+		if (name === "__proto__") {
+			Object.defineProperty(cookies, name, {
+				configurable: true,
+				enumerable: true,
+				value: decoded,
+				writable: true,
+			});
+		} else {
+			cookies[name] = decoded;
+		}
 	}
 
 	return cookies;

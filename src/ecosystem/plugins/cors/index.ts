@@ -1,1 +1,1 @@
-export * from "@/ecosystem/plugins/cors/cors";
+export { cors, type CorsOptions } from "@/ecosystem/plugins/cors/cors";

@@ -2,38 +2,24 @@ import type { Context } from "@/core/context";
 import type { AnyFail, AnyOk } from "@/core/reply";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 
-/**
- * Middleware handler that may continue or return a response.
- *
- * @example
- * ```typescript
- * const a: MiddlewareFn<MaybePromise<void>, {}, {}> = (_, next) => next();
- * ```
- */
-export type MiddlewareFn<
-	Return extends MaybePromise<AnyFail | AnyOk | void>,
-	Stores extends Record<PropertyKey, unknown>,
-	Validators extends Record<PropertyKey, unknown>,
-> = (
-	context: Context<Stores, Validators>,
-	next: () => MaybePromise<void>,
-) => Return;
+export type AnyMiddleware = Middleware<any, any, any>;
 
-/**
- * Any {@link MiddlewareFn} regardless of its generics.
- *
- * @example
- * ```typescript
- * const a: AnyMiddlewareFn[] = [];
- * ```
- */
 export type AnyMiddlewareFn = MiddlewareFn<any, any, any>;
 
-/**
- * Compiled {@link MiddlewareFn} descriptor tagged `"MIDDLEWARE"`.
- */
+export type MiddlewareFn<
+	Return extends MaybePromise<AnyFail | AnyOk | Next> = Next | Promise<Next>,
+	Stores extends Record<PropertyKey, unknown> = Record<PropertyKey, unknown>,
+	Validators extends Record<PropertyKey, unknown> = Record<
+		PropertyKey,
+		unknown
+	>,
+> = (
+	context: Context<Stores, Validators>,
+	next: () => Next | Promise<Next>,
+) => Return;
+
 interface Middleware<
-	Return extends MaybePromise<AnyFail | AnyOk | void>,
+	Return extends MaybePromise<AnyFail | AnyOk | Next>,
 	Stores extends Record<PropertyKey, unknown>,
 	Validators extends Record<PropertyKey, unknown>,
 > {
@@ -41,12 +27,8 @@ interface Middleware<
 	type: "MIDDLEWARE";
 }
 
-/**
- * Any {@link Middleware} regardless of its generics.
- *
- * @example
- * ```typescript
- * const a: AnyMiddleware[] = [];
- * ```
- */
-export type AnyMiddleware = Middleware<any, any, any>;
+declare const NEXT: unique symbol;
+
+export interface Next {
+	readonly [NEXT]: true;
+}

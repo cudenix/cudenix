@@ -2,11 +2,21 @@ import { describe, expect, it } from "bun:test";
 
 import { parseUrlencoded } from "@/utils/urls/parse-urlencoded";
 
+import { random } from "../../helpers/random";
+
 const parseForm = (text: string): Record<string, unknown> =>
 	parseUrlencoded(text, 0, text.length, false);
 
 const parseSearch = (text: string): Record<string, unknown> =>
 	parseUrlencoded(text, 0, text.length, true);
+
+const inheritedKeys = [
+	"__proto__",
+	"constructor",
+	"toString",
+	"hasOwnProperty",
+	"valueOf",
+];
 
 const searchParams = (text: string): Record<string, unknown> => {
 	const params: Record<string, unknown> = {};
@@ -46,7 +56,7 @@ describe("parseUrlencoded", () => {
 			const result = parseUrlencoded("a=v1&b=v2", start, end, true);
 
 			expect(Object.keys(result)).toHaveLength(0);
-			expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+			expect(Object.getPrototypeOf(result)).toBeNull();
 		});
 	});
 
@@ -79,34 +89,97 @@ describe("parseUrlencoded", () => {
 			expect(parseSearch(text)).toEqual(expected);
 		});
 
-		it("should replace the prototype with an array when the key is `__proto__`", () => {
-			const result = parseForm("__proto__=v1&a=v2");
-
-			expect(Object.keys(result)).toEqual(["a"]);
-			expect(Object.getPrototypeOf(result)).toEqual([
-				Object.prototype,
-				"v1",
-			]);
-		});
-
-		it.each(["constructor", "toString"])(
-			"should pair the inherited member with the value when the key is `%s`",
-			(key) => {
-				const result = parseForm(`${key}=v1`);
-
-				expect(Object.keys(result)).toEqual([key]);
-				expect(Reflect.get(result, key)).toEqual([
-					Reflect.get(Object.prototype, key),
-					"v1",
-				]);
+		it.each([
+			["form", parseForm],
+			["query", parseSearch],
+		])(
+			"should return a dictionary without a prototype in %s mode",
+			(_, parse) => {
+				expect(Object.getPrototypeOf(parse("a=v1"))).toBeNull();
+				expect(Object.getPrototypeOf(parse(""))).toBeNull();
 			},
 		);
 
-		it("should return a plain object", () => {
-			expect(Object.getPrototypeOf(parseForm("a=v1"))).toBe(
-				Object.prototype,
+		it.each(inheritedKeys)(
+			"should keep `%s` as an own key in both modes",
+			(key) => {
+				for (const parse of [parseForm, parseSearch]) {
+					const result = parse(`${key}=v1&a=v2`);
+
+					expect(Object.keys(result)).toEqual([key, "a"]);
+					expect(
+						Object.getOwnPropertyDescriptor(result, key),
+					).toEqual({
+						configurable: true,
+						enumerable: true,
+						value: "v1",
+						writable: true,
+					});
+					expect(Object.getPrototypeOf(result)).toBeNull();
+				}
+			},
+		);
+
+		it.each(inheritedKeys)(
+			"should collect a repeated `%s` into an own array in both modes",
+			(key) => {
+				for (const parse of [parseForm, parseSearch]) {
+					const result = parse(`${key}=v1&${key}=v2&${key}=v3`);
+
+					expect(Object.keys(result)).toEqual([key]);
+					expect(Reflect.get(result, key)).toEqual([
+						"v1",
+						"v2",
+						"v3",
+					]);
+					expect(Object.getPrototypeOf(result)).toBeNull();
+				}
+			},
+		);
+
+		it("should leave Object.prototype untouched", () => {
+			const names = Object.getOwnPropertyNames(Object.prototype);
+			const descriptors = names.map((name) =>
+				Object.getOwnPropertyDescriptor(Object.prototype, name),
 			);
+
+			for (const parse of [parseForm, parseSearch]) {
+				parse(
+					inheritedKeys
+						.flatMap((key) => [`${key}=v1`, `${key}=v2`])
+						.join("&"),
+				);
+			}
+
+			expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(names);
+			expect(
+				names.map((name) =>
+					Object.getOwnPropertyDescriptor(Object.prototype, name),
+				),
+			).toEqual(descriptors);
 		});
+
+		it.each([
+			["form", parseForm],
+			["query", parseSearch],
+		])(
+			"should parse 64 000 distinct keys repeated twice in linear time in %s mode",
+			(_, parse) => {
+				const pairs = Array.from(
+					{ length: 64_000 },
+					(_unused, i) => `k${i}=v`,
+				).join("&");
+				const text = `${pairs}&${pairs}`;
+				const started = performance.now();
+				const result = parse(text);
+				const elapsed = performance.now() - started;
+
+				expect(Object.keys(result)).toHaveLength(64_000);
+				expect(result.k63999).toEqual(["v", "v"]);
+				// the quadratic registry takes 3.9–7.2 s; 1 s leaves room on a shared machine
+				expect(elapsed).toBeLessThan(1000);
+			},
+		);
 	});
 
 	describe("query mode", () => {
@@ -117,7 +190,13 @@ describe("parseUrlencoded", () => {
 		it.each([
 			['a={"b":1}', { a: { b: 1 } }],
 			["a=[1,2]", { a: [1, 2] }],
-			["a=%7B%22b%22%3A1%7D", { a: { b: 1 } }],
+			["a={%22b%22%3A1}", { a: { b: 1 } }],
+			["a=[1%2C2%5D", { a: [1, 2] }],
+			["a=%7B%22b%22%3A1%7D", { a: '{"b":1}' }],
+			["a=%5B1%5D", { a: "[1]" }],
+			["a=%5B%5D", { a: "[]" }],
+			["a=%7B%7D", { a: "{}" }],
+			["a=+[1]", { a: " [1]" }],
 			["a={b}", { a: "{b}" }],
 			["a={", { a: "{" }],
 			["a=[1,2}", { a: "[1,2}" }],
@@ -127,14 +206,34 @@ describe("parseUrlencoded", () => {
 			expect(parseSearch(text)).toEqual(expected);
 		});
 
-		it("should keep a JSON array apart from a repeated key", () => {
-			expect(parseSearch("a=[1,2]&a=v1")).toEqual({ a: [[1, 2], "v1"] });
-		});
+		it.each([
+			["a=[1,2]&a=v1", { a: [[1, 2], "v1"] }],
+			["a=v1&a=[1,2]", { a: ["v1", [1, 2]] }],
+			["a=[1]&a=[2]", { a: [[1], [2]] }],
+			["a=v1&a=v2", { a: ["v1", "v2"] }],
+			["a=[1]&a=v1&a=[2]", { a: [[1], "v1", [2]] }],
+			["a=v1&a=[1]&a=[2]", { a: ["v1", [1], [2]] }],
+			['a={"b":1}&a={"b":2}', { a: [{ b: 1 }, { b: 2 }] }],
+			["a=[1]&b=[2]&b=v1&a=v2", { a: [[1], "v2"], b: [[2], "v1"] }],
+		])(
+			"should keep JSON values apart from repetition in %p",
+			(text, expected) => {
+				expect(parseSearch(text)).toEqual(expected);
+			},
+		);
 	});
 
 	describe("form mode", () => {
 		it("should keep a pair with an empty key and a value", () => {
 			expect(parseForm("=v1&a=v2")).toEqual({ "": "v1", a: "v2" });
+		});
+
+		it("should keep a name ending with [] as it is", () => {
+			expect(parseForm("a[]=v1&a[]=v2&b[]=v3&c%5B%5D=v4")).toEqual({
+				"a[]": ["v1", "v2"],
+				"b[]": "v3",
+				"c[]": "v4",
+			});
 		});
 
 		it("should leave JSON-shaped values as strings", () => {
@@ -163,21 +262,15 @@ describe("parseUrlencoded", () => {
 			];
 			const differences: string[] = [];
 
-			let seed = 1_234_567;
-
-			const next = (bound: number): number => {
-				seed = (seed * 48_271) % 2_147_483_647;
-
-				return seed % bound;
-			};
+			const next = random(1_234_567);
 
 			for (let i = 0; i < 3000; i++) {
-				const parts = 1 + next(8);
+				const parts = 1 + Math.floor(next() * 8);
 
 				let text = "";
 
 				for (let part = 0; part < parts; part++) {
-					text += fragments[next(fragments.length)];
+					text += fragments[Math.floor(next() * fragments.length)];
 				}
 
 				if (

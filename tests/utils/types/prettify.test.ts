@@ -24,6 +24,6 @@ describe("Prettify", () => {
 
 	it("should reject non-object inputs", () => {
 		// @ts-expect-error - string does not satisfy `T extends object`
-		type _A = Prettify<string>;
+		expectTypeOf<Prettify<string>>();
 	});
 });
