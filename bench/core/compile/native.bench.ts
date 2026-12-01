@@ -49,7 +49,7 @@ const filesOf = (root: string): string[] =>
 		? [DOT_SEGMENT, NATIVE]
 		: [NATIVE];
 
-const GUARD = 'if (isDotSegment(params[key]) || params[key].includes("\\\\"))';
+const GUARD = String.raw`if (isDotSegment(params[key]) || params[key].includes("\\"))`;
 
 const guardWith = (condition: string): readonly Replacement[] => [
 	[GUARD, `if (${condition})`],
@@ -72,16 +72,16 @@ const HASH_AND_BACKSLASH_SCAN = withHelper(
 );
 
 const HASH_AND_BACKSLASH = guardWith(
-	'isDotSegment(params[key]) || params[key].includes("\\\\") || params[key].includes("#")',
+	String.raw`isDotSegment(params[key]) || params[key].includes("\\") || params[key].includes("#")`,
 );
 
 const HASH_FIRST = guardWith(
-	'isDotSegment(params[key]) || params[key].includes("#") || params[key].includes("\\\\")',
+	String.raw`isDotSegment(params[key]) || params[key].includes("#") || params[key].includes("\\")`,
 );
 
 const HASH_OR_BACKSLASH_REGEXP = withHelper(
 	"isDotSegment(params[key]) || RAW_ONLY.test(params[key])",
-	"const RAW_ONLY = /[#\\\\]/u;",
+	String.raw`const RAW_ONLY = /[#\\]/u;`,
 );
 
 const CHAR_LOOP = withHelper(
@@ -90,7 +90,7 @@ const CHAR_LOOP = withHelper(
 );
 
 const INDEX_OF = guardWith(
-	'isDotSegment(params[key]) || params[key].indexOf("\\\\") !== -1 || params[key].indexOf("#") !== -1',
+	String.raw`isDotSegment(params[key]) || params[key].indexOf("\\") !== -1 || params[key].indexOf("#") !== -1`,
 );
 
 const BACKSLASH_SCAN = withHelper(
@@ -100,11 +100,11 @@ const BACKSLASH_SCAN = withHelper(
 
 const DOT_OR_BACKSLASH_REGEXP = withHelper(
 	"DOT_OR_BACKSLASH.test(params[key])",
-	"const DOT_OR_BACKSLASH = /^\\.\\.?$|\\\\/u;",
+	String.raw`const DOT_OR_BACKSLASH = /^\.\.?$|\\/u;`,
 );
 
 const DOT_BY_FIRST_CHAR = guardWith(
-	'(params[key].charCodeAt(0) === 46 && isDotSegment(params[key])) || params[key].includes("\\\\")',
+	String.raw`(params[key].charCodeAt(0) === 46 && isDotSegment(params[key])) || params[key].includes("\\")`,
 );
 
 const HASH_ONLY = guardWith(
@@ -129,7 +129,7 @@ const guardsOf = (source: string): ReadonlySet<Guard> => {
 	}
 
 	if (
-		source.includes('("\\\\")', loop) ||
+		source.includes(String.raw`("\\")`, loop) ||
 		source.includes("hasRawOnly(params[key])", loop)
 	) {
 		guards.add("backslash");
@@ -247,7 +247,12 @@ await runBench<Subject, Probe>({
 			id: "0b9b6d3e-5f0c-4c47-9b1e-7d2f4f1f6a21",
 		}),
 		scenario("dot segment", "/users/:id", { id: ".." }, "dot"),
-		scenario("backslash", "/users/:id", { id: "a\\b" }, "backslash"),
+		scenario(
+			"backslash",
+			"/users/:id",
+			{ id: String.raw`a\b` },
+			"backslash",
+		),
 		scenario("hash", "/users/:id", { id: "abc#frag" }, "hash"),
 	],
 	target: (subject, current) => {

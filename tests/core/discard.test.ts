@@ -6,18 +6,18 @@ import { ok } from "@/core/reply";
 import { tick } from "../helpers/tick";
 
 const watched = () => {
-	const state = {
-		cancelled: 0,
-		stream: undefined as never as ReadableStream,
-	};
+	let cancelled = 0;
 
-	state.stream = new ReadableStream({
-		cancel() {
-			state.cancelled++;
+	return {
+		get cancelled() {
+			return cancelled;
 		},
-	});
-
-	return state;
+		stream: new ReadableStream({
+			cancel() {
+				cancelled++;
+			},
+		}),
+	};
 };
 
 describe("core/discard", () => {

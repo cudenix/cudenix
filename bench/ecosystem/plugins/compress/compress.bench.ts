@@ -362,8 +362,8 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 		load: (root, copy) =>
 			load(root, copy, [
 				[
-					"[^;\\s/]+\\/[^;\\s/]+\\+(?:json|text|xml|yaml)",
-					"[^;\\s]+\\/[^;\\s]+\\+(?:json|text|xml|yaml)",
+					String.raw`[^;\s/]+\/[^;\s/]+\+(?:json|text|xml|yaml)`,
+					String.raw`[^;\s]+\/[^;\s]+\+(?:json|text|xml|yaml)`,
 				],
 			]),
 		name: "slash in type and subtype",

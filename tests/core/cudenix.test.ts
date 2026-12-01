@@ -204,7 +204,10 @@ describe("core/cudenix", () => {
 		it("should throw the route syntax errors from the lazy compile of the first fetch", () => {
 			for (const [path, message] of [
 				["/files/*", 'route path "/files/*" uses "*"'],
-				["/a\\b", 'route path "/a\\b" cannot contain a backslash'],
+				[
+					String.raw`/a\b`,
+					String.raw`route path "/a\b" cannot contain a backslash`,
+				],
 				["/x/:id.json", 'has an invalid param name "id.json"'],
 			] as const) {
 				const app = new Cudenix(

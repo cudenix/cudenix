@@ -40,7 +40,7 @@ const VALUE_REGEXP: readonly Replacement[] = [
 const EDGE_REGEXP: readonly Replacement[] = [
 	[
 		"text = trimEdges(text);",
-		'text = text.replaceAll(/^[\\t\\n\\r ]+|[\\t\\n\\r ]+$/gu, "");',
+		String.raw`text = text.replaceAll(/^[\t\n\r ]+|[\t\n\r ]+$/gu, "");`,
 	],
 ];
 

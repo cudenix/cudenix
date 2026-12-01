@@ -199,21 +199,28 @@ describe("core/compile/flatten", () => {
 
 		it("should throw for a backslash in a route or in a prefix", () => {
 			for (const [module, path] of [
-				[new Module().route("GET", "/a\\b" as "/a", ok("v1")), "/a\\b"],
+				[
+					new Module().route(
+						"GET",
+						String.raw`/a\b` as "/a",
+						ok("v1"),
+					),
+					String.raw`/a\b`,
+				],
 				[
 					new Module({ prefix: "/v1\\" as "/v1" }).route(
 						"GET",
 						"/a",
 						ok("v1"),
 					),
-					"/v1\\/a",
+					String.raw`/v1\/a`,
 				],
 				[
 					new Module().group(
 						(group) => group.route("GET", "/a", ok("v1")),
-						{ prefix: "/g\\h" as "/g" },
+						{ prefix: String.raw`/g\h` as "/g" },
 					),
-					"/g\\h/a",
+					String.raw`/g\h/a`,
 				],
 			] as const) {
 				expect(() => new Cudenix(module).compile()).toThrow(

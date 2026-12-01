@@ -73,28 +73,31 @@ const NO_FAST_PATH: readonly Replacement[] = [[FAST_PATH, ""]];
 const CONCATENATION: readonly Replacement[] = [
 	[
 		DATA_RETURN,
-		'return "data: " + (JSON.stringify(frame.data) ?? "null") + "\\n\\n";',
+		String.raw`return "data: " + (JSON.stringify(frame.data) ?? "null") + "\n\n";`,
 	],
 	[STRIPPED_ID_FIELD, `fields += "id: " + ${ID_STRIP} + "\\n";`],
 	[
 		`fields += \`id: \${id}
 \`;`,
-		'fields += "id: " + id + "\\n";',
+		String.raw`fields += "id: " + id + "\n";`,
 	],
 	[
 		`fields += \`event: \${event}
 \`;`,
-		'fields += "event: " + event + "\\n";',
+		String.raw`fields += "event: " + event + "\n";`,
 	],
 	[
 		`fields += \`retry: \${${RETRY_FIELD}}
 \`;`,
 		`fields += "retry: " + (${RETRY_FIELD}) + "\\n";`,
 	],
-	[FIELDS_RETURN, 'return fields + "data: " + (data ?? "null") + "\\n\\n";'],
+	[
+		FIELDS_RETURN,
+		String.raw`return fields + "data: " + (data ?? "null") + "\n\n";`,
+	],
 	[
 		RETURN_RETURN,
-		'return "event: return\\ndata: " + (JSON.stringify(value) ?? "null") + "\\n\\n";',
+		String.raw`return "event: return\ndata: " + (JSON.stringify(value) ?? "null") + "\n\n";`,
 	],
 ];
 

@@ -372,13 +372,15 @@ describe("compileClientPath", () => {
 	describe("errors", () => {
 		it.each<[value: unknown]>([
 			[["a/b"]],
-			[["ok", "a\\b"]],
+			[["ok", String.raw`a\b`]],
 			[["a\u0000"]],
 			["a/b"],
 		])("should reject a rest param holding %p", (value) => {
 			expect(() =>
 				compileClientPath("/f/...path")({ path: value }),
-			).toThrow('rest param "path" cannot contain "/", "\\" or NUL');
+			).toThrow(
+				String.raw`rest param "path" cannot contain "/", "\" or NUL`,
+			);
 		});
 
 		it.each(["/a/:b", "/a/...b"])(

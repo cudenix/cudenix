@@ -585,11 +585,15 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 			expect(frames).toEqual([
 				{
-					data: '"a\\n\\nevent: x\\ndata: 1"',
+					data: String.raw`"a\n\nevent: x\ndata: 1"`,
 					event: "message",
 					id: "1event: y",
 				},
-				{ data: '"b\\r\\nretry: 1"', event: "t", id: "1event: y" },
+				{
+					data: String.raw`"b\r\nretry: 1"`,
+					event: "t",
+					id: "1event: y",
+				},
 				{ data: "null", event: "return", id: "1event: y" },
 			]);
 			expect(state.retry).toBe(3000);

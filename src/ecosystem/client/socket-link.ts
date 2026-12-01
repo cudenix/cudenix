@@ -4,6 +4,7 @@ interface SocketLink {
 }
 
 const linkDirectory = (unsafe: RegExp, trailingSlashes: RegExp): string => {
+	// oxlint-disable-next-line node/no-process-env -- the socket directory follows the platform TMPDIR, the one setting the client reads from the environment
 	const directory = process.env.TMPDIR?.replace(trailingSlashes, "");
 
 	return directory === undefined || directory === "" || unsafe.test(directory)

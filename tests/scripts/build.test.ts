@@ -68,7 +68,7 @@ describe("scripts/build", () => {
 				const [errors, code] = await buildPatched(
 					...sabotage(
 						'const chunks = new Map(await readAll("**/*.js"));',
-						'await Bun.write("dist/ecosystem/plugins/cors/index.js", (await Bun.file("dist/ecosystem/plugins/cors/index.js").text()).slice("// @bun\\n".length));',
+						String.raw`await Bun.write("dist/ecosystem/plugins/cors/index.js", (await Bun.file("dist/ecosystem/plugins/cors/index.js").text()).slice("// @bun\n".length));`,
 					),
 				);
 
@@ -388,7 +388,7 @@ describe("scripts/build", () => {
 				const [errors, code] = await buildPatched(
 					...sabotage(
 						"const surfaces = await Promise.all(",
-						'await Bun.write("dist/ecosystem/plugins/cors/index.js", (await Bun.file("dist/ecosystem/plugins/cors/index.js").text()).replace(/ as cors\\}/u, " as corsx}"));',
+						String.raw`await Bun.write("dist/ecosystem/plugins/cors/index.js", (await Bun.file("dist/ecosystem/plugins/cors/index.js").text()).replace(/ as cors\}/u, " as corsx}"));`,
 					),
 				);
 

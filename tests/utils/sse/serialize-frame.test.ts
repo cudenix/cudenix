@@ -424,15 +424,15 @@ describe("parity with parseEventStream", () => {
 		const { frames, state } = await parse(text);
 
 		expect(frames).toEqual([
-			{ data: '"a\\nb"', event: "message", id: PREVIOUS_ID },
-			{ data: '"\\r"', event: "message", id: PREVIOUS_ID },
+			{ data: String.raw`"a\nb"`, event: "message", id: PREVIOUS_ID },
+			{ data: String.raw`"\r"`, event: "message", id: PREVIOUS_ID },
 			{
-				data: '"\\n\\nevent: x\\ndata: y\\n\\n"',
+				data: String.raw`"\n\nevent: x\ndata: y\n\n"`,
 				event: "message",
 				id: "1event: x",
 			},
 			{
-				data: '"\\r\\n\\r\\nretry: 1\\r\\n\\r\\n"',
+				data: String.raw`"\r\n\r\nretry: 1\r\n\r\n"`,
 				event: "tick",
 				id: "2retry: 1",
 			},
