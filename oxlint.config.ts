@@ -7,7 +7,6 @@ export default defineConfig({
 	options: {
 		reportUnusedDisableDirectives: "error",
 		typeAware: true,
-		typeCheck: false,
 	},
 	overrides: [
 		{
@@ -91,7 +90,6 @@ export default defineConfig({
 		},
 	],
 	plugins: [
-		"eslint",
 		"import",
 		"node",
 		"oxc",
