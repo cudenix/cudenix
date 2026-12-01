@@ -79,10 +79,10 @@
 	"devDependencies": {
 		"@types/bun": "1.4.5",
 		"eslint-plugin-perfectionist": "5.14.0",
-		"oxfmt": "0.79.0",
-		"oxlint": "1.94.0",
-		"oxlint-tsgolint": "7.0.2007",
-		"tinybench": "6.2.3",
+		"oxfmt": "0.81.0",
+		"oxlint": "1.96.0",
+		"oxlint-tsgolint": "7.0.2009",
+		"tinybench": "6.2.5",
 		"typescript": "7.0.2"
 	},
 	"peerDependencies": {
