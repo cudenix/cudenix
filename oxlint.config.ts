@@ -63,7 +63,6 @@ export default defineConfig({
 			rules: {
 				"eslint/no-await-in-loop": "off",
 				"eslint/no-bitwise": "off",
-				"eslint/no-new-func": "off",
 				"no-console": "off",
 				"typescript/explicit-function-return-type": "off",
 				"typescript/no-implied-eval": "off",
@@ -92,8 +91,6 @@ export default defineConfig({
 		"eslint/no-inner-declarations": "error",
 		"eslint/no-lonely-if": "error",
 		"eslint/no-loop-func": "error",
-		"eslint/no-new-func": "error",
-		"eslint/no-new-wrappers": "error",
 		"eslint/no-object-constructor": "error",
 		"eslint/no-promise-executor-return": "error",
 		"eslint/no-proto": "error",
