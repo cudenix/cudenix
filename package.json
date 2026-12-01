@@ -18,7 +18,7 @@
 		"email": "security@cudenix.com"
 	},
 	"license": "MIT",
-	"author": "cudenix <contact@cudenix.com> (https://cudenix.com)",
+	"author": "cudenix <developer@cudenix.com> (https://cudenix.com)",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/cudenix/cudenix.git"
@@ -69,11 +69,11 @@
 	},
 	"scripts": {
 		"bench:verify": "status=0; for bench in $(find bench -name '*.bench.ts' | sort); do bun \"$bench\" --verify-variants || { echo \"FAIL $bench\"; status=1; }; done; exit $status",
-		"build": "bun scripts/build.ts",
+		"build": "bun --bun scripts/build.ts",
 		"check": "oxfmt --check && oxlint --deny-warnings --disable-nested-config",
 		"format": "oxfmt",
 		"prepublishOnly": "bun run check && bun run test && bun run build",
-		"test": "bun run typecheck && bun scripts/check-coverage.ts",
+		"test": "bun run typecheck && bun --bun scripts/check-coverage.ts",
 		"typecheck": "bun check --no-script && bun check --no-script --exactOptionalPropertyTypes false"
 	},
 	"devDependencies": {
@@ -87,7 +87,7 @@
 	},
 	"peerDependencies": {
 		"@types/bun": ">=1.4.5",
-		"typescript": ">=5.9"
+		"typescript": ">=7.0.2"
 	},
 	"peerDependenciesMeta": {
 		"typescript": {
@@ -95,7 +95,7 @@
 		}
 	},
 	"engines": {
-		"bun": ">=1.4.6"
+		"bun": ">=1.4.5"
 	},
 	"trustedDependencies": []
 }
