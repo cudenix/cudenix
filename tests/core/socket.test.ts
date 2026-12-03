@@ -5,13 +5,7 @@ import { tmpdir } from "node:os";
 import { Cudenix, type ListenOptions } from "@/core/cudenix";
 import { type AnyModule, Module } from "@/core/module";
 import { fail, ok } from "@/core/reply";
-import {
-	publish,
-	type Socket,
-	SOCKET_HANDLERS,
-	type SocketHandlers,
-	topic,
-} from "@/core/socket";
+import { publish, type Socket, SOCKET_HANDLERS, type SocketHandlers, topic } from "@/core/socket";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
 
@@ -22,9 +16,7 @@ import { connect, type SocketClient } from "../helpers/socket-client";
 import { socketPath } from "../helpers/socket-path";
 
 const handshake = (path: string, headers?: Record<string, string>): Request =>
-	new Request(`http://localhost${path}`, {
-		headers: { ...HANDSHAKE, ...headers },
-	});
+	new Request(`http://localhost${path}`, { headers: { ...HANDSHAKE, ...headers } });
 
 const spyErrors = () => {
 	const logged: unknown[] = [];
@@ -110,11 +102,7 @@ const frameStart = (frame: Buffer): number | undefined => {
 	return frame.length < 4 ? undefined : 4 + frame.readUInt16BE(2);
 };
 
-const firstBytesOf = async (
-	unix: string,
-	path: `/${string}`,
-	count: number,
-): Promise<number[]> => {
+const firstBytesOf = async (unix: string, path: `/${string}`, count: number): Promise<number[]> => {
 	const { promise, reject, resolve } = Promise.withResolvers<number[]>();
 	const firsts: number[] = [];
 
@@ -154,9 +142,7 @@ const firstBytesOf = async (
 				reject(error);
 			},
 			open(socket) {
-				socket.write(
-					`GET ${path} HTTP/1.1\r\nhost: localhost\r\n${DEFLATE_HANDSHAKE}\r\n`,
-				);
+				socket.write(`GET ${path} HTTP/1.1\r\nhost: localhost\r\n${DEFLATE_HANDSHAKE}\r\n`);
 			},
 		},
 		unix,
@@ -173,9 +159,7 @@ const codeOf = async (client: SocketClient): Promise<number> => {
 	return code;
 };
 
-const statusOf = async (
-	pending: Promise<{ status: number }>,
-): Promise<number> => {
+const statusOf = async (pending: Promise<{ status: number }>): Promise<number> => {
 	const { status } = await pending;
 
 	return status;
@@ -201,13 +185,9 @@ const shared = (): AnyModule =>
 				socket.send(`ws ${socket.data.request.params.id}`);
 			},
 		})
-		.route("GET", "/shared/:id", ({ request }) =>
-			ok(`http ${request.params.id}`),
-		)
+		.route("GET", "/shared/:id", ({ request }) => ok(`http ${request.params.id}`))
 		.ws("/files/...path", {})
-		.route("GET", "/files/...path", ({ request }) =>
-			ok(request.params.path.join("+")),
-		)
+		.route("GET", "/files/...path", ({ request }) => ok(request.params.path.join("+")))
 		.ws("/alone", {})
 		.route("GET", "/plain", ok("plain"));
 
@@ -361,10 +341,9 @@ describe("core/socket", () => {
 
 			expect(response.status).toBe(101);
 
-			const client = new WebSocket(
-				`ws://127.0.0.1:${server.port}/data/7?page=2`,
-				{ headers: { cookie: "session=abc", "x-user": "ana" } },
-			);
+			const client = new WebSocket(`ws://127.0.0.1:${server.port}/data/7?page=2`, {
+				headers: { cookie: "session=abc", "x-user": "ana" },
+			});
 			const received = Promise.withResolvers<string>();
 
 			client.addEventListener("message", (event) => {
@@ -453,8 +432,7 @@ describe("core/socket", () => {
 			await using server = serveApp(
 				new Module()
 					.middleware(({ request }, next) =>
-						request.raw.headers.get("origin") ===
-						"https://good.test"
+						request.raw.headers.get("origin") === "https://good.test"
 							? next()
 							: fail("forbidden origin", { status: 403 }),
 					)
@@ -465,9 +443,7 @@ describe("core/socket", () => {
 							validator: {
 								request: {
 									query: schema<{ ok: string }>({
-										check: (value) =>
-											(value as { ok?: string }).ok ===
-											"1",
+										check: (value) => (value as { ok?: string }).ok === "1",
 									}),
 								},
 							},
@@ -477,9 +453,7 @@ describe("core/socket", () => {
 
 			const good = { ...HANDSHAKE, origin: "https://good.test" };
 
-			expect(
-				await statusOf(rawRequest(server.port, "/guarded?ok=1", good)),
-			).toBe(101);
+			expect(await statusOf(rawRequest(server.port, "/guarded?ok=1", good))).toBe(101);
 			expect(
 				await statusOf(
 					rawRequest(server.port, "/guarded?ok=1", {
@@ -488,9 +462,7 @@ describe("core/socket", () => {
 					}),
 				),
 			).toBe(403);
-			expect(
-				await statusOf(rawRequest(server.port, "/guarded?ok=0", good)),
-			).toBe(422);
+			expect(await statusOf(rawRequest(server.port, "/guarded?ok=0", good))).toBe(422);
 		});
 
 		it("should send a store error to the user boundary or to the guard", async () => {
@@ -519,10 +491,7 @@ describe("core/socket", () => {
 			using errors = spyErrors();
 			await using unboundedServer = serveApp(unbounded);
 
-			const guarded = await rawRequest(
-				unboundedServer.port,
-				"/unbounded",
-			);
+			const guarded = await rawRequest(unboundedServer.port, "/unbounded");
 
 			expect(guarded.status).toBe(500);
 			expect(guarded.body.byteLength).toBe(0);
@@ -536,10 +505,7 @@ describe("core/socket", () => {
 						context.response.headers.set("x-before", "1");
 						context.response.cookies.set("early", "1");
 						const done = await next();
-						context.response.headers.set(
-							"sec-websocket-protocol",
-							"chat.v1",
-						);
+						context.response.headers.set("sec-websocket-protocol", "chat.v1");
 						context.response.cookies.set("late", "2");
 
 						return done;
@@ -561,9 +527,7 @@ describe("core/socket", () => {
 
 			expect(response.status).toBe(101);
 			expect(response.headers.get("x-before")).toBe("1");
-			expect(response.headers.get("sec-websocket-protocol")).toBe(
-				"chat.v1",
-			);
+			expect(response.headers.get("sec-websocket-protocol")).toBe("chat.v1");
 			expect(response.headers.getSetCookie()).toEqual([
 				"early=1; Path=/; SameSite=Lax",
 				"late=2; Path=/; SameSite=Lax",
@@ -607,10 +571,7 @@ describe("core/socket", () => {
 				101,
 				["session=1; Path=/; SameSite=Lax"],
 			]);
-			expect([header.status, header.headers.get("x-only")]).toEqual([
-				101,
-				"1",
-			]);
+			expect([header.status, header.headers.get("x-only")]).toEqual([101, "1"]);
 		});
 
 		it("should answer 426 without running the chain when the upgrade header is missing or foreign", async () => {
@@ -632,17 +593,11 @@ describe("core/socket", () => {
 				await server.fetch("/only"),
 				await server.fetch("/only", { headers: { upgrade: "h2c" } }),
 				await server.app.fetch(new Request("http://localhost/only")),
+				await server.app.fetch(handshake("/only", { upgrade: "notwebsocket" })),
 				await server.app.fetch(
-					handshake("/only", { upgrade: "notwebsocket" }),
+					new Request("http://localhost/only", { headers: withoutConnection }),
 				),
-				await server.app.fetch(
-					new Request("http://localhost/only", {
-						headers: withoutConnection,
-					}),
-				),
-				await server.app.fetch(
-					handshake("/only", { connection: "keep-alive" }),
-				),
+				await server.app.fetch(handshake("/only", { connection: "keep-alive" })),
 			]) {
 				expect(response.status).toBe(426);
 				expect(response.headers.get("upgrade")).toBe("websocket");
@@ -686,9 +641,7 @@ describe("core/socket", () => {
 			const app = new Cudenix(module);
 
 			const refused = await app.fetch(handshake("/mem"));
-			const passed = await app.fetch(
-				handshake("/mem", { authorization: "secret" }),
-			);
+			const passed = await app.fetch(handshake("/mem", { authorization: "secret" }));
 
 			expect(refused.status).toBe(401);
 			expect(passed).toBeInstanceOf(Response);
@@ -742,11 +695,9 @@ describe("core/socket", () => {
 		it("should send a GET without upgrade to the fallback route in memory, served and native", async () => {
 			const app = new Cudenix(shared());
 
-			expect(
-				await textOf(
-					app.fetch(new Request("http://localhost/shared/1")),
-				),
-			).toBe("http 1");
+			expect(await textOf(app.fetch(new Request("http://localhost/shared/1")))).toBe(
+				"http 1",
+			);
 
 			await using server = serveApp(shared());
 
@@ -764,12 +715,8 @@ describe("core/socket", () => {
 			const app = new Cudenix(shared());
 			const head = { method: "HEAD" };
 
-			const memoryShared = await app.fetch(
-				new Request("http://localhost/shared/1", head),
-			);
-			const memoryAlone = await app.fetch(
-				new Request("http://localhost/alone", head),
-			);
+			const memoryShared = await app.fetch(new Request("http://localhost/shared/1", head));
+			const memoryAlone = await app.fetch(new Request("http://localhost/alone", head));
 
 			expect(memoryShared.status).toBe(200);
 			expect(await memoryShared.text()).toBe("");
@@ -785,9 +732,7 @@ describe("core/socket", () => {
 			const servedPlain = await server.fetch("/plain", head);
 
 			expect(servedShared.status).toBe(200);
-			expect(servedShared.headers.get("content-type")).toBe(
-				"text/plain;charset=utf-8",
-			);
+			expect(servedShared.headers.get("content-type")).toBe("text/plain;charset=utf-8");
 			expect(servedAlone.status).toBe(426);
 			expect(servedRest.status).toBe(200);
 			expect(servedPlain.status).toBe(200);
@@ -798,9 +743,7 @@ describe("core/socket", () => {
 
 			for (const path of ["/alone", "/shared/1"]) {
 				const options = await app.fetch(
-					new Request(`http://localhost${path}`, {
-						method: "OPTIONS",
-					}),
+					new Request(`http://localhost${path}`, { method: "OPTIONS" }),
 				);
 				const post = await app.fetch(
 					new Request(`http://localhost${path}`, { method: "POST" }),
@@ -821,13 +764,11 @@ describe("core/socket", () => {
 		});
 
 		it("should reject two sockets or a GET with other param names on the same pattern", () => {
+			expect(() => new Cudenix(new Module().ws("/x", {}).ws("/x", {})).compile()).toThrow(
+				'duplicate route "GET /x": "GET /x" already matches it',
+			);
 			expect(() =>
-				new Cudenix(new Module().ws("/x", {}).ws("/x", {})).compile(),
-			).toThrow('duplicate route "GET /x": "GET /x" already matches it');
-			expect(() =>
-				new Cudenix(
-					new Module().ws("/a/:x", {}).route("GET", "/a/:y", ok("y")),
-				).compile(),
+				new Cudenix(new Module().ws("/a/:x", {}).route("GET", "/a/:y", ok("y"))).compile(),
 			).toThrow(
 				'route "GET /a/:y" and websocket "/a/:x" share a path, so they must name its params the same',
 			);
@@ -931,14 +872,9 @@ describe("core/socket", () => {
 		it("should hand the handler the output of a transforming incoming schema", async () => {
 			await using server = serveApp(
 				new Module().ws("/transform", {
-					incoming: schema<number, { n: string }>({
-						map: ({ n }) => Number(n),
-					}),
+					incoming: schema<number, { n: string }>({ map: ({ n }) => Number(n) }),
 					message(socket, message) {
-						socket.send({
-							received: message,
-							type: typeof message,
-						});
+						socket.send({ received: message, type: typeof message });
 					},
 				}),
 			);
@@ -947,10 +883,7 @@ describe("core/socket", () => {
 
 			client.send({ n: "7" });
 
-			expect(await client.next()).toEqual({
-				received: 7,
-				type: "number",
-			});
+			expect(await client.next()).toEqual({ received: 7, type: "number" });
 
 			client.raw.close();
 		});
@@ -998,18 +931,9 @@ describe("core/socket", () => {
 			invalid.send({ text: 1 });
 			untyped.send("{not json");
 
-			expect(await broken.closed).toEqual({
-				code: 1007,
-				reason: "invalid message",
-			});
-			expect(await invalid.closed).toEqual({
-				code: 1007,
-				reason: "invalid message",
-			});
-			expect(await untyped.closed).toEqual({
-				code: 1007,
-				reason: "invalid message",
-			});
+			expect(await broken.closed).toEqual({ code: 1007, reason: "invalid message" });
+			expect(await invalid.closed).toEqual({ code: 1007, reason: "invalid message" });
+			expect(await untyped.closed).toEqual({ code: 1007, reason: "invalid message" });
 			expect(untypedCalls).toBe(0);
 			expect(errors.calls()).toEqual([]);
 		});
@@ -1052,10 +976,7 @@ describe("core/socket", () => {
 						incoming: schema<number>({ async: "suspended" }),
 						message: () => undefined,
 					})
-					.ws("/rejecting", {
-						incoming: rejecting,
-						message: () => undefined,
-					}),
+					.ws("/rejecting", { incoming: rejecting, message: () => undefined }),
 			);
 
 			for (const path of ["/slow", "/rejecting"] as const) {
@@ -1063,10 +984,7 @@ describe("core/socket", () => {
 
 				client.send(1);
 
-				expect(await client.closed).toEqual({
-					code: 1011,
-					reason: "internal error",
-				});
+				expect(await client.closed).toEqual({ code: 1011, reason: "internal error" });
 			}
 
 			for (const path of ["/slow", "/rejecting"]) {
@@ -1084,8 +1002,7 @@ describe("core/socket", () => {
 			using errors = spyErrors();
 
 			const Strict = schema<{ text: string }>({
-				check: (value) =>
-					typeof (value as { text?: unknown }).text === "string",
+				check: (value) => typeof (value as { text?: unknown }).text === "string",
 			});
 
 			await using server = serveApp(
@@ -1098,9 +1015,7 @@ describe("core/socket", () => {
 					})
 					.ws("/publish", {
 						message(socket) {
-							socket.publish(topic("room", Strict), {
-								text: 1,
-							} as never);
+							socket.publish(topic("room", Strict), { text: 1 } as never);
 						},
 						outgoing: Strict,
 					})
@@ -1125,19 +1040,16 @@ describe("core/socket", () => {
 			for (const subject of ['"GET /send"', 'topic "room"']) {
 				expect(
 					errors.count(
-						new Error(
-							`outgoing message of ${subject} does not match its schema`,
-							{ cause: issues },
-						),
+						new Error(`outgoing message of ${subject} does not match its schema`, {
+							cause: issues,
+						}),
 					),
 				).toBe(1);
 			}
 
 			expect(
 				errors.count(
-					new TypeError(
-						'outgoing schema of "GET /pending" must validate synchronously',
-					),
+					new TypeError('outgoing schema of "GET /pending" must validate synchronously'),
 				),
 			).toBe(1);
 		});
@@ -1196,10 +1108,7 @@ describe("core/socket", () => {
 
 				faulty.send(1);
 
-				expect(await faulty.closed).toEqual({
-					code: 1011,
-					reason: "internal error",
-				});
+				expect(await faulty.closed).toEqual({ code: 1011, reason: "internal error" });
 				await errors.logged(new Error("boom"));
 				expect(errors.count(new Error("boom"))).toBe(1);
 
@@ -1215,8 +1124,7 @@ describe("core/socket", () => {
 			async (mode) => {
 				using errors = spyErrors();
 
-				const opened =
-					Promise.withResolvers<Socket<unknown, unknown>>();
+				const opened = Promise.withResolvers<Socket<unknown, unknown>>();
 				const drained: unknown[] = [];
 
 				await using server = serveApp(
@@ -1241,10 +1149,7 @@ describe("core/socket", () => {
 
 				expect(drainSocket(socket)).toBeUndefined();
 
-				expect(await client.closed).toEqual({
-					code: 1011,
-					reason: "internal error",
-				});
+				expect(await client.closed).toEqual({ code: 1011, reason: "internal error" });
 				await errors.logged(new Error("drained"));
 				expect(errors.count(new Error("drained"))).toBe(1);
 				expect(drained).toHaveLength(1);
@@ -1343,10 +1248,7 @@ describe("core/socket", () => {
 
 			expect(await codeOf(client)).toBe(4000);
 			expect(
-				thrown.map((error) => [
-					(error as Error).constructor,
-					(error as Error).message,
-				]),
+				thrown.map((error) => [(error as Error).constructor, (error as Error).message]),
 			).toEqual([
 				[RangeError, "invalid close code 999"],
 				[RangeError, "invalid close code 1004"],
@@ -1376,9 +1278,7 @@ describe("core/socket", () => {
 			client.send(999);
 
 			expect(await codeOf(client)).toBe(1011);
-			expect(errors.count(new RangeError("invalid close code 999"))).toBe(
-				1,
-			);
+			expect(errors.count(new RangeError("invalid close code 999"))).toBe(1);
 		});
 
 		it("should report the client code to close and return 0 when sending afterwards", async () => {
@@ -1440,11 +1340,7 @@ describe("core/socket", () => {
 
 			const first = connect(server.port, "/room");
 			const second = connect(server.port, "/room");
-			const subscribed = {
-				isSubscribed: true,
-				subscribed: true,
-				subscriptions: ["room"],
-			};
+			const subscribed = { isSubscribed: true, subscribed: true, subscriptions: ["room"] };
 
 			expect(await first.next()).toEqual(subscribed);
 			expect(await second.next()).toEqual(subscribed);
@@ -1481,19 +1377,13 @@ describe("core/socket", () => {
 
 			await client.next();
 
-			const served = await sentOf(
-				server.fetch("/announce", { method: "POST" }),
-			);
+			const served = await sentOf(server.fetch("/announce", { method: "POST" }));
 
 			expect(served).toBeGreaterThan(0);
 			expect(await client.next()).toEqual({ text: "hi" });
 
 			const memory = await sentOf(
-				server.app.fetch(
-					new Request("http://localhost/announce", {
-						method: "POST",
-					}),
-				),
+				server.app.fetch(new Request("http://localhost/announce", { method: "POST" })),
 			);
 
 			expect(memory).toBeGreaterThan(0);
@@ -1501,15 +1391,12 @@ describe("core/socket", () => {
 
 			using errors = spyErrors();
 
-			expect(
-				await statusOf(server.fetch("/invalid", { method: "POST" })),
-			).toBe(500);
+			expect(await statusOf(server.fetch("/invalid", { method: "POST" }))).toBe(500);
 			expect(
 				errors.count(
-					new Error(
-						'outgoing message of topic "room" does not match its schema',
-						{ cause: [{ message: "invalid", path: [] }] },
-					),
+					new Error('outgoing message of topic "room" does not match its schema', {
+						cause: [{ message: "invalid", path: [] }],
+					}),
 				),
 			).toBe(1);
 
@@ -1519,20 +1406,14 @@ describe("core/socket", () => {
 		it("should return 0 without subscribers or without a server", async () => {
 			await using server = room();
 
-			const sent = await sentOf(
-				server.fetch("/announce", { method: "POST" }),
-			);
+			const sent = await sentOf(server.fetch("/announce", { method: "POST" }));
 
 			expect(sent).toBe(0);
 			expect(publish(undefined, TEXT_ROOM, { text: "hi" })).toBe(0);
-			expect(() =>
-				publish(undefined, TEXT_ROOM, { text: 1 } as never),
-			).toThrow(
+			expect(() => publish(undefined, TEXT_ROOM, { text: 1 } as never)).toThrow(
 				'outgoing message of topic "room" does not match its schema',
 			);
-			expect(
-				publish(server.app.server, topic("t", schema<number>()), 1),
-			).toBe(0);
+			expect(publish(server.app.server, topic("t", schema<number>()), 1)).toBe(0);
 		});
 
 		it("should compress a publish() only when asked", async () => {
@@ -1574,11 +1455,7 @@ describe("core/socket", () => {
 				const server = new Cudenix(
 					new Module().ws("/deflate", {
 						message(socket, compress) {
-							socket.publish(
-								ROOM,
-								LONG_MESSAGE,
-								compress as boolean,
-							);
+							socket.publish(ROOM, LONG_MESSAGE, compress as boolean);
 						},
 						open(socket) {
 							socket.subscribe(ROOM);
@@ -1592,9 +1469,7 @@ describe("core/socket", () => {
 
 					await opened.promise;
 
-					const publisher = new WebSocket(
-						`ws+unix://${unix}:/deflate`,
-					);
+					const publisher = new WebSocket(`ws+unix://${unix}:/deflate`);
 
 					publisher.addEventListener("open", () => {
 						publisher.send("false");
@@ -1674,12 +1549,7 @@ describe("core/socket", () => {
 							opened.resolve(socket);
 						},
 					}),
-					{
-						listen: {
-							unix,
-							websocket: { backpressureLimit: 1024 },
-						},
-					},
+					{ listen: { unix, websocket: { backpressureLimit: 1024 } } },
 				);
 
 				expect(server.port).toBeUndefined();
@@ -1756,9 +1626,11 @@ describe("core/socket", () => {
 			const websocket = { idleTimeout: 30, sendPings: false };
 
 			try {
-				const plain = new Cudenix(
-					new Module().route("GET", "/", ok("x")),
-				).listen({ hostname: "127.0.0.1", port: 0, websocket });
+				const plain = new Cudenix(new Module().route("GET", "/", ok("x"))).listen({
+					hostname: "127.0.0.1",
+					port: 0,
+					websocket,
+				});
 				const sockets = new Cudenix(echo).listen({
 					hostname: "127.0.0.1",
 					port: 0,
@@ -1798,10 +1670,7 @@ describe("core/socket", () => {
 			await client.opened;
 			await server.app.server!.stop(true);
 
-			expect(await client.closed).toEqual({
-				code: 1001,
-				reason: "Server closed",
-			});
+			expect(await client.closed).toEqual({ code: 1001, reason: "Server closed" });
 			expect(await closed.promise).toEqual([1001, "Server closed"]);
 		});
 	});
@@ -1819,9 +1688,7 @@ describe("core/socket", () => {
 					{ "~standard": { vendor: "test", version: 1 } },
 				]) {
 					expect(() =>
-						new Module().ws("/x", {
-							[key]: value as unknown as StandardSchemaV1,
-						}),
+						new Module().ws("/x", { [key]: value as unknown as StandardSchemaV1 }),
 					).toThrow(message);
 				}
 			},
@@ -1863,9 +1730,7 @@ describe("core/socket", () => {
 				'websocket route "GET /chat" cannot follow a body validator: a handshake has no body',
 			);
 			expect(() =>
-				new Cudenix(inherited).fetch(
-					new Request("http://localhost/v1/chat"),
-				),
+				new Cudenix(inherited).fetch(new Request("http://localhost/v1/chat")),
 			).toThrow(
 				'websocket route "GET /v1/chat" cannot follow a body validator: a handshake has no body',
 			);
@@ -1881,9 +1746,7 @@ describe("core/socket", () => {
 					.ws("/chat", {}),
 			);
 
-			const result = await app.fetch(
-				new Request("http://localhost/chat"),
-			);
+			const result = await app.fetch(new Request("http://localhost/chat"));
 
 			expect(result.status).toBe(426);
 		});
@@ -1897,13 +1760,9 @@ describe("core/socket", () => {
 			try {
 				const server = new Cudenix(
 					new Module()
-						.ws("/typed", {
-							message: (socket, message) => socket.send(message),
-						})
+						.ws("/typed", { message: (socket, message) => socket.send(message) })
 						.route("GET", "/own", (context) =>
-							context.server?.upgrade(context.request.raw, {
-								data: {},
-							}) === true
+							context.server?.upgrade(context.request.raw, { data: {} }) === true
 								? ok("upgraded")
 								: fail("refused", { status: 400 }),
 						),

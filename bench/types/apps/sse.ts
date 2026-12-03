@@ -4,11 +4,7 @@ import { fail, ok } from "@/core/reply";
 import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
 
 const schema = <Output, Input = Output>(): StandardSchemaV1<Input, Output> => ({
-	"~standard": {
-		validate: (value) => ({ value: value as Output }),
-		vendor: "sse",
-		version: 1,
-	},
+	"~standard": { validate: (value) => ({ value: value as Output }), vendor: "sse", version: 1 },
 });
 
 const auth = new Module()
@@ -33,19 +29,14 @@ const feeds = new Module({ prefix: "/feeds" })
 				return fail({ reason: "closed" }, { status: 404 });
 			}
 
-			yield {
-				data: { from: store.user.id, text: "hi" },
-				event: "message",
-			};
+			yield { data: { from: store.user.id, text: "hi" }, event: "message" };
 			yield { data: { typing: true }, event: "typing" };
 
 			return ok({ seen: request.query.since });
 		},
 		{
 			validator: {
-				request: {
-					query: schema<{ since: number }, { since: string }>(),
-				},
+				request: { query: schema<{ since: number }, { since: string }>() },
 				response: { 200: schema<{ seen: number }>() },
 			},
 		},

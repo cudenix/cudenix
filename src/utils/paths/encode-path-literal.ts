@@ -8,8 +8,7 @@ const LITERAL_SYNTAX_TEST =
 const encodeLiteralCharacter = (character: string): string =>
 	encodeURIComponent(character.toWellFormed());
 
-export const needsPathEncoding = (literal: string): boolean =>
-	LITERAL_SYNTAX_TEST.test(literal);
+export const needsPathEncoding = (literal: string): boolean => LITERAL_SYNTAX_TEST.test(literal);
 
 export const encodePathLiteral = (literal: string): string =>
 	literal.replaceAll(LITERAL_SYNTAX, encodeLiteralCharacter);

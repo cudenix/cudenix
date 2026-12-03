@@ -85,8 +85,7 @@ const SPECIFIERS =
 	/^(?<verb>import|export)\s+(?<typeOnly>type\s+)?\{(?<names>[^}]*)\}\s+from\s+"(?<from>[^"]+)"/su;
 const GENERIC_MEMBER = /^ {4}(?:readonly )?(?:new\s*)?(?:[\w"~$-]+\??:\s*)?</u;
 const COMPUTED_KEY = /^ {4}(?:readonly )?\[[A-Za-z_$][\w$]*\]/u;
-const ANNOTATION =
-	/(?:^[\t ]*|[(,][\t ]*)(?:readonly\s+)?(?:\.\.\.)?[\w$"~-]+\??:\s/gmu;
+const ANNOTATION = /(?:^[\t ]*|[(,][\t ]*)(?:readonly\s+)?(?:\.\.\.)?[\w$"~-]+\??:\s/gmu;
 const LOCAL_PARAMETER =
 	/\binfer\s+(?<name>[A-Za-z_$][\w$]*)|\[\s*(?<key>[A-Za-z_$][\w$]*)\s+in\s/gu;
 const TOKEN = /(?<![.\w$])(?<typeOf>typeof\s+)?(?<name>[A-Za-z_$][\w$]*)/gu;
@@ -277,9 +276,7 @@ export const spreads = (
 });
 `;
 
-const CONSUMER_CONFIGS: Readonly<
-	Record<string, { compilerOptions: object; include: string[] }>
-> = {
+const CONSUMER_CONFIGS: Readonly<Record<string, { compilerOptions: object; include: string[] }>> = {
 	bundler: {
 		compilerOptions: {
 			exactOptionalPropertyTypes: true,
@@ -288,10 +285,7 @@ const CONSUMER_CONFIGS: Readonly<
 		},
 		include: ["consumer.ts"],
 	},
-	node10: {
-		compilerOptions: { module: "commonjs" },
-		include: ["consumer.ts"],
-	},
+	node10: { compilerOptions: { module: "commonjs" }, include: ["consumer.ts"] },
 	node16: {
 		compilerOptions: { module: "nodenext", moduleResolution: "nodenext" },
 		include: ["consumer.ts", "consumer.cts"],
@@ -330,9 +324,8 @@ const parameterNames = (list: string): string[] => {
 
 	while (start < list.length) {
 		const end = balanced(list, start);
-		const name = /^\s*(?:const\s+)?(?<name>[A-Za-z_$][\w$]*)/u.exec(
-			list.slice(start, end),
-		)?.groups?.name;
+		const name = /^\s*(?:const\s+)?(?<name>[A-Za-z_$][\w$]*)/u.exec(list.slice(start, end))
+			?.groups?.name;
 
 		if (name !== undefined) {
 			names.push(name);
@@ -360,9 +353,7 @@ const typeParameters = (header: string, text: string): Set<string> => {
 
 	for (const list of lists) {
 		if (list !== "") {
-			for (const name of parameterNames(
-				list.slice(1, balanced(list, 1)),
-			)) {
+			for (const name of parameterNames(list.slice(1, balanced(list, 1)))) {
 				names.add(name);
 			}
 		}
@@ -378,9 +369,7 @@ const typeParameters = (header: string, text: string): Set<string> => {
 const splitBody = (
 	declaration: Declaration,
 ): { annotations: string[]; header: string; text: string } => {
-	const body = declaration.body
-		.replaceAll(STRING, '""')
-		.replaceAll(TEMPLATE_TEXT, "`");
+	const body = declaration.body.replaceAll(STRING, '""').replaceAll(TEMPLATE_TEXT, "`");
 	let depth = 0;
 	let start = 0;
 
@@ -402,11 +391,7 @@ const splitBody = (
 			? body
 					.slice(start)
 					.split("\n")
-					.filter(
-						(line) =>
-							!GENERIC_MEMBER.test(line) &&
-							!COMPUTED_KEY.test(line),
-					)
+					.filter((line) => !GENERIC_MEMBER.test(line) && !COMPUTED_KEY.test(line))
 					.join("\n")
 			: body.slice(start);
 	const annotations = [...text.matchAll(ANNOTATION)].map((match) => {
@@ -420,11 +405,7 @@ const splitBody = (
 
 const declarationReader = (): {
 	read: (file: string) => Promise<DeclarationFile>;
-	resolve: (
-		file: string,
-		name: string,
-		meaning: Meaning,
-	) => Promise<Target | undefined>;
+	resolve: (file: string, name: string, meaning: Meaning) => Promise<Target | undefined>;
 } => {
 	const files = new Map<string, DeclarationFile>();
 
@@ -478,10 +459,7 @@ const declarationReader = (): {
 			}
 
 			const { from, names, typeOnly, verb } = specifiers.groups!;
-			const target = path.resolve(
-				path.dirname(file),
-				from!.replace(/\.js$/u, ".d.ts"),
-			);
+			const target = path.resolve(path.dirname(file), from!.replace(/\.js$/u, ".d.ts"));
 
 			for (const item of names!.split(",")) {
 				const specifier = item.trim();
@@ -491,16 +469,11 @@ const declarationReader = (): {
 						.replace(/^type\s+/u, "")
 						.split(/\s+as\s+/u);
 
-					(verb === "import" ? parsed.links : parsed.reExports).set(
-						local!,
-						{
-							file: target,
-							name: imported!,
-							typeOnly:
-								typeOnly !== undefined ||
-								specifier.startsWith("type "),
-						},
-					);
+					(verb === "import" ? parsed.links : parsed.reExports).set(local!, {
+						file: target,
+						name: imported!,
+						typeOnly: typeOnly !== undefined || specifier.startsWith("type "),
+					});
 				}
 			}
 		}
@@ -523,29 +496,23 @@ const declarationReader = (): {
 
 		const link = parsed.links.get(name) ?? parsed.reExports.get(name);
 
-		return link === undefined
-			? undefined
-			: resolve(link.file, link.name, meaning);
+		return link === undefined ? undefined : resolve(link.file, link.name, meaning);
 	};
 
 	return { read, resolve };
 };
 
 const entryTypes = async (packageRoot: string): Promise<string[]> => {
-	const manifest = (await Bun.file(
-		path.join(packageRoot, "package.json"),
-	).json()) as { exports: Record<string, Record<string, string> | string> };
+	const manifest = (await Bun.file(path.join(packageRoot, "package.json")).json()) as {
+		exports: Record<string, Record<string, string> | string>;
+	};
 
 	return Object.values(manifest.exports).flatMap((target) =>
-		typeof target === "string"
-			? []
-			: [path.join(packageRoot, target.types!)],
+		typeof target === "string" ? [] : [path.join(packageRoot, target.types!)],
 	);
 };
 
-const unnameableTypes = async (
-	packageRoot: string,
-): Promise<Record<string, string[]>> => {
+const unnameableTypes = async (packageRoot: string): Promise<Record<string, string[]>> => {
 	const { read, resolve } = declarationReader();
 
 	const declarationOf = async (target: Target): Promise<Declaration> => {
@@ -588,10 +555,7 @@ const unnameableTypes = async (
 		}
 	};
 
-	const references = async (
-		file: string,
-		text: string,
-	): Promise<Target[]> => {
+	const references = async (file: string, text: string): Promise<Target[]> => {
 		const found: Target[] = [];
 
 		for (const { groups } of text.matchAll(TOKEN)) {
@@ -634,10 +598,7 @@ const unnameableTypes = async (
 			);
 
 			if (reused) {
-				for (const reference of await references(
-					target.file,
-					annotation,
-				)) {
+				for (const reference of await references(target.file, annotation)) {
 					const { exported } = await declarationOf(reference);
 
 					if (exported && !nameable.has(keyOf(reference))) {
@@ -661,29 +622,20 @@ const unnameableTypes = async (
 	return unnamed;
 };
 
-const unreachedDeclarations = async (
-	packageRoot: string,
-): Promise<string[]> => {
+const unreachedDeclarations = async (packageRoot: string): Promise<string[]> => {
 	const { read, resolve } = declarationReader();
 	const entries = await entryTypes(packageRoot);
-	const keyOf = ({ file, meaning, name }: Target): string =>
-		`${file}#${meaning}:${name}`;
+	const keyOf = ({ file, meaning, name }: Target): string => `${file}#${meaning}:${name}`;
 	const linked = new Set<string>();
 	const reached = new Set<string>();
 	const queue: Target[] = [];
 
-	const follow = async (
-		file: string,
-		name: string,
-		meaning: Meaning,
-	): Promise<void> => {
+	const follow = async (file: string, name: string, meaning: Meaning): Promise<void> => {
 		const parsed = await read(file);
 		const link = parsed.links.get(name) ?? parsed.reExports.get(name);
 		const target =
 			(await resolve(file, name, meaning)) ??
-			(meaning === "type"
-				? await resolve(file, name, "value")
-				: undefined);
+			(meaning === "type" ? await resolve(file, name, "value") : undefined);
 
 		if (link !== undefined) {
 			linked.add(`${link.file}#${link.name}`);
@@ -711,13 +663,9 @@ const unreachedDeclarations = async (
 			reached.add(keyOf(target));
 
 			const { declarations } = await read(target.file);
-			const { body } = declarations.get(
-				`${target.meaning}:${target.name}`,
-			)!;
+			const { body } = declarations.get(`${target.meaning}:${target.name}`)!;
 
-			for (const { groups } of body
-				.replaceAll(STRING, '""')
-				.matchAll(TOKEN)) {
+			for (const { groups } of body.replaceAll(STRING, '""').matchAll(TOKEN)) {
 				if (groups!.name !== target.name) {
 					await follow(
 						target.file,
@@ -731,9 +679,7 @@ const unreachedDeclarations = async (
 
 	const problems: string[] = [];
 
-	for (const file of new Bun.Glob("**/*.d.ts").scanSync(
-		path.join(packageRoot, "dist"),
-	)) {
+	for (const file of new Bun.Glob("**/*.d.ts").scanSync(path.join(packageRoot, "dist"))) {
 		const absolute = path.join(packageRoot, "dist", file);
 		const { declarations } = await read(absolute);
 		let any = entries.includes(absolute);
@@ -747,9 +693,7 @@ const unreachedDeclarations = async (
 			any ||= isReached;
 
 			if (exported && !isReached) {
-				problems.push(
-					`${file}: ${key} is exported, but no entry reaches it`,
-				);
+				problems.push(`${file}: ${key} is exported, but no entry reaches it`);
 			} else if (exported && !linked.has(`${absolute}#${name}`)) {
 				problems.push(
 					`${file}: ${key} is exported, but no entry or other declaration imports it`,
@@ -783,8 +727,7 @@ afterAll(async () => {
 	}
 });
 
-const maybe = <Value>(value: Value): undefined | Value =>
-	Math.random() > 0.5 ? value : undefined;
+const maybe = <Value>(value: Value): undefined | Value => (Math.random() > 0.5 ? value : undefined);
 
 const takeUndefinedOptions = (): void => {
 	const module = new CoreModule({ prefix: maybe("/api" as const) })
@@ -799,10 +742,7 @@ const takeUndefinedOptions = (): void => {
 			}),
 		)
 		.middleware(
-			compress({
-				encodings: maybe(["gzip" as const] as const),
-				threshold: maybe(1024),
-			}),
+			compress({ encodings: maybe(["gzip" as const] as const), threshold: maybe(1024) }),
 		)
 		.validator({ request: { headers: maybe(schema<object>()) } })
 		.group((group) => group, { prefix: maybe("/g" as const) })
@@ -829,12 +769,7 @@ const takeUndefinedOptions = (): void => {
 			"GET",
 			"/events",
 			async function* () {
-				yield {
-					data: 1,
-					event: maybe("tick" as const),
-					id: maybe("1"),
-					retry: maybe(1),
-				};
+				yield { data: 1, event: maybe("tick" as const), id: maybe("1"), retry: maybe(1) };
 			},
 			{ validator: { request: { query: schema<{ from?: string }>() } } },
 		)
@@ -850,10 +785,7 @@ const takeUndefinedOptions = (): void => {
 			},
 			{
 				validator: {
-					request: {
-						body: undefined,
-						query: maybe(schema<{ room?: string }>()),
-					},
+					request: { body: undefined, query: maybe(schema<{ room?: string }>()) },
 				},
 			},
 		);
@@ -922,21 +854,14 @@ describe("index types", () => {
 		expectTypeOf<MergeRoutes<{ a: 1 }, { b: 2 }>>().toEqualTypeOf<
 			RouteMergeRoutes<{ a: 1 }, { b: 2 }>
 		>();
-		expectTypeOf<Prettify<{ a: 1 } & { b: 2 }>>().toEqualTypeOf<{
-			a: 1;
-			b: 2;
-		}>();
+		expectTypeOf<Prettify<{ a: 1 } & { b: 2 }>>().toEqualTypeOf<{ a: 1; b: 2 }>();
 		expectTypeOf<ValidationIssue>().toHaveProperty("message");
-		expectTypeOf<
-			SSEStream<{ data: 1 }, undefined>["frame"]
-		>().toEqualTypeOf<{ data: 1 }>();
+		expectTypeOf<SSEStream<{ data: 1 }, undefined>["frame"]>().toEqualTypeOf<{ data: 1 }>();
 		expectTypeOf<SocketMessages<1, 2>>().toEqualTypeOf<{
 			readonly incoming: 1;
 			readonly outgoing: 2;
 		}>();
-		expectTypeOf<
-			ValidationFail<{ query: 1 }>["status"]
-		>().toEqualTypeOf<422>();
+		expectTypeOf<ValidationFail<{ query: 1 }>["status"]>().toEqualTypeOf<422>();
 		expectTypeOf<200>().toExtend<SuccessStatus>();
 		expectTypeOf<404>().toExtend<ErrorStatus>();
 	});
@@ -945,12 +870,10 @@ describe("index types", () => {
 		expectTypeOf<Context<{ a: 1 }, { b: 2 }>>().toEqualTypeOf<
 			CoreContext<{ a: 1 }, { b: 2 }>
 		>();
-		expectTypeOf<
-			Parameters<MiddlewareFn<Next, Empty, Empty>>[1]
-		>().returns.toEqualTypeOf<Next | Promise<Next>>();
-		expectTypeOf<Socket<1, { a: 1 }>>().toEqualTypeOf<
-			CoreSocket<1, { a: 1 }>
+		expectTypeOf<Parameters<MiddlewareFn<Next, Empty, Empty>>[1]>().returns.toEqualTypeOf<
+			Next | Promise<Next>
 		>();
+		expectTypeOf<Socket<1, { a: 1 }>>().toEqualTypeOf<CoreSocket<1, { a: 1 }>>();
 		expectTypeOf<Topic<1, 2>>().toEqualTypeOf<CoreTopic<1, 2>>();
 		expectTypeOf<ExtractUrlParams<"/orgs/:org/...path">>().toEqualTypeOf<{
 			org: string;
@@ -975,9 +898,7 @@ describe("index types", () => {
 
 	it("should export the types that the public options and frames are typed with", () => {
 		expectTypeOf<HttpMethod>().toEqualTypeOf<
-			NonNullable<
-				NonNullable<Parameters<typeof cors>[0]>["allowMethods"]
-			>[number]
+			NonNullable<NonNullable<Parameters<typeof cors>[0]>["allowMethods"]>[number]
 		>();
 		expectTypeOf<SocketServerOptions>().toEqualTypeOf<
 			NonNullable<ListenOptions["websocket"]>
@@ -1002,9 +923,7 @@ describe("index types", () => {
 
 			expect(await unreachedDeclarations(directory)).toEqual([]);
 			expect(
-				await Bun.file(
-					path.join(directory, "dist/core/compile/router.d.ts"),
-				).exists(),
+				await Bun.file(path.join(directory, "dist/core/compile/router.d.ts")).exists(),
 			).toBe(false);
 		}, 30_000);
 
@@ -1050,20 +969,14 @@ describe("index types", () => {
 		it("should let a consumer emit the declarations of every public value it re-exports, under bundler, node16 and node10 resolution", async () => {
 			const directory = await builtWorkspace();
 			const consumer = path.join(directory, "consumer");
-			const installed = path.join(
-				consumer,
-				"node_modules/@cudenix/cudenix",
-			);
+			const installed = path.join(consumer, "node_modules/@cudenix/cudenix");
 
 			await mkdir(installed, { recursive: true });
 			await $`cp -R ${path.join(directory, "dist")} ${path.join(directory, "package.json")} ${installed}`.quiet();
 			await mkdir(path.join(consumer, "node_modules/@types"));
 			await $`cp -R ${`${ROOT}/node_modules/@types/bun`} ${`${ROOT}/node_modules/@types/node`} ${path.join(consumer, "node_modules/@types")}`.quiet();
 			await $`cp -R ${`${ROOT}/node_modules/bun-types`} ${`${ROOT}/node_modules/undici-types`} ${path.join(consumer, "node_modules")}`.quiet();
-			await Bun.write(
-				path.join(consumer, "package.json"),
-				'{ "type": "module" }\n',
-			);
+			await Bun.write(path.join(consumer, "package.json"), '{ "type": "module" }\n');
 			await Bun.write(path.join(consumer, "consumer.ts"), CONSUMER);
 			await Bun.write(path.join(consumer, "consumer.cts"), CONSUMER);
 
@@ -1088,11 +1001,7 @@ describe("index types", () => {
 				);
 
 				const tsc = Bun.spawn(
-					[
-						`${ROOT}/node_modules/.bin/tsc`,
-						"-p",
-						`tsconfig.${name}.json`,
-					],
+					[`${ROOT}/node_modules/.bin/tsc`, "-p", `tsconfig.${name}.json`],
 					{ cwd: consumer, stderr: "pipe", stdout: "pipe" },
 				);
 				const [stdout, stderr] = await Promise.all([

@@ -60,20 +60,11 @@ const DEPENDENCIES = [
 	"unservableFile",
 ];
 
-const OBJECT = {
-	id: 1,
-	name: "cudenix",
-	nested: { ok: true },
-	tags: ["a", "b", "c"],
-};
+const OBJECT = { id: 1, name: "cudenix", nested: { ok: true }, tags: ["a", "b", "c"] };
 
 const CHUNK = new TextEncoder().encode("hello world");
 
-const scenario = (
-	name: string,
-	create: () => unknown,
-	served = false,
-): Scenario => {
+const scenario = (name: string, create: () => unknown, served = false): Scenario => {
 	const sample = create();
 
 	return {
@@ -127,11 +118,7 @@ const loadSubject = async (root: string, copy: string): Promise<Subject> => {
 				),
 				label,
 				{
-					...(await importRoot<Readonly<Record<string, unknown>>>(
-						root,
-						RESPONSE,
-						label,
-					)),
+					...(await importRoot<Readonly<Record<string, unknown>>>(root, RESPONSE, label)),
 					existsSync,
 				},
 			) as BenchFunction<Input>,
@@ -151,11 +138,7 @@ const normalize = async (output: unknown): Promise<Normalized> => {
 		return { body: "null", headers: entries, status };
 	}
 
-	return {
-		body: (await result.text()) === "" ? "empty" : "present",
-		headers: entries,
-		status,
-	};
+	return { body: (await result.text()) === "" ? "empty" : "present", headers: entries, status };
 };
 
 await runBench<Subject, Input>({
@@ -167,9 +150,7 @@ await runBench<Subject, Input>({
 			return `answered ${status}`;
 		}
 
-		return (body === "present") === expected.served
-			? undefined
-			: `body ${body}`;
+		return (body === "present") === expected.served ? undefined : `body ${body}`;
 	},
 	normalize: async (output) => normalize(output),
 	scenarios: SCENARIOS,
@@ -183,10 +164,7 @@ await runBench<Subject, Input>({
 			name: "cancel a blob body",
 			root: () =>
 				patchedRoot(currentRoot, HEAD, [
-					[
-						"!isInMemory(content) && !(content instanceof Blob)",
-						"!isInMemory(content)",
-					],
+					["!isInMemory(content) && !(content instanceof Blob)", "!isInMemory(content)"],
 				]),
 		},
 		{

@@ -14,12 +14,9 @@ describe("utils/paths/cover-keys", () => {
 		["/a:b", ["/*"]],
 		["/v1/:id/books:batchGet", ["/v1/:id/*"]],
 		["/*draft", ["/*"]],
-	] as const)(
-		"should cover %p with the Bun route keys that reach it",
-		(path, keys) => {
-			expect(coverKeys(path)).toEqual([...keys]);
-		},
-	);
+	] as const)("should cover %p with the Bun route keys that reach it", (path, keys) => {
+		expect(coverKeys(path)).toEqual([...keys]);
+	});
 
 	it.each([
 		["a:b", true],

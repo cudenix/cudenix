@@ -114,8 +114,7 @@ const removeName = (headers: StagedHeadersInstance, name: string): void => {
 	}
 };
 
-const byName = (a: [string, string], b: [string, string]): number =>
-	a[0] < b[0] ? -1 : 1;
+const byName = (a: [string, string], b: [string, string]): number => (a[0] < b[0] ? -1 : 1);
 
 const sortedEntries = (headers: StagedHeadersInstance): [string, string][] => {
 	const { fieldNames, fieldValues } = headers;
@@ -194,10 +193,7 @@ StagedHeaders.prototype.append = function (
 	fieldValues.push(text);
 };
 
-StagedHeaders.prototype.get = function (
-	this: StagedHeadersInstance,
-	name: string,
-): null | string {
+StagedHeaders.prototype.get = function (this: StagedHeadersInstance, name: string): null | string {
 	const key = toName(name);
 	const { fieldNames, fieldValues } = this;
 
@@ -210,33 +206,22 @@ StagedHeaders.prototype.get = function (
 				return fieldValues[i]!;
 			}
 
-			found =
-				found === null
-					? fieldValues[i]!
-					: `${found}, ${fieldValues[i]!}`;
+			found = found === null ? fieldValues[i]! : `${found}, ${fieldValues[i]!}`;
 		}
 	}
 
 	return found;
 };
 
-StagedHeaders.prototype.has = function (
-	this: StagedHeadersInstance,
-	name: string,
-): boolean {
+StagedHeaders.prototype.has = function (this: StagedHeadersInstance, name: string): boolean {
 	return this.fieldNames.includes(toName(name));
 };
 
-StagedHeaders.prototype.delete = function (
-	this: StagedHeadersInstance,
-	name: string,
-): void {
+StagedHeaders.prototype.delete = function (this: StagedHeadersInstance, name: string): void {
 	removeName(this, toName(name));
 };
 
-StagedHeaders.prototype.getSetCookie = function (
-	this: StagedHeadersInstance,
-): string[] {
+StagedHeaders.prototype.getSetCookie = function (this: StagedHeadersInstance): string[] {
 	const { fieldNames, fieldValues } = this;
 	const cookies: string[] = [];
 
@@ -249,10 +234,7 @@ StagedHeaders.prototype.getSetCookie = function (
 	return cookies;
 };
 
-StagedHeaders.prototype.getAll = function (
-	this: StagedHeadersInstance,
-	name: string,
-): string[] {
+StagedHeaders.prototype.getAll = function (this: StagedHeadersInstance, name: string): string[] {
 	if (String(name).toLowerCase() !== SET_COOKIE) {
 		throw new TypeError('Only "set-cookie" is supported.');
 	}
@@ -274,9 +256,7 @@ StagedHeaders.prototype.forEach = function (
 	}
 };
 
-const iterateEntries = function (
-	this: StagedHeadersInstance,
-): ArrayIterator<[string, string]> {
+const iterateEntries = function (this: StagedHeadersInstance): ArrayIterator<[string, string]> {
 	return sortedEntries(this)[Symbol.iterator]();
 };
 
@@ -284,9 +264,7 @@ StagedHeaders.prototype.entries = iterateEntries;
 
 StagedHeaders.prototype[Symbol.iterator] = iterateEntries;
 
-StagedHeaders.prototype.keys = function (
-	this: StagedHeadersInstance,
-): ArrayIterator<string> {
+StagedHeaders.prototype.keys = function (this: StagedHeadersInstance): ArrayIterator<string> {
 	const entries = sortedEntries(this);
 	const names: string[] = [];
 
@@ -297,9 +275,7 @@ StagedHeaders.prototype.keys = function (
 	return names[Symbol.iterator]();
 };
 
-StagedHeaders.prototype.values = function (
-	this: StagedHeadersInstance,
-): ArrayIterator<string> {
+StagedHeaders.prototype.values = function (this: StagedHeadersInstance): ArrayIterator<string> {
 	const entries = sortedEntries(this);
 	const values: string[] = [];
 
@@ -332,10 +308,7 @@ StagedHeaders.prototype.toJSON = function (
 		fields.push([SET_COOKIE, cookies]);
 	}
 
-	return Object.fromEntries(fields) as { "set-cookie"?: string[] } & Record<
-		string,
-		string
-	>;
+	return Object.fromEntries(fields) as { "set-cookie"?: string[] } & Record<string, string>;
 };
 
 Object.defineProperties(StagedHeaders.prototype, {

@@ -56,15 +56,9 @@ const SERVERS = "src/core/servers.ts";
 
 const STAGED_HEADERS = "src/utils/headers/staged-headers.ts";
 
-const OBJECT = {
-	id: 1,
-	name: "cudenix",
-	nested: { ok: true },
-	tags: ["a", "b", "c"],
-};
+const OBJECT = { id: 1, name: "cudenix", nested: { ok: true }, tags: ["a", "b", "c"] };
 
-const RESPONSE_BRANCH =
-	"return finishOwn(assertUnread(inner), cookies, headers, raw, owned);";
+const RESPONSE_BRANCH = "return finishOwn(assertUnread(inner), cookies, headers, raw, owned);";
 
 const OWN_COPY =
 	"const result = inner === owned || raw !== void 0 && inner.status === 200 ? inner : copyResponse(inner);";
@@ -76,8 +70,7 @@ const ITERABLE_CHECK =
 
 const PROTOTYPE_CHECK = `  const prototype = Object.getPrototypeOf(inner);\n  ${ITERABLE_CHECK}\n    return CONTENT_JSON;\n`;
 
-const RESPONSE_CHECK =
-	"  if (inner instanceof Response)\n    return CONTENT_RESPONSE;\n";
+const RESPONSE_CHECK = "  if (inner instanceof Response)\n    return CONTENT_RESPONSE;\n";
 
 const PRIMITIVE_CHECK =
 	'if (typeof inner !== "object")\n    return typeof inner === "string" ? CONTENT_TEXT : CONTENT_JSON;';
@@ -112,9 +105,7 @@ const subject = (
 	const files = [MARK, STAGED_HEADERS, SERVERS].filter((file) =>
 		existsSync(path.resolve(root, file)),
 	);
-	const staging = files.includes(STAGED_HEADERS)
-		? "StagedHeaders"
-		: "Headers";
+	const staging = files.includes(STAGED_HEADERS) ? "StagedHeaders" : "Headers";
 	const source = patch(
 		sourceOf(
 			root,
@@ -138,16 +129,11 @@ const subject = (
 		create: (label) => instantiate(source, `${copy} ${label}`) as Respond,
 		iterates:
 			text.includes("!(Symbol.asyncIterator in inner)") &&
-			!replacements.some(
-				([from]) => from === ITERABLE_CHECK || from === BINARY_CHECKS,
-			),
+			!replacements.some(([from]) => from === ITERABLE_CHECK || from === BINARY_CHECKS),
 	};
 };
 
-const variant = (
-	name: string,
-	replacements: readonly Replacement[],
-): BenchVariant<Subject> => ({
+const variant = (name: string, replacements: readonly Replacement[]): BenchVariant<Subject> => ({
 	decided: true,
 	load: (root, copy) => subject(root, copy, replacements),
 	name,
@@ -195,33 +181,18 @@ const SCENARIOS: readonly Scenario[] = [
 		status: 200,
 	},
 	{
-		inputs: shared(() => [
-			ok([OBJECT, OBJECT]),
-			undefined,
-			undefined,
-			REQUEST,
-		]),
+		inputs: shared(() => [ok([OBJECT, OBJECT]), undefined, undefined, REQUEST]),
 		name: "json-array",
 		status: 200,
 	},
 	{
-		inputs: shared(() => [
-			ok(OBJECT, { status: 201 }),
-			undefined,
-			undefined,
-			REQUEST,
-		]),
+		inputs: shared(() => [ok(OBJECT, { status: 201 }), undefined, undefined, REQUEST]),
 		name: "json-201",
 		status: 201,
 	},
 	{
 		implicitType: "text/plain;charset=utf-8",
-		inputs: shared(() => [
-			ok("hello world"),
-			undefined,
-			undefined,
-			REQUEST,
-		]),
+		inputs: shared(() => [ok("hello world"), undefined, undefined, REQUEST]),
 		name: "text",
 		status: 200,
 	},
@@ -233,12 +204,7 @@ const SCENARIOS: readonly Scenario[] = [
 	},
 	{
 		implicitType: "application/octet-stream",
-		inputs: shared(() => [
-			ok(bytes, { status: 201 }),
-			undefined,
-			undefined,
-			REQUEST,
-		]),
+		inputs: shared(() => [ok(bytes, { status: 201 }), undefined, undefined, REQUEST]),
 		name: "bytes 201",
 		status: 201,
 	},
@@ -266,12 +232,7 @@ const SCENARIOS: readonly Scenario[] = [
 	},
 	{
 		gated: true,
-		inputs: shared(() => [
-			fail(undefined, { status: 401 }),
-			undefined,
-			undefined,
-			REQUEST,
-		]),
+		inputs: shared(() => [fail(undefined, { status: 401 }), undefined, undefined, REQUEST]),
 		name: "401 empty",
 		status: 401,
 	},
@@ -283,47 +244,26 @@ const SCENARIOS: readonly Scenario[] = [
 	},
 	{
 		implicitType: "text/plain;charset=utf-8",
-		inputs: fresh(() => [
-			ok(new Response("hello world")),
-			undefined,
-			undefined,
-			REQUEST,
-		]),
+		inputs: fresh(() => [ok(new Response("hello world")), undefined, undefined, REQUEST]),
 		name: "raw-response",
 		status: 200,
 	},
 	{
 		implicitType: "text/plain;charset=utf-8",
-		inputs: fresh(() => [
-			ok(new Response("hello world")),
-			undefined,
-			staged(),
-			REQUEST,
-		]),
+		inputs: fresh(() => [ok(new Response("hello world")), undefined, staged(), REQUEST]),
 		name: "raw-response staged",
 		status: 200,
 	},
 	{
 		gated: true,
 		implicitType: "text/plain;charset=utf-8",
-		inputs: fresh(() => [
-			ok(new Response("hello world")),
-			undefined,
-			cookies(),
-			REQUEST,
-		]),
+		inputs: fresh(() => [ok(new Response("hello world")), undefined, cookies(), REQUEST]),
 		name: "set-cookie staged",
 		status: 200,
 	},
 	{
 		implicitType: "text/plain;charset=utf-8",
-		inputs: fresh(() => [
-			ok(new Response("hello world")),
-			undefined,
-			staged(),
-			REQUEST,
-			true,
-		]),
+		inputs: fresh(() => [ok(new Response("hello world")), undefined, staged(), REQUEST, true]),
 		name: "owned raw-response staged",
 		status: 200,
 	},
@@ -375,15 +315,11 @@ const SCENARIOS: readonly Scenario[] = [
 	},
 ];
 
-const normalize = async (
-	output: unknown,
-	scenario: Scenario,
-): Promise<Normalized> => {
+const normalize = async (output: unknown, scenario: Scenario): Promise<Normalized> => {
 	const result = output as Response;
 	const { headers, status } = result;
 	const type = headers.get("content-type");
-	const boundary = type?.match(/boundary=(?<boundary>.+)$/u)?.groups
-		?.boundary;
+	const boundary = type?.match(/boundary=(?<boundary>.+)$/u)?.groups?.boundary;
 	const text = await result.text();
 
 	if (scenario.bodyOnly === true) {
@@ -405,16 +341,11 @@ const normalize = async (
 	}
 
 	return {
-		body:
-			boundary === undefined
-				? text
-				: text.replaceAll(boundary, "BOUNDARY"),
+		body: boundary === undefined ? text : text.replaceAll(boundary, "BOUNDARY"),
 		headers: entries
 			.map(([name, value]): [string, string] => [
 				name,
-				boundary === undefined
-					? value
-					: value.replaceAll(boundary, "BOUNDARY"),
+				boundary === undefined ? value : value.replaceAll(boundary, "BOUNDARY"),
 			])
 			.toSorted(([left], [right]) => left.localeCompare(right)),
 		status,
@@ -430,10 +361,7 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 	]),
 	variant("mutate in place", [[OWN_COPY, "const result = inner;"]]),
 	variant("copy always (clone + release)", [
-		[
-			OWN_COPY,
-			"const result = inner === owned ? inner : copyResponse(inner);",
-		],
+		[OWN_COPY, "const result = inner === owned ? inner : copyResponse(inner);"],
 	]),
 	variant("copy off a typed 200", [
 		[
@@ -455,16 +383,10 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 		],
 	]),
 	variant("no bodyUsed check", [
-		[
-			RESPONSE_BRANCH,
-			"return finishOwn(inner, cookies, headers, raw, owned);",
-		],
+		[RESPONSE_BRANCH, "return finishOwn(inner, cookies, headers, raw, owned);"],
 	]),
 	variant("iterable literal as JSON", [
-		[
-			ITERABLE_CHECK,
-			"if (prototype === OBJECT_PROTOTYPE || prototype === null)",
-		],
+		[ITERABLE_CHECK, "if (prototype === OBJECT_PROTOTYPE || prototype === null)"],
 	]),
 	variant("response before prototype", [
 		[PROTOTYPE_CHECK + RESPONSE_CHECK, RESPONSE_CHECK + PROTOTYPE_CHECK],
@@ -493,10 +415,7 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 		],
 	]),
 	variant("w3 classifier", [
-		[
-			PRIMITIVE_CHECK,
-			'if (typeof inner !== "object")\n    return CONTENT_TEXT;',
-		],
+		[PRIMITIVE_CHECK, 'if (typeof inner !== "object")\n    return CONTENT_TEXT;'],
 		[NULL_GUARD, "if (Array.isArray(inner))"],
 		[
 			BINARY_CHECKS,
@@ -510,9 +429,7 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 		],
 	]),
 	variant("no binary type", [[BINARY_BRANCH, PLAIN_BODY]]),
-	variant("always binary type", [
-		[NEEDS_BINARY_TYPE, "needsBinaryType = () => !0"],
-	]),
+	variant("always binary type", [[NEEDS_BINARY_TYPE, "needsBinaryType = () => !0"]]),
 	variant("symbol mark", [
 		[
 			NEEDS_BINARY_TYPE,
@@ -527,12 +444,9 @@ await runBench<Subject, Input>({
 	check: (output, scenario) => {
 		const { status } = output as Normalized;
 
-		return status === (scenario as Scenario).status
-			? undefined
-			: `answered ${status}`;
+		return status === (scenario as Scenario).status ? undefined : `answered ${status}`;
 	},
-	normalize: async (output, scenario) =>
-		normalize(output, scenario as Scenario),
+	normalize: async (output, scenario) => normalize(output, scenario as Scenario),
 	scenarios: SCENARIOS,
 	target: (loaded, scenario) =>
 		((scenario as Scenario).gated === true && !loaded.classifies) ||
@@ -546,13 +460,7 @@ await runBench<Subject, Input>({
 		...DECIDED,
 		...(base === undefined
 			? []
-			: [
-					{
-						load: (_root: string, copy: string) =>
-							subject(base, copy),
-						name: "base copy",
-					},
-				]),
+			: [{ load: (_root: string, copy: string) => subject(base, copy), name: "base copy" }]),
 	],
 	warmupTime: 50,
 });

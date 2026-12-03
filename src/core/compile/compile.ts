@@ -1,11 +1,7 @@
 import { compose, type Run } from "@/core/chain";
 import { createAllow, deferMisses, type Misses } from "@/core/compile/allow";
 import { compareRoutes, rejectDuplicates } from "@/core/compile/duplicates";
-import {
-	type DeclaredRoute,
-	type EndpointChain,
-	flatten,
-} from "@/core/compile/flatten";
+import { type DeclaredRoute, type EndpointChain, flatten } from "@/core/compile/flatten";
 import { deriveHeadRoutes, toHead } from "@/core/compile/head";
 import {
 	BUN_ROUTE_METHODS,
@@ -23,34 +19,17 @@ import {
 	type NotFound,
 	type RouterEntry,
 } from "@/core/compile/router";
-import {
-	handle,
-	handleHead,
-	handleUpgrade,
-	parseParams,
-	upgradeRequired,
-} from "@/core/handle";
+import { handle, handleHead, handleUpgrade, parseParams, upgradeRequired } from "@/core/handle";
 import type { AnyModule, ModuleState } from "@/core/module";
 import type { AnyFail, AnyOk } from "@/core/reply";
 import { classifyContent, CONTENT_JSON, response } from "@/core/response";
-import {
-	type ResponseStandards,
-	validateStaticReply,
-} from "@/core/response-validator";
+import { type ResponseStandards, validateStaticReply } from "@/core/response-validator";
 import type { AnyRoute } from "@/core/route";
-import {
-	bindSocket,
-	SOCKET_HANDLERS,
-	type SocketHandlers,
-	type SocketRoute,
-} from "@/core/socket";
+import { bindSocket, SOCKET_HANDLERS, type SocketHandlers, type SocketRoute } from "@/core/socket";
 import { bindChain } from "@/core/validator";
 import { isPathFile } from "@/utils/files/is-path-file";
 import { stampDate } from "@/utils/headers/stamp-date";
-import {
-	compilePathPattern,
-	toStrictPattern,
-} from "@/utils/paths/compile-path-pattern";
+import { compilePathPattern, toStrictPattern } from "@/utils/paths/compile-path-pattern";
 import type { HttpMethod } from "@/utils/types/http-method";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 
@@ -122,9 +101,7 @@ const composeStatic = (
 	return compose({
 		chain,
 		route:
-			validated === reply
-				? route
-				: { ...route, handler: (): AnyFail | AnyOk => validated },
+			validated === reply ? route : { ...route, handler: (): AnyFail | AnyOk => validated },
 	});
 };
 
@@ -150,22 +127,14 @@ const composeResponses = (
 
 	return {
 		reply: validated,
-		run:
-			validated === undefined
-				? compose({ chain, route }, responses)
-				: undefined,
+		run: validated === undefined ? compose({ chain, route }, responses) : undefined,
 	};
 };
 
-export const compileRoute = ({
-	chain,
-	path,
-	route,
-}: DeclaredRoute): CompiledRoute => {
+export const compileRoute = ({ chain, path, route }: DeclaredRoute): CompiledRoute => {
 	const { method } = route;
 
-	const { bare, first, paramFlags, paramKeys, pattern, ranks } =
-		compilePathPattern(path);
+	const { bare, first, paramFlags, paramKeys, pattern, ranks } = compilePathPattern(path);
 	const boundChain = bindChain(
 		chain,
 		paramKeys,
@@ -184,28 +153,16 @@ export const compileRoute = ({
 	let run: Run | undefined;
 
 	if (responses === undefined) {
-		run =
-			reply === undefined
-				? compose({ chain: boundChain, route })
-				: undefined;
+		run = reply === undefined ? compose({ chain: boundChain, route }) : undefined;
 	} else {
-		({ reply, run } = composeResponses(
-			boundChain,
-			route,
-			path,
-			reply,
-			responses,
-		));
+		({ reply, run } = composeResponses(boundChain, route, path, reply, responses));
 	}
 
 	// Bun opens a file on each request, so the router runs its route per request instead of freezing what compile() saw
 	if (run === undefined && isPathFile(reply!.content)) {
 		const file = reply!;
 
-		run = compose({
-			chain: boundChain,
-			route: { ...route, handler: () => file },
-		});
+		run = compose({ chain: boundChain, route: { ...route, handler: () => file } });
 	}
 
 	return {
@@ -225,10 +182,7 @@ export const compileRoute = ({
 		socket:
 			route.socket === undefined
 				? undefined
-				: {
-						fallback: undefined,
-						route: bindSocket(route.socket, `GET ${path}`),
-					},
+				: { fallback: undefined, route: bindSocket(route.socket, `GET ${path}`) },
 		synthetic: false,
 	};
 };
@@ -274,11 +228,7 @@ const keepSocketFallbacks = (
 			);
 		}
 
-		if (
-			route.socket === undefined &&
-			socket !== undefined &&
-			socket.fallback === undefined
-		) {
+		if (route.socket === undefined && socket !== undefined && socket.fallback === undefined) {
 			socket.fallback = route;
 
 			continue;
@@ -369,20 +319,14 @@ const cloneParamStatic =
 			? endpoint.notFound(request, server)
 			: endpoint.response!.clone();
 
-const JSON_HEADERS = new Headers({
-	"content-type": "application/json;charset=utf-8",
-});
+const JSON_HEADERS = new Headers({ "content-type": "application/json;charset=utf-8" });
 
 const MIN_REBUILT_JSON = 4096;
 
-const isAscii = (text: string): boolean =>
-	Buffer.byteLength(text) === text.length;
+const isAscii = (text: string): boolean => Buffer.byteLength(text) === text.length;
 
 // Bun copies an ASCII string body on clone() and keeps other text encoded, so only ASCII text and large ASCII JSON are built again
-const rebuildStatic = (
-	endpoint: Endpoint,
-	content: unknown,
-): Endpoint["dispatch"] | undefined => {
+const rebuildStatic = (endpoint: Endpoint, content: unknown): Endpoint["dispatch"] | undefined => {
 	const { status } = endpoint.response!;
 
 	let rebuild: () => Response;
@@ -462,11 +406,7 @@ const cloneParamStaticHead =
 			? endpoint.notFound(request, server, true)
 			: stampDate(endpoint.response!.clone());
 
-const createEntry = (
-	route: CompiledRoute,
-	kind: EntryKind,
-	notFound: NotFound,
-): RouterEntry => {
+const createEntry = (route: CompiledRoute, kind: EntryKind, notFound: NotFound): RouterEntry => {
 	const { run, socket } = route;
 
 	if (socket !== undefined) {
@@ -498,11 +438,7 @@ const createEntry = (
 				handleHead(endpoint, run, request, server, match, served);
 	}
 
-	if (
-		staticResponse !== undefined &&
-		run === undefined &&
-		kind !== "memory"
-	) {
+	if (staticResponse !== undefined && run === undefined && kind !== "memory") {
 		staticResponse = toHead(staticResponse.clone(), route.content, served);
 	}
 
@@ -562,20 +498,14 @@ const assembleMethod = (
 	const servedEntries: RouterEntry[] = [];
 	const strict = createStrictTable(method, memoryEntries, miss, notFound);
 	const memoryRetry = retryStrict(strict);
-	const servedRetry = retryStrict(
-		createStrictTable(method, fullEntries, sharedMiss, notFound),
-	);
+	const servedRetry = retryStrict(createStrictTable(method, fullEntries, sharedMiss, notFound));
 
 	let hasServed = isHead;
 	let nativeCount = 0;
 
 	for (let i = 0; i < compiled.length; i++) {
 		const route = compiled[i]!;
-		const memory = createEntry(
-			route,
-			isHead ? "head" : "memory",
-			memoryRetry,
-		);
+		const memory = createEntry(route, isHead ? "head" : "memory", memoryRetry);
 
 		let full = memory;
 
@@ -592,11 +522,7 @@ const assembleMethod = (
 		if (route.native) {
 			nativeCount++;
 
-			servedEntries.push({
-				...full,
-				createDispatch: undefined,
-				pattern: route.bare,
-			});
+			servedEntries.push({ ...full, createDispatch: undefined, pattern: route.bare });
 		} else {
 			servedEntries.push(full);
 		}
@@ -622,10 +548,7 @@ const assembleMethod = (
 const passShadowedHeads = (
 	routes: AppState["routes"],
 	heads: readonly CompiledRoute[],
-	fallback: (
-		request: Request,
-		server: Bun.Server<unknown>,
-	) => MaybePromise<Response>,
+	fallback: (request: Request, server: Bun.Server<unknown>) => MaybePromise<Response>,
 ): void => {
 	for (let i = 0; i < heads.length; i++) {
 		const route = heads[i]!;
@@ -655,16 +578,12 @@ const serveMethod = (
 		? createMethodData(method, fullEntries, miss)
 		: { ...methodData, miss };
 	const servedData =
-		nativeCount === 0
-			? fullData
-			: createMethodData(method, servedEntries, miss, fullData);
+		nativeCount === 0 ? fullData : createMethodData(method, servedEntries, miss, fullData);
 
 	tables.push(fullData, servedData);
 
-	const fallback = (
-		request: Request,
-		server: Bun.Server<unknown>,
-	): MaybePromise<Response> => dispatch(servedData, request, server);
+	const fallback = (request: Request, server: Bun.Server<unknown>): MaybePromise<Response> =>
+		dispatch(servedData, request, server);
 
 	for (let i = 0; i < compiled.length; i++) {
 		const route = compiled[i]!;
@@ -730,8 +649,7 @@ export const compile = (app: AppState, module: AnyModule): void => {
 	}
 
 	const bareByMethod = new Map<HttpMethod, string[]>();
-	const hasSockets =
-		compiled.GET !== undefined && attachSocketFallbacks(compiled.GET);
+	const hasSockets = compiled.GET !== undefined && attachSocketFallbacks(compiled.GET);
 	const declaredMethods = Object.keys(compiled) as HttpMethod[];
 
 	for (let i = 0; i < declaredMethods.length; i++) {
@@ -788,12 +706,7 @@ export const compile = (app: AppState, module: AnyModule): void => {
 	let headEntries: PendingMethod["fullEntries"] | undefined;
 
 	for (let i = 0; i < methods.length; i++) {
-		const assembled = assembleMethod(
-			built,
-			methods[i]!,
-			compiled[methods[i]!]!,
-			misses,
-		);
+		const assembled = assembleMethod(built, methods[i]!, compiled[methods[i]!]!, misses);
 
 		pending.push(assembled);
 
@@ -840,11 +753,7 @@ export const compile = (app: AppState, module: AnyModule): void => {
 		// only an app.fetch that Bun serves needs the served HEAD table, so it is built on its first HEAD
 		app.servedHead = (): MethodData => {
 			if (servedHead === undefined) {
-				servedHead = createMethodData(
-					"HEAD",
-					fullEntries,
-					app.serverMiss,
-				);
+				servedHead = createMethodData("HEAD", fullEntries, app.serverMiss);
 				servedTables.push(servedHead);
 			}
 

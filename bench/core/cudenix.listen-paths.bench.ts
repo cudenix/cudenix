@@ -57,14 +57,8 @@ const coldModule = ({ Module, ok }: Api): AnyModule => {
 	return module;
 };
 
-const COLD_LISTENS: readonly (readonly [
-	string,
-	Readonly<Record<string, Response>>,
-])[] = [
-	[
-		"listen with routes",
-		{ "/*": new Response("wild"), "/api/*": new Response("api") },
-	],
+const COLD_LISTENS: readonly (readonly [string, Readonly<Record<string, Response>>])[] = [
+	["listen with routes", { "/*": new Response("wild"), "/api/*": new Response("api") }],
 	["listen with own routes", { "/own": new Response("own") }],
 	["listen with a wildcard Response", { "/*": new Response("wild") }],
 ];
@@ -113,18 +107,8 @@ const SCENARIOS: Scenario[] = [
 	scenario("app fetch / 404 HEAD", "app fetch", "HEAD", "/missing", 404),
 	scenario("memory / dynamic GET", "memory", "GET", "/dynamic/7"),
 	scenario("memory / dynamic HEAD", "memory", "HEAD", "/dynamic/7"),
-	scenario(
-		"in process / app.fetch GET with server",
-		"captured",
-		"GET",
-		"/dynamic/7",
-	),
-	scenario(
-		"in process / app.fetch HEAD with server",
-		"captured",
-		"HEAD",
-		"/dynamic/7",
-	),
+	scenario("in process / app.fetch GET with server", "captured", "GET", "/dynamic/7"),
+	scenario("in process / app.fetch HEAD with server", "captured", "HEAD", "/dynamic/7"),
 	scenario("wildcard / miss", "wildcard", "GET", "/nope"),
 	scenario("wildcard / compiled route", "wildcard", "GET", "/dynamic/7"),
 ];
@@ -135,9 +119,7 @@ const createModule = (api: Api) =>
 		.route("PUT", "/put", api.ok({ saved: true }))
 		.route("POST", "/post", api.ok({ saved: true }, { status: 201 }))
 		.route("GET", "/blob", api.ok(new Blob([PNG])))
-		.route("GET", "/dynamic/:id", (context) =>
-			api.ok(`id ${context.request.params.id}`),
-		);
+		.route("GET", "/dynamic/:id", (context) => api.ok(`id ${context.request.params.id}`));
 
 const read = async (response: Response): Promise<Output> => ({
 	body: await response.text(),
@@ -166,9 +148,7 @@ const serverFor = (api: Api, serve: Serve): Bun.Server<unknown> => {
 	const app = new api.Cudenix(createModule(api));
 	const server = app.listen({
 		...listenAddress(),
-		...(serve === "wildcard"
-			? { routes: { "/*": new Response("wild") } }
-			: {}),
+		...(serve === "wildcard" ? { routes: { "/*": new Response("wild") } } : {}),
 	});
 
 	servers.push(server);
@@ -178,10 +158,7 @@ const serverFor = (api: Api, serve: Serve): Bun.Server<unknown> => {
 
 const FAKE_SERVER = {} as Bun.Server<unknown>;
 
-type Fetch = (
-	request: Request,
-	server: Bun.Server<unknown>,
-) => Promise<Response> | Response;
+type Fetch = (request: Request, server: Bun.Server<unknown>) => Promise<Response> | Response;
 
 const capture = (api: Api): Fetch => {
 	const app = new api.Cudenix(createModule(api));
@@ -229,11 +206,7 @@ const loadSubject = async (root: string, copy: string): Promise<Subject> => {
 					const request = { method: target.method };
 
 					targets.set(target.name, async () =>
-						read(
-							await app.fetch(
-								new Request(`${ORIGIN}${target.path}`, request),
-							),
-						),
+						read(await app.fetch(new Request(`${ORIGIN}${target.path}`, request))),
 					);
 
 					continue;
@@ -260,9 +233,7 @@ try {
 		check: (output, target) => {
 			const { status } = output as Output;
 
-			return status === (target as Scenario).expected
-				? undefined
-				: `answered ${status}`;
+			return status === (target as Scenario).expected ? undefined : `answered ${status}`;
 		},
 		cold: async (load) => {
 			const subject = await load();
@@ -293,16 +264,9 @@ try {
 			const answers: unknown[] = [];
 
 			for (const [method, pathname] of COLD_REQUESTS) {
-				const response = await app.fetch(
-					new Request(`${ORIGIN}${pathname}`, { method }),
-				);
+				const response = await app.fetch(new Request(`${ORIGIN}${pathname}`, { method }));
 
-				answers.push([
-					method,
-					pathname,
-					response.status,
-					await response.text(),
-				]);
+				answers.push([method, pathname, response.status, await response.text()]);
 			}
 
 			return answers;
@@ -313,9 +277,7 @@ try {
 		normalize: (output, target) => {
 			const { body, status } = output as Output;
 
-			return (target as Scenario).method === "HEAD"
-				? { status }
-				: { body, status };
+			return (target as Scenario).method === "HEAD" ? { status } : { body, status };
 		},
 		scenarios: SCENARIOS,
 		target: (subject, target) => subject.targets("all").get(target.name),

@@ -92,17 +92,13 @@ const tests =
 
 const sources = await Array.fromAsync(new Glob("src/**/*.ts").scan("."));
 const candidates = sources.filter((file) => !file.endsWith(".d.ts")).toSorted();
-const runtimeFlags = await Promise.all(
-	candidates.map(async (file) => hasRuntimeCode(file)),
-);
+const runtimeFlags = await Promise.all(candidates.map(async (file) => hasRuntimeCode(file)));
 const coverage = await readLcov();
 
 const incomplete = candidates.flatMap((file, index) => {
 	const entry = coverage.get(file);
 
-	return runtimeFlags[index] === true && !isComplete(entry)
-		? [describe(file, entry)]
-		: [];
+	return runtimeFlags[index] === true && !isComplete(entry) ? [describe(file, entry)] : [];
 });
 
 if (incomplete.length > 0) {
@@ -112,9 +108,7 @@ if (incomplete.length > 0) {
 }
 
 if (tests.exitCode !== 0) {
-	process.stderr.write(
-		`\nbun test failed with exit code ${tests.exitCode}\n`,
-	);
+	process.stderr.write(`\nbun test failed with exit code ${tests.exitCode}\n`);
 }
 
 if (incomplete.length > 0 || tests.exitCode !== 0) {

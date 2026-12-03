@@ -21,13 +21,11 @@ const guard = () =>
 		}
 	});
 
-const withBody = () =>
-	new Module().validator({ request: { body: schema<{ a: string }>() } });
+const withBody = () => new Module().validator({ request: { body: schema<{ a: string }>() } });
 
 const withUser = () => new Module().store(() => ({ user: { id: "u1" } }));
 
-const withQuery = () =>
-	new Module().validator({ request: { query: schema<{ q: string }>() } });
+const withQuery = () => new Module().validator({ request: { query: schema<{ q: string }>() } });
 
 const plain = () => new Module();
 
@@ -41,13 +39,8 @@ interface Issues {
 	query?: ValidationIssue[];
 }
 
-const showUser = ({
-	request,
-	store,
-}: Context<{ user: string }, { params: { id: string } }>) =>
-	store.user === request.params.id
-		? ok(store.user)
-		: fail("forbidden", { status: 403 });
+const showUser = ({ request, store }: Context<{ user: string }, { params: { id: string } }>) =>
+	store.user === request.params.id ? ok(store.user) : fail("forbidden", { status: 403 });
 const roomFeed = async function* ({
 	request,
 }: Context<NonNullable<unknown>, { params: { room: string } }>) {
@@ -94,19 +87,13 @@ describe("core/module types", () => {
 			const module = new Module()
 				.route("GET", "/a", () => fail("a", { status: 403 }))
 				.route("GET", "/b", () =>
-					allowed
-						? ok("b", { status: 201 })
-						: fail("b", { status: 409 }),
+					allowed ? ok("b", { status: 201 }) : fail("b", { status: 409 }),
 				)
-				.route("GET", "/c", async () =>
-					allowed ? ok("c") : fail("c", { status: 404 }),
-				);
+				.route("GET", "/c", async () => (allowed ? ok("c") : fail("c", { status: 404 })));
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<Routes["a"]["get"]["response"]>().toEqualTypeOf<
-				Reply<"a", 403, false>
-			>();
+			expectTypeOf<Routes["a"]["get"]["response"]>().toEqualTypeOf<Reply<"a", 403, false>>();
 			expectTypeOf<Routes["b"]["get"]["response"]>().toEqualTypeOf<
 				Reply<"b", 201> | Reply<"b", 409, false>
 			>();
@@ -124,9 +111,7 @@ describe("core/module types", () => {
 		});
 
 		it("should add the fail of an async middleware through use", () => {
-			const module = new Module()
-				.use(guard())
-				.route("GET", "/a", () => ok("a"));
+			const module = new Module().use(guard()).route("GET", "/a", () => ok("a"));
 
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]
@@ -148,39 +133,25 @@ describe("core/module types", () => {
 				.middleware((_context, next) =>
 					allowed ? next() : fail("forbidden", { status: 403 }),
 				)
-				.store(() =>
-					allowed
-						? { user: "u1" }
-						: fail("unauthorized", { status: 401 }),
-				)
+				.store(() => (allowed ? { user: "u1" } : fail("unauthorized", { status: 401 })))
 				.route("GET", "/a", ({ store }) => ok(store.user));
 
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]
 			>().toEqualTypeOf<
-				| Reply<"forbidden", 403, false>
-				| Reply<"unauthorized", 401, false>
-				| Reply<string>
+				Reply<"forbidden", 403, false> | Reply<"unauthorized", 401, false> | Reply<string>
 			>();
 		});
 
 		it("should keep two fails with the same status and different content", () => {
 			const module = new Module()
-				.middleware((_context, next) =>
-					allowed ? next() : fail("a", { status: 401 }),
-				)
-				.middleware((_context, next) =>
-					allowed ? next() : fail("b", { status: 401 }),
-				)
+				.middleware((_context, next) => (allowed ? next() : fail("a", { status: 401 })))
+				.middleware((_context, next) => (allowed ? next() : fail("b", { status: 401 })))
 				.route("GET", "/a", () => ok(null));
 
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]
-			>().toEqualTypeOf<
-				| Reply<"a", 401, false>
-				| Reply<"b", 401, false>
-				| Reply<null, 204>
-			>();
+			>().toEqualTypeOf<Reply<"a", 401, false> | Reply<"b", 401, false> | Reply<null, 204>>();
 		});
 
 		it("should add a 422, and a 400 with a body, only when the route declares a validator", () => {
@@ -195,12 +166,8 @@ describe("core/module types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<Routes["plain"]["post"]["response"]>().toEqualTypeOf<
-				Reply<"plain">
-			>();
-			expectTypeOf<
-				Routes["validated"]["post"]["response"]
-			>().toEqualTypeOf<
+			expectTypeOf<Routes["plain"]["post"]["response"]>().toEqualTypeOf<Reply<"plain">>();
+			expectTypeOf<Routes["validated"]["post"]["response"]>().toEqualTypeOf<
 				| Reply<"validated">
 				| Reply<{ body: ValidationIssue[] }, 400, false>
 				| Reply<Issues, 422, false>
@@ -217,9 +184,7 @@ describe("core/module types", () => {
 
 			type Leaf = NonNullable<(typeof module)["~routes"]>["a"]["get"];
 
-			expectTypeOf<keyof Leaf>().toEqualTypeOf<
-				"method" | "request" | "response"
-			>();
+			expectTypeOf<keyof Leaf>().toEqualTypeOf<"method" | "request" | "response">();
 			expectTypeOf<Leaf["method"]>().toEqualTypeOf<"GET">();
 		});
 
@@ -231,16 +196,10 @@ describe("core/module types", () => {
 
 			type Leaf = NonNullable<(typeof module)["~routes"]>["live"]["ws"];
 
-			expectTypeOf<keyof Leaf>().toEqualTypeOf<
-				"method" | "request" | "response"
-			>();
+			expectTypeOf<keyof Leaf>().toEqualTypeOf<"method" | "request" | "response">();
 			expectTypeOf<Leaf["method"]>().toEqualTypeOf<"WS">();
-			expectTypeOf<Leaf["response"]["incoming"]>().toEqualTypeOf<{
-				in: string;
-			}>();
-			expectTypeOf<Leaf["response"]["outgoing"]>().toEqualTypeOf<{
-				out: number;
-			}>();
+			expectTypeOf<Leaf["response"]["incoming"]>().toEqualTypeOf<{ in: string }>();
+			expectTypeOf<Leaf["response"]["outgoing"]>().toEqualTypeOf<{ out: number }>();
 		});
 
 		it("should keep the fails of the handshake chain out of a websocket leaf", () => {
@@ -249,9 +208,7 @@ describe("core/module types", () => {
 				.ws("/live", {});
 
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["live"]["ws"]["response"]
+				NonNullable<(typeof module)["~routes"]>["live"]["ws"]["response"]
 			>().toEqualTypeOf<SocketMessages<unknown, unknown>>();
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["live"]["ws"]["request"]
@@ -265,31 +222,19 @@ describe("core/module types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				Routes["a"]["purge"]["method"]
-			>().toEqualTypeOf<"PURGE">();
-			expectTypeOf<
-				Routes["b"]["m-search"]["method"]
-			>().toEqualTypeOf<"M-SEARCH">();
+			expectTypeOf<Routes["a"]["purge"]["method"]>().toEqualTypeOf<"PURGE">();
+			expectTypeOf<Routes["b"]["m-search"]["method"]>().toEqualTypeOf<"M-SEARCH">();
 		});
 
 		it("should keep the prefix of a used module out of what the parent declares after it", () => {
 			const module = new Module()
-				.use(
-					new Module({ prefix: "/v1" }).route("GET", "/a", () =>
-						ok("a"),
-					),
-				)
+				.use(new Module({ prefix: "/v1" }).route("GET", "/a", () => ok("a")))
 				.route("GET", "/health", () => ok("health"));
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				Routes["v1"]["a"]["get"]["method"]
-			>().toEqualTypeOf<"GET">();
-			expectTypeOf<
-				Routes["health"]["get"]["method"]
-			>().toEqualTypeOf<"GET">();
+			expectTypeOf<Routes["v1"]["a"]["get"]["method"]>().toEqualTypeOf<"GET">();
+			expectTypeOf<Routes["health"]["get"]["method"]>().toEqualTypeOf<"GET">();
 			expectTypeOf<Routes["v1"]>().not.toHaveProperty("health");
 		});
 
@@ -314,11 +259,7 @@ describe("core/module types", () => {
 		});
 
 		it("should turn a route under a prefix with a backslash into the same error", () => {
-			const module = new Module({ prefix: "/v1\\x" }).route(
-				"GET",
-				"/a",
-				() => ok("a"),
-			);
+			const module = new Module({ prefix: "/v1\\x" }).route("GET", "/a", () => ok("a"));
 
 			expectTypeOf(module).not.toHaveProperty("route");
 			// @ts-expect-error - a route path cannot contain a backslash
@@ -327,18 +268,10 @@ describe("core/module types", () => {
 
 		it("should turn a * segment, a second rest param and an empty param name into the same error", () => {
 			const star = new Module().route("GET", "/files/*", () => ok("a"));
-			const rests = new Module().route("GET", "/a/...x/...y", () =>
-				ok("a"),
-			);
+			const rests = new Module().route("GET", "/a/...x/...y", () => ok("a"));
 			const unnamed = new Module().route("GET", "/a/:", () => ok("a"));
-			const unnamedRest = new Module().route("GET", "/a/...?/b", () =>
-				ok("a"),
-			);
-			const prefixed = new Module({ prefix: "/api/*" }).route(
-				"GET",
-				"/a",
-				() => ok("a"),
-			);
+			const unnamedRest = new Module().route("GET", "/a/...?/b", () => ok("a"));
+			const prefixed = new Module({ prefix: "/api/*" }).route("GET", "/a", () => ok("a"));
 
 			expectTypeOf(star).toEqualTypeOf<{
 				"a route path cannot contain a backslash, a * or dot segment, an optional static segment, a second rest param, a repeated param name or a param name that is not an identifier": "/files/*";
@@ -352,9 +285,7 @@ describe("core/module types", () => {
 					yield { data: 1 };
 				}),
 			).not.toHaveProperty("route");
-			expectTypeOf(new Module().ws("/live/:", {})).not.toHaveProperty(
-				"route",
-			);
+			expectTypeOf(new Module().ws("/live/:", {})).not.toHaveProperty("route");
 		});
 
 		it("should turn a param name that is not an identifier into the same error", () => {
@@ -370,22 +301,18 @@ describe("core/module types", () => {
 			expectTypeOf(
 				new Module().route("GET", "/range/:from-:to", () => ok("d")),
 			).not.toHaveProperty("route");
+			expectTypeOf(new Module().route("GET", "/n/:1st", () => ok("e"))).not.toHaveProperty(
+				"route",
+			);
 			expectTypeOf(
-				new Module().route("GET", "/n/:1st", () => ok("e")),
-			).not.toHaveProperty("route");
-			expectTypeOf(
-				new Module({ prefix: "/orgs/:org-id" }).route("GET", "/a", () =>
-					ok("f"),
-				),
+				new Module({ prefix: "/orgs/:org-id" }).route("GET", "/a", () => ok("f")),
 			).not.toHaveProperty("route");
 			expectTypeOf(
 				new Module().sse("GET", "/live/:id.json", async function* () {
 					yield { data: 1 };
 				}),
 			).not.toHaveProperty("route");
-			expectTypeOf(
-				new Module().ws("/ws/:room-id", {}),
-			).not.toHaveProperty("route");
+			expectTypeOf(new Module().ws("/ws/:room-id", {})).not.toHaveProperty("route");
 		});
 
 		it("should keep accepting identifier params, optional and rest params, and colons inside a segment", () => {
@@ -403,13 +330,9 @@ describe("core/module types", () => {
 			const module = new Module({ prefix: "/v1/" }).use(users);
 
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["v1"]["x"]["get"]["response"]
+				NonNullable<(typeof module)["~routes"]>["v1"]["x"]["get"]["response"]
 			>().toEqualTypeOf<Reply<"x">>();
-			expectTypeOf<
-				NonNullable<(typeof module)["~routes"]>["v1"]
-			>().not.toHaveProperty("");
+			expectTypeOf<NonNullable<(typeof module)["~routes"]>["v1"]>().not.toHaveProperty("");
 		});
 
 		it("should key a route with a trailing slash under an empty segment", () => {
@@ -419,18 +342,12 @@ describe("core/module types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<Routes["users"]["get"]["response"]>().toEqualTypeOf<
-				Reply<"list">
-			>();
-			expectTypeOf<
-				Routes["users"][""]["get"]["response"]
-			>().toEqualTypeOf<Reply<"slash">>();
+			expectTypeOf<Routes["users"]["get"]["response"]>().toEqualTypeOf<Reply<"list">>();
+			expectTypeOf<Routes["users"][""]["get"]["response"]>().toEqualTypeOf<Reply<"slash">>();
 		});
 
 		it("should turn a repeated param name, a dot segment or an optional static segment into the same error", () => {
-			const repeated = new Module().route("GET", "/a/:id/b/:id", () =>
-				ok("a"),
-			);
+			const repeated = new Module().route("GET", "/a/:id/b/:id", () => ok("a"));
 
 			expectTypeOf(repeated).toEqualTypeOf<{
 				"a route path cannot contain a backslash, a * or dot segment, an optional static segment, a second rest param, a repeated param name or a param name that is not an identifier": "/a/:id/b/:id";
@@ -439,9 +356,7 @@ describe("core/module types", () => {
 				new Module().route("GET", "/c/:id/...id", () => ok("a")),
 			).not.toHaveProperty("route");
 			expectTypeOf(
-				new Module({ prefix: "/u/:id" }).route("GET", "/:id", () =>
-					ok("a"),
-				),
+				new Module({ prefix: "/u/:id" }).route("GET", "/:id", () => ok("a")),
 			).not.toHaveProperty("route");
 			new Module().group(
 				// @ts-expect-error - the group prefix already declares id
@@ -476,13 +391,11 @@ describe("core/module types", () => {
 				"a store returns an object or a fail, never null or undefined: return a fail or an object with optional keys";
 			const module = new Module();
 
+			expectTypeOf<Parameters<typeof module.store<{ a: number } | undefined>>[0]>().toExtend<
+				typeof nullError
+			>();
 			expectTypeOf<
-				Parameters<typeof module.store<{ a: number } | undefined>>[0]
-			>().toExtend<typeof nullError>();
-			expectTypeOf<
-				Parameters<
-					typeof module.store<Promise<{ a: number } | null>>
-				>[0]
+				Parameters<typeof module.store<Promise<{ a: number } | null>>>[0]
 			>().toExtend<typeof nullError>();
 			new Module().store(
 				// @ts-expect-error - a store never returns undefined
@@ -525,9 +438,7 @@ describe("core/module types", () => {
 
 			expectTypeOf<
 				NonNullable<(typeof spread)["~routes"]>["a"]["get"]["response"]
-			>().toEqualTypeOf<
-				Reply<"unauthorized", 401, false> | Reply<string>
-			>();
+			>().toEqualTypeOf<Reply<"unauthorized", 401, false> | Reply<string>>();
 		});
 
 		it("should report the readable message of a store typed with an interface", () => {
@@ -561,9 +472,7 @@ describe("core/module types", () => {
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
 			expectTypeOf<Routes["throws"]["get"]["response"]>().toBeNever();
-			expectTypeOf<
-				Routes["guarded"]["get"]["response"]
-			>().toEqualTypeOf<Internal>();
+			expectTypeOf<Routes["guarded"]["get"]["response"]>().toEqualTypeOf<Internal>();
 		});
 
 		it("should reject a promise of a reply as a static route", () => {
@@ -580,23 +489,21 @@ describe("core/module types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				Routes["users"][":id"]["get"]["request"]
-			>().toEqualTypeOf<{ params: { id: string } }>();
-			expectTypeOf<
-				Routes["users"][":id"]["put"]["request"]
-			>().toEqualTypeOf<{ params: { id: string } }>();
-			expectTypeOf<
-				Routes["rooms"][":room"]["get"]["request"]
-			>().toEqualTypeOf<{ params: { room: string } }>();
+			expectTypeOf<Routes["users"][":id"]["get"]["request"]>().toEqualTypeOf<{
+				params: { id: string };
+			}>();
+			expectTypeOf<Routes["users"][":id"]["put"]["request"]>().toEqualTypeOf<{
+				params: { id: string };
+			}>();
+			expectTypeOf<Routes["rooms"][":room"]["get"]["request"]>().toEqualTypeOf<{
+				params: { room: string };
+			}>();
 		});
 	});
 
 	describe("composition", () => {
 		it("should give the routes of a used module the fails and inputs of the parent links", () => {
-			const child = new Module().route("GET", "/items", () =>
-				ok("items"),
-			);
+			const child = new Module().route("GET", "/items", () => ok("items"));
 			const module = new Module()
 				.middleware((_context, next) =>
 					allowed ? next() : fail("forbidden", { status: 403 }),
@@ -606,52 +513,38 @@ describe("core/module types", () => {
 
 			type Leaf = NonNullable<(typeof module)["~routes"]>["items"]["get"];
 
-			expectTypeOf<Leaf["request"]>().toEqualTypeOf<{
-				query: { page: string };
-			}>();
-			expectTypeOf<
-				Extract<Leaf["response"], { status: 403 }>
-			>().toEqualTypeOf<Reply<"forbidden", 403, false>>();
-			expectTypeOf<
-				Extract<Leaf["response"], { status: 422 }>
-			>().not.toBeNever();
-			expectTypeOf<
-				Extract<Leaf["response"], { status: 200 }>
-			>().toEqualTypeOf<Reply<"items">>();
+			expectTypeOf<Leaf["request"]>().toEqualTypeOf<{ query: { page: string } }>();
+			expectTypeOf<Extract<Leaf["response"], { status: 403 }>>().toEqualTypeOf<
+				Reply<"forbidden", 403, false>
+			>();
+			expectTypeOf<Extract<Leaf["response"], { status: 422 }>>().not.toBeNever();
+			expectTypeOf<Extract<Leaf["response"], { status: 200 }>>().toEqualTypeOf<
+				Reply<"items">
+			>();
 		});
 
 		it("should require the params of a parent prefix for the routes of a used module", () => {
-			const members = new Module().route("GET", "/members", () =>
-				ok("members"),
-			);
+			const members = new Module().route("GET", "/members", () => ok("members"));
 			const module = new Module()
 				.use(new Module({ prefix: "/orgs/:org" }).use(members))
-				.group((group) => group.use(members), {
-					prefix: "/teams/:team",
-				})
+				.group((group) => group.use(members), { prefix: "/teams/:team" })
 				.use(new Module({ prefix: "/files/:name?" }).use(members));
 			const api = client(new Cudenix(module));
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
+			expectTypeOf<Routes["orgs"][":org"]["members"]["get"]["request"]>().toEqualTypeOf<{
+				params: { org: string };
+			}>();
 			expectTypeOf<
-				Routes["orgs"][":org"]["members"]["get"]["request"]
-			>().toEqualTypeOf<{ params: { org: string } }>();
-			expectTypeOf<
-				Parameters<
-					(typeof api)["orgs"][":org"]["members"]["get"]
-				>[0]["params"]
+				Parameters<(typeof api)["orgs"][":org"]["members"]["get"]>[0]["params"]
 			>().toEqualTypeOf<{ org: string }>();
 			expectTypeOf<
-				Parameters<
-					(typeof api)["teams"][":team"]["members"]["get"]
-				>[0]["params"]
+				Parameters<(typeof api)["teams"][":team"]["members"]["get"]>[0]["params"]
 			>().toEqualTypeOf<{ team: string }>();
 			expectTypeOf<
 				NonNullable<
-					Parameters<
-						(typeof api)["files"][":name?"]["members"]["get"]
-					>[0]
+					Parameters<(typeof api)["files"][":name?"]["members"]["get"]>[0]
 				>["params"]
 			>().toEqualTypeOf<{ name?: string | undefined } | undefined>();
 			expectTypeOf<[]>().toExtend<
@@ -667,9 +560,7 @@ describe("core/module types", () => {
 
 			new Module({ prefix: "/orgs/:org" })
 				.middleware(({ request }, next) => {
-					expectTypeOf(request.params).toEqualTypeOf<{
-						org: string;
-					}>();
+					expectTypeOf(request.params).toEqualTypeOf<{ org: string }>();
 
 					return next();
 				})
@@ -704,42 +595,29 @@ describe("core/module types", () => {
 											return next();
 										})
 										.route("GET", "/:id", ({ request }) => {
-											expectTypeOf(
-												request.params.id,
-											).toEqualTypeOf<string>();
+											expectTypeOf(request.params.id).toEqualTypeOf<string>();
 
 											return ok(request.params.member);
 										}),
 								{ prefix: "/members/:member" },
 							)
 							.validator({
-								request: {
-									params: schema<
-										{ team: number },
-										{ team: string }
-									>(),
-								},
+								request: { params: schema<{ team: number }, { team: string }>() },
 							})
 							.middleware(({ request }, next) => {
-								expectTypeOf(request.params).toEqualTypeOf<{
-									team: number;
-								}>();
+								expectTypeOf(request.params).toEqualTypeOf<{ team: number }>();
 
 								return next();
 							})
 							.route("GET", "/:id", ({ request, store }) => {
-								expectTypeOf(request.params).toEqualTypeOf<{
-									team: number;
-								}>();
+								expectTypeOf(request.params).toEqualTypeOf<{ team: number }>();
 
 								return ok(store.team);
 							}),
 					{ prefix: "/teams/:team" },
 				)
 				.middleware(({ request }, next) => {
-					expectTypeOf(request.params).toEqualTypeOf<{
-						org: string;
-					}>();
+					expectTypeOf(request.params).toEqualTypeOf<{ org: string }>();
 
 					return next();
 				});
@@ -750,9 +628,7 @@ describe("core/module types", () => {
 				.route("GET", "/a", () => ok("a"))
 				.use(new Module().middleware((_, next) => next()));
 
-			expectTypeOf<
-				keyof NonNullable<(typeof module)["~routes"]>
-			>().toEqualTypeOf<"a">();
+			expectTypeOf<keyof NonNullable<(typeof module)["~routes"]>>().toEqualTypeOf<"a">();
 		});
 
 		it("should refuse a used module without routes that takes a prefix", () => {
@@ -761,26 +637,20 @@ describe("core/module types", () => {
 
 			expectTypeOf(
 				new Module().use(
-					new Module({ prefix: "/orgs/:org" }).middleware(
-						({ request }, next) => {
-							expectTypeOf(request.params).toEqualTypeOf<{
-								org: string;
-							}>();
+					new Module({ prefix: "/orgs/:org" }).middleware(({ request }, next) => {
+						expectTypeOf(request.params).toEqualTypeOf<{ org: string }>();
 
-							return next();
-						},
-					),
+						return next();
+					}),
 				),
 			).toEqualTypeOf<{ [useError]: "/orgs/:org" }>();
-			expectTypeOf(
-				new Module().use(new Module({ prefix: "/admin" })),
-			).toHaveProperty(useError);
-			expectTypeOf(
-				new Module().use(new Module({ prefix: "//" })),
-			).toHaveProperty(useError);
-			expectTypeOf(
-				new Module().use(new Module({ prefix: "/" })),
-			).not.toHaveProperty(useError);
+			expectTypeOf(new Module().use(new Module({ prefix: "/admin" }))).toHaveProperty(
+				useError,
+			);
+			expectTypeOf(new Module().use(new Module({ prefix: "//" }))).toHaveProperty(useError);
+			expectTypeOf(new Module().use(new Module({ prefix: "/" }))).not.toHaveProperty(
+				useError,
+			);
 		});
 
 		it("should expose the routes only, under ~routes", () => {
@@ -801,42 +671,29 @@ describe("core/module types", () => {
 				.validator({ request: { headers: schema<{ a: string }>() } })
 				.store(() => ({ user: "u1" }))
 				.route("GET", "/me", ({ store }) => ok(store.user));
-			const module = new Module()
-				.use(users)
-				.route("GET", "/posts", ({ store }) => {
-					// @ts-expect-error - the store of a used module with routes stays in its scope
-					void store.user;
+			const module = new Module().use(users).route("GET", "/posts", ({ store }) => {
+				// @ts-expect-error - the store of a used module with routes stays in its scope
+				void store.user;
 
-					return ok("posts");
-				});
+				return ok("posts");
+			});
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<Routes["posts"]["get"]["response"]>().toEqualTypeOf<
-				Reply<"posts">
-			>();
-			expectTypeOf<Routes["posts"]["get"]["request"]>().toEqualTypeOf<
-				NonNullable<unknown>
-			>();
+			expectTypeOf<Routes["posts"]["get"]["response"]>().toEqualTypeOf<Reply<"posts">>();
+			expectTypeOf<Routes["posts"]["get"]["request"]>().toEqualTypeOf<NonNullable<unknown>>();
 			expectTypeOf<
-				Extract<
-					Routes["users"]["me"]["get"]["response"],
-					{ status: 500 }
-				>
+				Extract<Routes["users"]["me"]["get"]["response"], { status: 500 }>
 			>().toEqualTypeOf<Internal>();
 		});
 
 		it("should count a module whose only route is in a group or a websocket as one with routes", () => {
-			const blocked = new Module().middleware(() =>
-				fail("blocked", { status: 403 }),
-			);
+			const blocked = new Module().middleware(() => fail("blocked", { status: 403 }));
 			const module = new Module()
 				.use(
 					new Module()
 						.use(blocked)
-						.group((group) => group.route("GET", "/g", ok("g")), {
-							prefix: "/grp",
-						}),
+						.group((group) => group.route("GET", "/g", ok("g")), { prefix: "/grp" }),
 				)
 				.use(new Module().use(blocked).ws("/socket", {}))
 				.route("GET", "/s", ok("s"));
@@ -860,29 +717,21 @@ describe("core/module types", () => {
 
 	describe("bodiless methods", () => {
 		const bodyError = "a GET, HEAD or TRACE route cannot validate a body";
-		const body = {
-			validator: { request: { body: schema<{ a: string }>() } },
-		};
+		const body = { validator: { request: { body: schema<{ a: string }>() } } };
 
 		it("should reject a GET, HEAD or TRACE route that validates a body, its own or inherited", () => {
-			expectTypeOf(
-				new Module().route("GET", "/a", ok("a"), body),
-			).toEqualTypeOf<{ [bodyError]: "/a" }>();
-			expectTypeOf(
-				new Module().route("HEAD", "/a", ok("a"), body),
-			).toHaveProperty(bodyError);
-			expectTypeOf(withBody().route("GET", "/a", ok("a"))).toHaveProperty(
+			expectTypeOf(new Module().route("GET", "/a", ok("a"), body)).toEqualTypeOf<{
+				[bodyError]: "/a";
+			}>();
+			expectTypeOf(new Module().route("HEAD", "/a", ok("a"), body)).toHaveProperty(bodyError);
+			expectTypeOf(withBody().route("GET", "/a", ok("a"))).toHaveProperty(bodyError);
+			expectTypeOf(new Module().route("TRACE", "/a", ok("a"), body)).toHaveProperty(
 				bodyError,
 			);
-			expectTypeOf(
-				new Module().route("TRACE", "/a", ok("a"), body),
-			).toHaveProperty(bodyError);
-			expectTypeOf(
-				withBody().route("TRACE", "/a", ok("a")),
-			).toHaveProperty(bodyError);
-			expectTypeOf(
-				withBody().group((group) => group, { prefix: "/g" }),
-			).not.toHaveProperty(bodyError);
+			expectTypeOf(withBody().route("TRACE", "/a", ok("a"))).toHaveProperty(bodyError);
+			expectTypeOf(withBody().group((group) => group, { prefix: "/g" })).not.toHaveProperty(
+				bodyError,
+			);
 			expectTypeOf(
 				new Module().sse(
 					"GET",
@@ -901,12 +750,10 @@ describe("core/module types", () => {
 		});
 
 		it("should keep accepting a body on the other methods and a GET without one", () => {
-			expectTypeOf(
-				withBody().route("POST", "/a", ok("a")),
-			).toHaveProperty("~routes");
-			expectTypeOf(
-				new Module().route("DELETE", "/a", ok("a"), body),
-			).toHaveProperty("~routes");
+			expectTypeOf(withBody().route("POST", "/a", ok("a"))).toHaveProperty("~routes");
+			expectTypeOf(new Module().route("DELETE", "/a", ok("a"), body)).toHaveProperty(
+				"~routes",
+			);
 			expectTypeOf(
 				withBody().sse("POST", "/a", async function* () {
 					yield { data: 1 };
@@ -920,35 +767,28 @@ describe("core/module types", () => {
 		});
 
 		it("should reject a used module whose GET, HEAD, TRACE or websocket route follows a body validator", () => {
-			const useError =
-				"a GET, HEAD, TRACE or websocket route cannot follow a body validator";
+			const useError = "a GET, HEAD, TRACE or websocket route cannot follow a body validator";
 
-			expectTypeOf(
-				withBody().use(new Module().route("GET", "/a", ok("a"))),
-			).toEqualTypeOf<{ [useError]: "a" }>();
+			expectTypeOf(withBody().use(new Module().route("GET", "/a", ok("a")))).toEqualTypeOf<{
+				[useError]: "a";
+			}>();
 			expectTypeOf(
 				withBody().use(
 					new Module({ prefix: "/x" })
 						.route("POST", "/", ok("x"))
-						.group((group) => group.route("HEAD", "/h", ok("h")), {
-							prefix: "/g",
-						}),
+						.group((group) => group.route("HEAD", "/h", ok("h")), { prefix: "/g" }),
 				),
 			).toHaveProperty(useError);
 			expectTypeOf(
 				withBody().use(
-					new Module()
-						.route("POST", "/get", ok("a"))
-						.route("GET", "/get/get", ok("b")),
+					new Module().route("POST", "/get", ok("a")).route("GET", "/get/get", ok("b")),
 				),
 			).toHaveProperty(useError);
+			expectTypeOf(withBody().use(new Module().route("TRACE", "/t", ok("t")))).toHaveProperty(
+				useError,
+			);
 			expectTypeOf(
-				withBody().use(new Module().route("TRACE", "/t", ok("t"))),
-			).toHaveProperty(useError);
-			expectTypeOf(
-				withBody().use(
-					new Module().route("POST", "/method/get", ok("a")),
-				),
+				withBody().use(new Module().route("POST", "/method/get", ok("a"))),
 			).not.toHaveProperty(useError);
 			expectTypeOf(
 				withBody().use(new Module().route("POST", "/a", ok("a"))),
@@ -967,31 +807,23 @@ describe("core/module types", () => {
 		const id = { request: { params: schema<{ id: string }>() } };
 
 		it("should reject a route, an event stream or a websocket whose path lacks a param the module validates", () => {
+			expectTypeOf(new Module().validator(id).route("GET", "/list", ok("a"))).toEqualTypeOf<{
+				[paramsError]: "/list";
+			}>();
 			expectTypeOf(
-				new Module().validator(id).route("GET", "/list", ok("a")),
-			).toEqualTypeOf<{ [paramsError]: "/list" }>();
-			expectTypeOf(
-				new Module({ prefix: "/users" })
-					.validator(id)
-					.route("GET", "/", ok("a")),
+				new Module({ prefix: "/users" }).validator(id).route("GET", "/", ok("a")),
 			).toHaveProperty(paramsError);
 			expectTypeOf(
-				new Module()
-					.validator(id)
-					.sse("GET", "/events", async function* () {
-						yield { data: 1 };
-					}),
+				new Module().validator(id).sse("GET", "/events", async function* () {
+					yield { data: 1 };
+				}),
 			).toHaveProperty(paramsError);
-			expectTypeOf(
-				new Module().validator(id).ws("/chat", {}),
-			).toHaveProperty(paramsError);
+			expectTypeOf(new Module().validator(id).ws("/chat", {})).toHaveProperty(paramsError);
 		});
 
 		it("should reject a used module with a route whose path lacks a param the module validates", () => {
 			expectTypeOf(
-				new Module()
-					.validator(id)
-					.use(new Module().route("GET", "/list", ok("a"))),
+				new Module().validator(id).use(new Module().route("GET", "/list", ok("a"))),
 			).toEqualTypeOf<{ [useError]: "list" }>();
 			expectTypeOf(
 				new Module({ prefix: "/v" })
@@ -1009,16 +841,12 @@ describe("core/module types", () => {
 				new Module().validator(id).route("GET", "/items/:id", ok("a")),
 			).toHaveProperty("~routes");
 			expectTypeOf(
-				new Module({ prefix: "/users/:id" })
-					.validator(id)
-					.route("GET", "/", ok("a")),
+				new Module({ prefix: "/users/:id" }).validator(id).route("GET", "/", ok("a")),
 			).toHaveProperty("~routes");
 			expectTypeOf(
 				new Module()
 					.validator(id)
-					.group((group) => group.route("GET", "/x", ok("a")), {
-						prefix: "/g/:id",
-					}),
+					.group((group) => group.route("GET", "/x", ok("a")), { prefix: "/g/:id" }),
 			).toHaveProperty("~routes");
 			expectTypeOf(
 				new Module({ prefix: "/u/:id" })
@@ -1028,17 +856,11 @@ describe("core/module types", () => {
 			expectTypeOf(
 				new Module()
 					.validator(id)
-					.use(
-						new Module()
-							.route("GET", "/:id", ok("a"))
-							.ws("/w/:id", {}),
-					),
+					.use(new Module().route("GET", "/:id", ok("a")).ws("/w/:id", {})),
 			).toHaveProperty("~routes");
 			expectTypeOf(
 				new Module()
-					.validator({
-						request: { params: schema<Record<string, string>>() },
-					})
+					.validator({ request: { params: schema<Record<string, string>>() } })
 					.route("GET", "/list", ok("a")),
 			).toHaveProperty("~routes");
 		});
@@ -1047,9 +869,7 @@ describe("core/module types", () => {
 	describe("assignability", () => {
 		it("should refuse a module with fewer stores or validated outputs where more are expected", () => {
 			const addProfile = (module: ReturnType<typeof withUser>) =>
-				module.route("GET", "/profile", ({ store }) =>
-					ok(store.user.id),
-				);
+				module.route("GET", "/profile", ({ store }) => ok(store.user.id));
 			const addSearch = (module: ReturnType<typeof withQuery>) =>
 				module.route("GET", "/s", ({ request }) => ok(request.query.q));
 
@@ -1060,9 +880,7 @@ describe("core/module types", () => {
 			// @ts-expect-error - a module without the validated query
 			addSearch(plain());
 			addProfile(withUser());
-			addProfile(
-				new Module().store(() => ({ extra: 1, user: { id: "u2" } })),
-			);
+			addProfile(new Module().store(() => ({ extra: 1, user: { id: "u2" } })));
 			addSearch(withQuery());
 		});
 
@@ -1072,8 +890,7 @@ describe("core/module types", () => {
 				module.route("GET", "/open", ok("open"));
 			const addGuarded = (module: ReturnType<typeof guard>) =>
 				module.route("GET", "/open", ok("open"));
-			const addApi = (module: typeof api) =>
-				module.route("GET", "/x", ok("x"));
+			const addApi = (module: typeof api) => module.route("GET", "/x", ok("x"));
 			const addSearch = (module: ReturnType<typeof withQuery>) =>
 				module.route("GET", "/s", ({ request }) => ok(request.query.q));
 			const withHeader = withQuery().validator({
@@ -1180,9 +997,7 @@ describe("core/module types", () => {
 				.use(used17)
 				.use(used18)
 				.use(used19)
-				.route("GET", "/stores", ({ store }) =>
-					ok({ first: store.s0, last: store.u19 }),
-				)
+				.route("GET", "/stores", ({ store }) => ok({ first: store.s0, last: store.u19 }))
 				.route("GET", "/r0/:id", ({ request }) =>
 					ok({ id: request.params.id, n: 0 as const }),
 				)
@@ -1367,9 +1182,7 @@ describe("core/module types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				Routes["api"]["stores"]["get"]["response"]["content"]
-			>().toEqualTypeOf<{
+			expectTypeOf<Routes["api"]["stores"]["get"]["response"]["content"]>().toEqualTypeOf<{
 				readonly first: number;
 				readonly last: number;
 			}>();

@@ -39,18 +39,9 @@ await import(target);
 console.log(JSON.stringify(counts));
 `;
 
-export const builtAtImport = (
-	file: string,
-	names: readonly string[],
-): Record<string, number> => {
+export const builtAtImport = (file: string, names: readonly string[]): Record<string, number> => {
 	const child = Bun.spawnSync(
-		[
-			process.execPath,
-			"-e",
-			SCRIPT,
-			path.join(root, file),
-			JSON.stringify(names),
-		],
+		[process.execPath, "-e", SCRIPT, path.join(root, file), JSON.stringify(names)],
 		{ cwd: root, stderr: "inherit" },
 	);
 

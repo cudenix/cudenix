@@ -26,10 +26,10 @@ const COMPILE = "src/core/compile/compile.ts";
 const READ = "read";
 
 const json = (size: number, name: string): Record<string, unknown> => ({
-	items: Array.from(
-		{ length: Math.max(1, Math.floor(size / 32)) },
-		(_, i) => ({ id: i, name: `${name}-${String(i)}` }),
-	),
+	items: Array.from({ length: Math.max(1, Math.floor(size / 32)) }, (_, i) => ({
+		id: i,
+		name: `${name}-${String(i)}`,
+	})),
 });
 
 const staticScenario = (
@@ -39,11 +39,7 @@ const staticScenario = (
 	path = "/static",
 ): Scenario => ({
 	content,
-	inputs: () =>
-		Array.from(
-			{ length: BATCH },
-			() => new Request(`${ORIGIN}${path}`, { method }),
-		),
+	inputs: () => Array.from({ length: BATCH }, () => new Request(`${ORIGIN}${path}`, { method })),
 	method,
 	name,
 	path,

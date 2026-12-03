@@ -17,16 +17,10 @@ const ROUTES: [string, `/${string}`, string, number][] = [
 
 const inspect = new Module()
 	.route("GET", "/n", (context) =>
-		ok({
-			address: context.server?.requestIP(context.request.raw),
-			route: context.route,
-		}),
+		ok({ address: context.server?.requestIP(context.request.raw), route: context.route }),
 	)
 	.route("GET", "/f/...rest", (context) =>
-		ok({
-			address: context.server?.requestIP(context.request.raw),
-			route: context.route,
-		}),
+		ok({ address: context.server?.requestIP(context.request.raw), route: context.route }),
 	);
 
 const read = async (pending: Promise<Response>): Promise<string> => {
@@ -50,14 +44,8 @@ const recordServers = (seen: (Bun.Server<unknown> | undefined)[]) =>
 
 const MEBIBYTE = 1_048_576;
 
-const closeCode = (
-	unix: string,
-	message: string,
-): Promise<{ code: number; echoed: number }> => {
-	const { promise, resolve } = Promise.withResolvers<{
-		code: number;
-		echoed: number;
-	}>();
+const closeCode = (unix: string, message: string): Promise<{ code: number; echoed: number }> => {
+	const { promise, resolve } = Promise.withResolvers<{ code: number; echoed: number }>();
 	const client = new WebSocket(`ws+unix://${unix}:/w`);
 
 	let echoed = 0;
@@ -79,21 +67,15 @@ const closeCode = (
 const wildcardModule = () =>
 	new Module()
 		.route("GET", "/static", ok("static"))
-		.route("GET", "/u/:id", (context) =>
-			ok(`user ${context.request.params.id}`),
-		)
+		.route("GET", "/u/:id", (context) => ok(`user ${context.request.params.id}`))
 		.route("GET", "/files/...path", (context) =>
 			ok(`files ${context.request.params.path.join("|")}`),
 		)
-		.route("GET", "/opt/:id?", (context) =>
-			ok(`opt ${context.request.params.id}`),
-		)
+		.route("GET", "/opt/:id?", (context) => ok(`opt ${context.request.params.id}`))
 		.route("GET", "/docs/...page?", () => ok("docs"))
 		.route("GET", "/café/:id", () => ok("café"))
 		.route("GET", '/a"b', () => ok("quote"))
-		.route("GET", "/opens/:day/09:30", (context) =>
-			ok(`opens ${context.request.params.day}`),
-		)
+		.route("GET", "/opens/:day/09:30", (context) => ok(`opens ${context.request.params.day}`))
 		.route("OPTIONS", "/only-options", () => ok("options"))
 		.route("POST", "/only-post", () => ok("post"));
 
@@ -128,9 +110,7 @@ const expectParity = async (
 ): Promise<void> => {
 	for (const [method, path] of targets) {
 		const live = await server.fetch(path, { method });
-		const direct = await server.app.fetch(
-			new Request(server.url(path), { method }),
-		);
+		const direct = await server.app.fetch(new Request(server.url(path), { method }));
 
 		expect({
 			allow: live.headers.get("allow"),
@@ -148,11 +128,7 @@ const expectParity = async (
 	}
 };
 
-const rawStatusAndBody = async (
-	unix: string,
-	method: string,
-	target: string,
-): Promise<string> => {
+const rawStatusAndBody = async (unix: string, method: string, target: string): Promise<string> => {
 	const { promise, resolve } = Promise.withResolvers<string>();
 
 	let received = "";
@@ -187,22 +163,13 @@ const rawStatusAndBody = async (
 
 const keyShape = (key: string): string => key.replaceAll(/\/:[^/]+/gu, "/:");
 
-const answerOf = (raw: string): string =>
-	raw.startsWith("200 ") ? raw.slice(4) : "none";
+const answerOf = (raw: string): string => (raw.startsWith("200 ") ? raw.slice(4) : "none");
 
 const nineMethods = (body: string): Record<string, () => Response> =>
 	Object.fromEntries(
-		[
-			"CONNECT",
-			"DELETE",
-			"GET",
-			"HEAD",
-			"OPTIONS",
-			"PATCH",
-			"POST",
-			"PUT",
-			"TRACE",
-		].map((method) => [method, () => new Response(body)]),
+		["CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE"].map(
+			(method) => [method, () => new Response(body)],
+		),
 	);
 
 describe("core/cudenix server", () => {
@@ -210,14 +177,11 @@ describe("core/cudenix server", () => {
 		it.each(ROUTES)(
 			"should serve a %s route over TLS",
 			async (_, path, route, fallbackCalls) => {
-				await using server = serveApp(inspect, {
-					listen: { tls: TLS },
-				});
+				await using server = serveApp(inspect, { listen: { tls: TLS } });
 
-				const result = await fetch(
-					`https://127.0.0.1:${server.port}${path}`,
-					{ tls: { rejectUnauthorized: false } },
-				);
+				const result = await fetch(`https://127.0.0.1:${server.port}${path}`, {
+					tls: { rejectUnauthorized: false },
+				});
 
 				expect(result.status).toBe(200);
 				expect(await result.json()).toMatchObject({ route });
@@ -233,19 +197,12 @@ describe("core/cudenix server", () => {
 				const unix = socketPath();
 
 				try {
-					await using server = serveApp(inspect, {
-						listen: { unix },
-					});
+					await using server = serveApp(inspect, { listen: { unix } });
 
-					const result = await fetch(`http://localhost${path}`, {
-						unix,
-					});
+					const result = await fetch(`http://localhost${path}`, { unix });
 
 					expect(result.status).toBe(200);
-					expect(await result.json()).toEqual({
-						address: null,
-						route,
-					});
+					expect(await result.json()).toEqual({ address: null, route });
 					expect(server.fallbackCalls()).toBe(fallbackCalls);
 				} finally {
 					await rm(unix, { force: true });
@@ -266,9 +223,7 @@ describe("core/cudenix server", () => {
 				const serve = spyOn(Bun, "serve");
 
 				try {
-					expect(() =>
-						app.listen({ idleTimeout, unix: socketPath() }),
-					).toThrow(
+					expect(() => app.listen({ idleTimeout, unix: socketPath() })).toThrow(
 						`listen idleTimeout ${idleTimeout} closes event streams on a unix socket, where Bun cuts any response after about 4 seconds: use 0 or at least 5`,
 					);
 					expect(serve).toHaveBeenCalledTimes(0);
@@ -283,35 +238,27 @@ describe("core/cudenix server", () => {
 			["idleTimeout 0 with an event stream", streams, 0, true],
 			["idleTimeout 5 with an event stream", streams, 5, true],
 			["idleTimeout 10 with an event stream", streams, 10, true],
-			[
-				"the default idleTimeout with an event stream",
-				streams,
-				undefined,
-				true,
-			],
+			["the default idleTimeout with an event stream", streams, undefined, true],
 			["idleTimeout 1 without an event stream", inspect, 1, true],
 			["idleTimeout 1 over TCP with an event stream", streams, 1, false],
-		] as const)(
-			"should listen with %s",
-			async (_, module, idleTimeout, unix) => {
-				const path = socketPath();
-				const app = new Cudenix(module);
+		] as const)("should listen with %s", async (_, module, idleTimeout, unix) => {
+			const path = socketPath();
+			const app = new Cudenix(module);
 
-				try {
-					const server = app.listen(
-						unix
-							? { idleTimeout, unix: path }
-							: { hostname: "127.0.0.1", idleTimeout, port: 0 },
-					);
+			try {
+				const server = app.listen(
+					unix
+						? { idleTimeout, unix: path }
+						: { hostname: "127.0.0.1", idleTimeout, port: 0 },
+				);
 
-					expect(app.server).toBe(server);
+				expect(app.server).toBe(server);
 
-					await server.stop(true);
-				} finally {
-					await rm(path, { force: true });
-				}
-			},
-		);
+				await server.stop(true);
+			} finally {
+				await rm(path, { force: true });
+			}
+		});
 
 		it("should listen with idleTimeout 1 and an event stream on an empty unix path, which Bun serves over TCP", async () => {
 			const app = new Cudenix(streams);
@@ -335,13 +282,9 @@ describe("core/cudenix server", () => {
 		it.each(ROUTES)(
 			"should expose the client address on a %s route",
 			async (_, path, route, fallbackCalls) => {
-				await using server = serveApp(inspect, {
-					listen: { hostname: "127.0.0.1" },
-				});
+				await using server = serveApp(inspect, { listen: { hostname: "127.0.0.1" } });
 
-				const result = await fetch(
-					`http://127.0.0.1:${server.port}${path}`,
-				);
+				const result = await fetch(`http://127.0.0.1:${server.port}${path}`);
 
 				expect(result.status).toBe(200);
 				expect(await result.json()).toMatchObject({
@@ -380,14 +323,8 @@ describe("core/cudenix server", () => {
 				{ listen: { maxRequestBodySize: 4 } },
 			);
 
-			const rejected = await server.fetch("/n", {
-				body: "v1v2v3",
-				method: "POST",
-			});
-			const accepted = await server.fetch("/n", {
-				body: "v1v2",
-				method: "POST",
-			});
+			const rejected = await server.fetch("/n", { body: "v1v2v3", method: "POST" });
+			const accepted = await server.fetch("/n", { body: "v1v2", method: "POST" });
 
 			expect(rejected.status).toBe(413);
 			expect(accepted.status).toBe(200);
@@ -456,14 +393,12 @@ describe("core/cudenix server", () => {
 
 				port = server.port!;
 
-				expect(await read(fetch(`http://127.0.0.1:${port}/n`))).toBe(
-					"n",
-				);
+				expect(await read(fetch(`http://127.0.0.1:${port}/n`))).toBe("n");
 			}
 
-			expect(
-				await Promise.allSettled([fetch(`http://127.0.0.1:${port}/n`)]),
-			).toMatchObject([{ status: "rejected" }]);
+			expect(await Promise.allSettled([fetch(`http://127.0.0.1:${port}/n`)])).toMatchObject([
+				{ status: "rejected" },
+			]);
 		});
 
 		it("should listen again on a new port after stop", async () => {
@@ -476,9 +411,7 @@ describe("core/cudenix server", () => {
 
 			try {
 				expect(app.server).toBe(second);
-				expect(
-					await read(fetch(`http://127.0.0.1:${second.port}/n`)),
-				).toBe("n");
+				expect(await read(fetch(`http://127.0.0.1:${second.port}/n`))).toBe("n");
 			} finally {
 				await second.stop(true);
 			}
@@ -495,9 +428,7 @@ describe("core/cudenix server", () => {
 
 				try {
 					expect(app.server).toBe(second);
-					expect(
-						await read(fetch("http://localhost/n", { unix })),
-					).toBe("n");
+					expect(await read(fetch("http://localhost/n", { unix }))).toBe("n");
 				} finally {
 					await second.stop(true);
 				}
@@ -568,17 +499,8 @@ describe("core/cudenix server", () => {
 	describe("routes", () => {
 		it("should serve the listen routes next to the compiled ones", async () => {
 			await using server = serveApp(
-				new Module()
-					.route("GET", "/n", ok("n"))
-					.route("GET", "/f/...rest", () => ok("f")),
-				{
-					listen: {
-						routes: {
-							"/h": new Response("h"),
-							"/x": new Response("x"),
-						},
-					},
-				},
+				new Module().route("GET", "/n", ok("n")).route("GET", "/f/...rest", () => ok("f")),
+				{ listen: { routes: { "/h": new Response("h"), "/x": new Response("x") } } },
 			);
 
 			const texts: string[] = [];
@@ -602,9 +524,7 @@ describe("core/cudenix server", () => {
 			"should throw on a listen route given as %s without starting a server",
 			(_, value) => {
 				const serve = spyOn(Bun, "serve");
-				const app = new Cudenix(
-					new Module().route("GET", "/n", ok("n")),
-				);
+				const app = new Cudenix(new Module().route("GET", "/n", ok("n")));
 
 				try {
 					expect(() =>
@@ -649,17 +569,12 @@ describe("core/cudenix server", () => {
 	describe("defaults", () => {
 		it("should refuse a second listen on a port in use", async () => {
 			const first = new Cudenix(new Module().route("GET", "/n", ok("n")));
-			const second = new Cudenix(
-				new Module().route("GET", "/n", ok("n")),
-			);
+			const second = new Cudenix(new Module().route("GET", "/n", ok("n")));
 			const server = first.listen({ hostname: "127.0.0.1", port: 0 });
 
 			try {
 				expect(() =>
-					second.listen({
-						hostname: "127.0.0.1",
-						port: server.port!,
-					}),
+					second.listen({ hostname: "127.0.0.1", port: server.port! }),
 				).toThrow();
 				expect(second.server).toBeUndefined();
 			} finally {
@@ -669,23 +584,13 @@ describe("core/cudenix server", () => {
 
 		it("should refuse a second listen on a port in use with an empty unix path, which Bun serves over TCP", async () => {
 			const first = new Cudenix(new Module().route("GET", "/n", ok("n")));
-			const second = new Cudenix(
-				new Module().route("GET", "/n", ok("n")),
-			);
-			const server = first.listen({
-				hostname: "127.0.0.1",
-				port: 0,
-				unix: "",
-			} as never);
+			const second = new Cudenix(new Module().route("GET", "/n", ok("n")));
+			const server = first.listen({ hostname: "127.0.0.1", port: 0, unix: "" } as never);
 
 			try {
 				expect(server.url.protocol).toBe("http:");
 				expect(() =>
-					second.listen({
-						hostname: "127.0.0.1",
-						port: server.port!,
-						unix: "",
-					} as never),
+					second.listen({ hostname: "127.0.0.1", port: server.port!, unix: "" } as never),
 				).toThrow();
 				expect(second.server).toBeUndefined();
 			} finally {
@@ -695,14 +600,8 @@ describe("core/cudenix server", () => {
 
 		it("should share a port when reusePort is asked for", async () => {
 			const first = new Cudenix(new Module().route("GET", "/n", ok("n")));
-			const second = new Cudenix(
-				new Module().route("GET", "/n", ok("n")),
-			);
-			const server = first.listen({
-				hostname: "127.0.0.1",
-				port: 0,
-				reusePort: true,
-			});
+			const second = new Cudenix(new Module().route("GET", "/n", ok("n")));
+			const server = first.listen({ hostname: "127.0.0.1", port: 0, reusePort: true });
 
 			try {
 				const shared = second.listen({
@@ -720,22 +619,11 @@ describe("core/cudenix server", () => {
 		});
 
 		it("should still see Bun share a port in use when development is false", async () => {
-			const options = {
-				development: false,
-				fetch: () => new Response("x"),
-			} as const;
-			const first = Bun.serve({
-				...options,
-				hostname: "127.0.0.1",
-				port: 0,
-			});
+			const options = { development: false, fetch: () => new Response("x") } as const;
+			const first = Bun.serve({ ...options, hostname: "127.0.0.1", port: 0 });
 
 			try {
-				const second = Bun.serve({
-					...options,
-					hostname: "127.0.0.1",
-					port: first.port!,
-				});
+				const second = Bun.serve({ ...options, hostname: "127.0.0.1", port: first.port! });
 
 				expect(second.port).toBe(first.port);
 
@@ -757,8 +645,7 @@ describe("core/cudenix server", () => {
 				try {
 					await using server = serveApp(
 						new Module().route("POST", "/n", async (context) => {
-							const body =
-								await context.request.raw.arrayBuffer();
+							const body = await context.request.raw.arrayBuffer();
 
 							return ok(body.byteLength);
 						}),
@@ -808,10 +695,7 @@ describe("core/cudenix server", () => {
 						},
 					);
 
-					const closed = await closeCode(
-						unix,
-						JSON.stringify("x".repeat(size - 2)),
-					);
+					const closed = await closeCode(unix, JSON.stringify("x".repeat(size - 2)));
 
 					expect(server.port).toBeUndefined();
 					expect(closed.code).toBe(code);
@@ -831,10 +715,7 @@ describe("core/cudenix server", () => {
 					ok(`compiled ${context.request.params.rest.join("|")}`),
 				),
 			);
-			const server = app.listen({
-				routes: { "/api/:x": new Response("listen") },
-				unix,
-			});
+			const server = app.listen({ routes: { "/api/:x": new Response("listen") }, unix });
 			const connection = await openRawConnection(unix);
 
 			try {
@@ -849,11 +730,11 @@ describe("core/cudenix server", () => {
 						`GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n`,
 					);
 
-					expect({
-						body: new TextDecoder().decode(received),
+					expect({ body: new TextDecoder().decode(received), host, target }).toEqual({
+						body,
 						host,
 						target,
-					}).toEqual({ body, host, target });
+					});
 				}
 			} finally {
 				connection.close();
@@ -870,18 +751,10 @@ describe("core/cudenix server", () => {
 
 				await expectParity(server, WILDCARD_TARGETS);
 
-				for (const path of [
-					"/nope",
-					"/u",
-					"/files",
-					"/static/x",
-				] as const) {
+				for (const path of ["/nope", "/u", "/files", "/static/x"] as const) {
 					const live = await server.fetch(path);
 
-					expect({ body: await live.text(), path }).toEqual({
-						body: "spa",
-						path,
-					});
+					expect({ body: await live.text(), path }).toEqual({ body: "spa", path });
 				}
 			},
 		);
@@ -898,12 +771,8 @@ describe("core/cudenix server", () => {
 				);
 
 				expect(server.port).toBeUndefined();
-				expect(await rawStatusAndBody(unix, "PURGE", "/y")).toBe(
-					"405 ",
-				);
-				expect(await rawStatusAndBody(unix, "GET", "/y/z")).toBe(
-					"200 any y|z",
-				);
+				expect(await rawStatusAndBody(unix, "PURGE", "/y")).toBe("405 ");
+				expect(await rawStatusAndBody(unix, "GET", "/y/z")).toBe("200 any y|z");
 				expect(await rawStatusAndBody(unix, "GET", "/x")).toBe("200 x");
 			} finally {
 				await rm(unix, { force: true });
@@ -918,24 +787,13 @@ describe("core/cudenix server", () => {
 					new Module().route("GET", "/...path?", (context) =>
 						ok(`any ${context.request.params.path?.join("|")}`),
 					),
-					{
-						listen: {
-							routes: { "/api/*": new Response("api") },
-							unix,
-						},
-					},
+					{ listen: { routes: { "/api/*": new Response("api") }, unix } },
 				);
 
 				expect(server.port).toBeUndefined();
-				expect(await rawStatusAndBody(unix, "GET", "/y")).toBe(
-					"200 any y",
-				);
-				expect(await rawStatusAndBody(unix, "GET", "/api/z")).toBe(
-					"200 api",
-				);
-				expect(await rawStatusAndBody(unix, "POST", "/api/z")).toBe(
-					"200 api",
-				);
+				expect(await rawStatusAndBody(unix, "GET", "/y")).toBe("200 any y");
+				expect(await rawStatusAndBody(unix, "GET", "/api/z")).toBe("200 api");
+				expect(await rawStatusAndBody(unix, "POST", "/api/z")).toBe("200 api");
 			} finally {
 				await rm(unix, { force: true });
 			}
@@ -963,9 +821,7 @@ describe("core/cudenix server", () => {
 				]);
 
 				const compiled = await server.fetch(target as "/x");
-				const other = await server.fetch(
-					target.replace(segment, "other") as "/x",
-				);
+				const other = await server.fetch(target.replace(segment, "other") as "/x");
 				const declared = await server.fetch("/x");
 
 				expect(await compiled.text()).toBe("compiled");
@@ -980,9 +836,7 @@ describe("core/cudenix server", () => {
 		] as const)(
 			'should throw when "/*" leaves no key to cover the compiled route %p',
 			(path, segment) => {
-				const app = new Cudenix(
-					new Module().route("GET", path as "/x", ok("compiled")),
-				);
+				const app = new Cudenix(new Module().route("GET", path as "/x", ok("compiled")));
 
 				expect(() =>
 					app.listen({
@@ -1004,9 +858,7 @@ describe("core/cudenix server", () => {
 			"should throw on a listen route that renames the param of a compiled route, given as %s",
 			(_, value) => {
 				const serve = spyOn(Bun, "serve");
-				const app = new Cudenix(
-					new Module().route("GET", "/users/:id", ok("user")),
-				);
+				const app = new Cudenix(new Module().route("GET", "/users/:id", ok("user")));
 
 				try {
 					expect(() =>
@@ -1015,9 +867,7 @@ describe("core/cudenix server", () => {
 							port: 0,
 							routes: { "/users/:uid": value },
 						}),
-					).toThrow(
-						'listen route "/users/:uid" collides with a compiled route',
-					);
+					).toThrow('listen route "/users/:uid" collides with a compiled route');
 					expect(serve).toHaveBeenCalledTimes(0);
 				} finally {
 					serve.mockRestore();
@@ -1026,10 +876,9 @@ describe("core/cudenix server", () => {
 		);
 
 		it("should leave the HEAD of a static GET to Bun next to listen routes", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/static", ok("static")),
-				{ listen: { routes: { "/*": new Response("spa") } } },
-			);
+			await using server = serveApp(new Module().route("GET", "/static", ok("static")), {
+				listen: { routes: { "/*": new Response("spa") } },
+			});
 
 			const get = await server.fetch("/static");
 			const head = await server.fetch("/static", { method: "HEAD" });
@@ -1058,10 +907,9 @@ describe("core/cudenix server", () => {
 		});
 
 		it("should serve a method Bun cannot route next to static listen routes", async () => {
-			await using server = serveApp(
-				new Module().route("PURGE", "/a", ok("purged")),
-				{ listen: { routes: { "/b": new Response("b") } } },
-			);
+			await using server = serveApp(new Module().route("PURGE", "/a", ok("purged")), {
+				listen: { routes: { "/b": new Response("b") } },
+			});
 
 			const purged = await server.fetch("/a", { method: "PURGE" });
 			const other = await server.fetch("/b");
@@ -1071,9 +919,7 @@ describe("core/cudenix server", () => {
 		});
 
 		it("should throw when a listen route takes the key that covers a compiled route", () => {
-			const app = new Cudenix(
-				new Module().route("GET", "/files/...path", ok("files")),
-			);
+			const app = new Cudenix(new Module().route("GET", "/files/...path", ok("files")));
 
 			expect(() =>
 				app.listen({
@@ -1087,16 +933,8 @@ describe("core/cudenix server", () => {
 
 	describe("Bun routes", () => {
 		it.each([
-			[
-				["/files/:dir/*", "/files/static/*"],
-				"/files/static/a.png",
-				"/files/static/*",
-			],
-			[
-				["/files/:dir/*", "/files/static/*"],
-				"/files/other/a",
-				"/files/:dir/*",
-			],
+			[["/files/:dir/*", "/files/static/*"], "/files/static/a.png", "/files/static/*"],
+			[["/files/:dir/*", "/files/static/*"], "/files/other/a", "/files/:dir/*"],
 			[["/:dir/*", "/files/*"], "/files/static/a.png", "/files/*"],
 			[["/a/*", "/:x/b"], "/a/b", "/a/*"],
 			[["/a/*", "/:x/b"], "/c/b", "/:x/b"],
@@ -1128,9 +966,7 @@ describe("core/cudenix server", () => {
 					});
 
 					try {
-						expect(
-							await rawStatusAndBody(unix, "GET", target),
-						).toBe(`200 ${winner}`);
+						expect(await rawStatusAndBody(unix, "GET", target)).toBe(`200 ${winner}`);
 					} finally {
 						await server.stop(true);
 						await rm(unix, { force: true });
@@ -1153,12 +989,8 @@ describe("core/cudenix server", () => {
 			});
 
 			try {
-				expect(await rawStatusAndBody(unix, "PURGE", "/api/1")).toBe(
-					"200 spa",
-				);
-				expect(await rawStatusAndBody(unix, "GET", "/only")).toBe(
-					"200 spa",
-				);
+				expect(await rawStatusAndBody(unix, "PURGE", "/api/1")).toBe("200 spa");
+				expect(await rawStatusAndBody(unix, "GET", "/only")).toBe("200 spa");
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -1175,12 +1007,8 @@ describe("core/cudenix server", () => {
 			});
 
 			try {
-				expect(await rawStatusAndBody(unix, "PURGE", "/x")).toBe(
-					"closed",
-				);
-				expect(await rawStatusAndBody(unix, "POST", "/x")).toBe(
-					"200 fetch",
-				);
+				expect(await rawStatusAndBody(unix, "PURGE", "/x")).toBe("closed");
+				expect(await rawStatusAndBody(unix, "POST", "/x")).toBe("200 fetch");
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -1197,15 +1025,9 @@ describe("core/cudenix server", () => {
 			});
 
 			try {
-				expect(await rawStatusAndBody(unix, "GET", "/files/")).toBe(
-					"200 files",
-				);
-				expect(await rawStatusAndBody(unix, "GET", "/files//a")).toBe(
-					"200 files",
-				);
-				expect(await rawStatusAndBody(unix, "GET", "/files/a/")).toBe(
-					"200 files",
-				);
+				expect(await rawStatusAndBody(unix, "GET", "/files/")).toBe("200 files");
+				expect(await rawStatusAndBody(unix, "GET", "/files//a")).toBe("200 files");
+				expect(await rawStatusAndBody(unix, "GET", "/files/a/")).toBe("200 files");
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -1226,15 +1048,9 @@ describe("core/cudenix server", () => {
 			});
 
 			try {
-				expect(
-					await rawStatusAndBody(unix, "GET", "/x/../static"),
-				).toBe("200 spa");
-				expect(await rawStatusAndBody(unix, "GET", "/caf%c3%a9")).toBe(
-					"200 spa",
-				);
-				expect(await rawStatusAndBody(unix, "GET", "/caf%C3%A9")).toBe(
-					"200 cafe",
-				);
+				expect(await rawStatusAndBody(unix, "GET", "/x/../static")).toBe("200 spa");
+				expect(await rawStatusAndBody(unix, "GET", "/caf%c3%a9")).toBe("200 spa");
+				expect(await rawStatusAndBody(unix, "GET", "/caf%C3%A9")).toBe("200 cafe");
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -1253,45 +1069,39 @@ describe("core/cudenix server", () => {
 				const cleaned = Promise.withResolvers<void>();
 				const started = Promise.withResolvers<void>();
 				const app = new Cudenix(
-					new Module().sse(
-						"GET",
-						"/events",
-						async function* ({ request }) {
-							const { signal } = request.raw;
+					new Module().sse("GET", "/events", async function* ({ request }) {
+						const { signal } = request.raw;
 
-							const abort = Promise.withResolvers<void>();
+						const abort = Promise.withResolvers<void>();
 
-							signal.addEventListener("abort", () => {
-								aborted.resolve();
-								abort.resolve();
-							});
+						signal.addEventListener("abort", () => {
+							aborted.resolve();
+							abort.resolve();
+						});
 
-							try {
-								if (waits) {
-									yield { data: 0 };
+						try {
+							if (waits) {
+								yield { data: 0 };
 
-									started.resolve();
+								started.resolve();
 
-									await abort.promise;
-								}
-
-								for (let i = 0; ; i++) {
-									yield { data: i };
-
-									started.resolve();
-
-									await Bun.sleep(5);
-								}
-							} finally {
-								cleaned.resolve();
+								await abort.promise;
 							}
-						},
-					),
+
+							for (let i = 0; ; i++) {
+								yield { data: i };
+
+								started.resolve();
+
+								await Bun.sleep(5);
+							}
+						} finally {
+							cleaned.resolve();
+						}
+					}),
 				);
 				const server = app.listen({ hostname: "127.0.0.1", port: 0 });
-				const result = await fetch(
-					`http://127.0.0.1:${server.port}/events`,
-				);
+				const result = await fetch(`http://127.0.0.1:${server.port}/events`);
 				const reader = result.body!.getReader();
 
 				await reader.read();
@@ -1322,14 +1132,8 @@ describe("core/cudenix server", () => {
 
 			const result = await app.fetch(request, fakeServer);
 
-			expect(await result.text()).toBe(
-				"data: 1\n\nevent: return\ndata: null\n\n",
-			);
-			expect(order).toEqual([
-				"timeout 0 true",
-				"next",
-				"timeout 10 true",
-			]);
+			expect(await result.text()).toBe("data: 1\n\nevent: return\ndata: null\n\n");
+			expect(order).toEqual(["timeout 0 true", "next", "timeout 10 true"]);
 		});
 
 		it("should keep a stream open past idleTimeout", async () => {
@@ -1349,9 +1153,7 @@ describe("core/cudenix server", () => {
 			const result = await server.fetch("/events");
 
 			expect(result.status).toBe(200);
-			expect(await result.text()).toBe(
-				"data: 1\n\ndata: 2\n\nevent: return\ndata: null\n\n",
-			);
+			expect(await result.text()).toBe("data: 1\n\ndata: 2\n\nevent: return\ndata: null\n\n");
 		}, 30_000);
 
 		it("should not throw when a listening app streams a request its server never received", async () => {
@@ -1366,9 +1168,7 @@ describe("core/cudenix server", () => {
 				server.app.server,
 			);
 
-			expect(await result.text()).toBe(
-				"data: 1\n\nevent: return\ndata: null\n\n",
-			);
+			expect(await result.text()).toBe("data: 1\n\nevent: return\ndata: null\n\n");
 		});
 	});
 
@@ -1440,10 +1240,7 @@ describe("core/cudenix server", () => {
 					order.push(`timeout ${seconds} ${target === request}`);
 				},
 			} as unknown as Bun.Server<unknown>;
-			const result = await new Cudenix(streams).fetch(
-				request,
-				fakeServer,
-			);
+			const result = await new Cudenix(streams).fetch(request, fakeServer);
 
 			expect(order).toEqual(["timeout 0 true"]);
 			expect(await result.text()).toBe("a;b");
@@ -1481,9 +1278,7 @@ describe("core/cudenix server", () => {
 		});
 
 		it("should keep a stream quiet past idleTimeout open over TCP, and let its connection close when idle after it", async () => {
-			await using server = serveApp(streams, {
-				listen: { idleTimeout: 1 },
-			});
+			await using server = serveApp(streams, { listen: { idleTimeout: 1 } });
 
 			const idle = Promise.withResolvers<string>();
 			const socket = await Bun.connect({
@@ -1555,22 +1350,16 @@ describe("core/cudenix server", () => {
 				await using server = serveApp(failing, { listen: { unix } });
 
 				for (const path of ["/generator", "/stream"] as const) {
-					const served = await fetch(`http://localhost${path}`, {
-						unix,
-					});
+					const served = await fetch(`http://localhost${path}`, { unix });
 
 					expect(served.status).toBe(200);
-					expect(
-						await served.text().catch((error: unknown) => error),
-					).toBeInstanceOf(Error);
-
-					const local = await server.app.fetch(
-						new Request(`http://localhost${path}`),
+					expect(await served.text().catch((error: unknown) => error)).toBeInstanceOf(
+						Error,
 					);
 
-					expect(
-						await local.text().catch((error: unknown) => error),
-					).toBe(failure);
+					const local = await server.app.fetch(new Request(`http://localhost${path}`));
+
+					expect(await local.text().catch((error: unknown) => error)).toBe(failure);
 				}
 
 				expect(logged.mock.calls).toEqual([[failure], [failure]]);
@@ -1590,9 +1379,7 @@ describe("core/cudenix server", () => {
 				),
 			);
 			const answer = async (): Promise<string> => {
-				const result = await app.fetch(
-					new Request("http://localhost/report"),
-				);
+				const result = await app.fetch(new Request("http://localhost/report"));
 
 				return `${String(result.status)} ${await result.text()}`;
 			};
@@ -1605,9 +1392,12 @@ describe("core/cudenix server", () => {
 
 				await server.stop(true);
 
-				expect([before, during, served.status, await answer()]).toEqual(
-					["500 ", "500 ", 500, "500 "],
-				);
+				expect([before, during, served.status, await answer()]).toEqual([
+					"500 ",
+					"500 ",
+					500,
+					"500 ",
+				]);
 			} finally {
 				errors.mockRestore();
 			}
@@ -1622,16 +1412,10 @@ describe("core/cudenix server", () => {
 					yield { data: "b" };
 				}),
 			);
-			const server = app.listen({
-				hostname: "127.0.0.1",
-				idleTimeout: 1,
-				port: 0,
-			});
+			const server = app.listen({ hostname: "127.0.0.1", idleTimeout: 1, port: 0 });
 
 			try {
-				const result = await app.fetch(
-					new Request("http://localhost/events"),
-				);
+				const result = await app.fetch(new Request("http://localhost/events"));
 
 				expect(await result.text()).toBe(
 					'data: "a"\n\ndata: "b"\n\nevent: return\ndata: null\n\n',
@@ -1680,13 +1464,8 @@ describe("core/cudenix server", () => {
 
 					const unix = socketPath();
 					const app = new Cudenix(
-						new Module().route("GET", path as "/x", () =>
-							ok("compiled"),
-						),
-					).listen({
-						routes: { [key]: new Response("listen") },
-						unix,
-					});
+						new Module().route("GET", path as "/x", () => ok("compiled")),
+					).listen({ routes: { [key]: new Response("listen") }, unix });
 					const bunUnix = socketPath();
 					const bun = Bun.serve({
 						development: false,
@@ -1700,9 +1479,7 @@ describe("core/cudenix server", () => {
 
 					try {
 						for (const target of targets) {
-							const served = answerOf(
-								await rawStatusAndBody(unix, "GET", target),
-							);
+							const served = answerOf(await rawStatusAndBody(unix, "GET", target));
 							const expected = answerOf(
 								await rawStatusAndBody(bunUnix, "GET", target),
 							);
@@ -1734,10 +1511,7 @@ describe("core/cudenix server", () => {
 				const dated: [number, boolean][] = [];
 
 				for (let i = 0; i < 2; i++) {
-					const head = await fetch("http://localhost/missing", {
-						method: "HEAD",
-						unix,
-					});
+					const head = await fetch("http://localhost/missing", { method: "HEAD", unix });
 
 					dated.push([head.status, head.headers.has("date")]);
 				}
@@ -1759,8 +1533,7 @@ describe("core/cudenix server", () => {
 				const server = new Cudenix(
 					new Module()
 						.route("POST", "/n", async (context) => {
-							const body =
-								await context.request.raw.arrayBuffer();
+							const body = await context.request.raw.arrayBuffer();
 
 							return ok(body.byteLength);
 						})
@@ -1851,13 +1624,8 @@ describe("core/cudenix server", () => {
 
 			try {
 				for (const path of ["/static", "/dynamic/7", "/missing"]) {
-					const get = await fetch(`http://localhost${path}`, {
-						unix,
-					});
-					const head = await fetch(`http://localhost${path}`, {
-						method: "HEAD",
-						unix,
-					});
+					const get = await fetch(`http://localhost${path}`, { unix });
+					const head = await fetch(`http://localhost${path}`, { method: "HEAD", unix });
 
 					await get.arrayBuffer();
 
@@ -1865,11 +1633,7 @@ describe("core/cudenix server", () => {
 						date: head.headers.has("date"),
 						length: head.headers.get("content-length"),
 						path,
-					}).toEqual({
-						date: true,
-						length: get.headers.get("content-length"),
-						path,
-					});
+					}).toEqual({ date: true, length: get.headers.get("content-length"), path });
 				}
 
 				const memory = await app.fetch(
@@ -1893,15 +1657,9 @@ describe("core/cudenix server", () => {
 					["/x", 405],
 					["/missing", 404],
 				] as const) {
-					const head = await fetch(`http://localhost${path}`, {
-						method: "HEAD",
-						unix,
-					});
+					const head = await fetch(`http://localhost${path}`, { method: "HEAD", unix });
 
-					expect([head.status, head.headers.has("date")]).toEqual([
-						status,
-						true,
-					]);
+					expect([head.status, head.headers.has("date")]).toEqual([status, true]);
 				}
 			} finally {
 				await server.stop(true);
@@ -1911,52 +1669,30 @@ describe("core/cudenix server", () => {
 
 		it.each([
 			["no listen routes", undefined, ["GET", "HEAD", "OPTIONS"]],
-			[
-				"a static key",
-				{ "/own": new Response("own") },
-				["GET", "HEAD", "OPTIONS"],
-			],
+			["a static key", { "/own": new Response("own") }, ["GET", "HEAD", "OPTIONS"]],
 			[
 				"a wildcard Response",
 				{ "/*": new Response("own") },
-				[
-					"CONNECT",
-					"DELETE",
-					"GET",
-					"HEAD",
-					"OPTIONS",
-					"PATCH",
-					"POST",
-					"PUT",
-					"TRACE",
-				],
+				["CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE"],
 			],
 		] as const)(
 			"should give Bun the methods a compiled key lacks only next to a wildcard listen route, with %s",
 			async (_, routes, methods) => {
 				const unix = socketPath();
 				const serve = spyOn(Bun, "serve");
-				const app = new Cudenix(
-					new Module().route("GET", "/a", () => ok("a")),
-				);
+				const app = new Cudenix(new Module().route("GET", "/a", () => ok("a")));
 
 				try {
 					const declared: ListenOptions["routes"] = routes;
 					const server = app.listen(
-						declared === undefined
-							? { unix }
-							: { routes: declared, unix },
+						declared === undefined ? { unix } : { routes: declared, unix },
 					);
 					const given = serve.mock.calls[0]![0] as unknown as {
 						routes: Record<string, Record<string, unknown>>;
 					};
 
-					expect(Object.keys(given.routes["/a"]!).toSorted()).toEqual(
-						[...methods],
-					);
-					expect(
-						await rawStatusAndBody(unix, "DELETE", "/a"),
-					).toStartWith("405");
+					expect(Object.keys(given.routes["/a"]!).toSorted()).toEqual([...methods]);
+					expect(await rawStatusAndBody(unix, "DELETE", "/a")).toStartWith("405");
 
 					await server.stop(true);
 				} finally {

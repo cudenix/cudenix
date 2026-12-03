@@ -1,12 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Read = (form: FormData) => Record<string, unknown>;
 
@@ -15,8 +10,7 @@ type Subject = (name: string) => Read;
 const FILE = "src/utils/bodies/read-form-data.ts";
 const BATCH = 32;
 
-const NATIVE =
-	"const readFormData = (form) => form.toJSON();\nreturn readFormData;";
+const NATIVE = "const readFormData = (form) => form.toJSON();\nreturn readFormData;";
 
 const FOR_EACH = `const readFormData = (form) => {
 	const fields = Object.create(null);
@@ -57,9 +51,7 @@ const IN_PLACE = `const readFormData = (form) => {
 };
 return readFormData;`;
 
-const form = (
-	entries: readonly (readonly [string, Blob | string])[],
-): Promise<FormData> => {
+const form = (entries: readonly (readonly [string, Blob | string])[]): Promise<FormData> => {
 	const data = new FormData();
 
 	for (const [name, value] of entries) {
@@ -94,8 +86,7 @@ const ENTRIES: Readonly<
 	"plain: 12 fields": (i) =>
 		Array.from(
 			{ length: 12 },
-			(_, field) =>
-				[`field${field}`, `value number ${field + i}`] as const,
+			(_, field) => [`field${field}`, `value number ${field + i}`] as const,
 		),
 	"plain: 3 fields": (i) => [
 		["city", "Montevideo"],
@@ -131,9 +122,7 @@ const canonical = (output: unknown, fold: boolean): unknown => {
 
 		result[key] =
 			Array.isArray(value) || isList
-				? (Array.isArray(value) ? value : [value]).map((item) =>
-						describe(item),
-					)
+				? (Array.isArray(value) ? value : [value]).map((item) => describe(item))
 				: describe(value);
 	}
 
@@ -142,9 +131,7 @@ const canonical = (output: unknown, fold: boolean): unknown => {
 
 const scenarios: BenchScenario<FormData>[] = await Promise.all(
 	Object.entries(ENTRIES).map(async ([name, entries]) => {
-		const list = await Promise.all(
-			Array.from({ length: BATCH }, (_, i) => form(entries(i))),
-		);
+		const list = await Promise.all(Array.from({ length: BATCH }, (_, i) => form(entries(i))));
 
 		return { inputs: () => list, name };
 	}),
@@ -157,21 +144,16 @@ await runBench<Subject, FormData>({
 		typeof output === "object" && output !== null
 			? undefined
 			: `unexpected ${Bun.inspect(output).slice(0, 80)}`,
-	normalize: (output, _, name) =>
-		canonical(output, name === UNFOLDED || name === "base"),
+	normalize: (output, _, name) => canonical(output, name === UNFOLDED || name === "base"),
 	scenarios,
 	target: (create, scenario) => create(scenario.name),
 	title: "readFormData",
 	variants: [
 		sourceVariant("current", (root) =>
-			existsSync(path.join(root, FILE))
-				? sourceOf(root, FILE, "readFormData")
-				: NATIVE,
+			existsSync(path.join(root, FILE)) ? sourceOf(root, FILE, "readFormData") : NATIVE,
 		),
 		sourceVariant("forEach", () => FOR_EACH, { decided: true }),
 		sourceVariant(UNFOLDED, () => NATIVE, { decided: true }),
-		sourceVariant("toJSON + fold in place", () => IN_PLACE, {
-			decided: true,
-		}),
+		sourceVariant("toJSON + fold in place", () => IN_PLACE, { decided: true }),
 	],
 });

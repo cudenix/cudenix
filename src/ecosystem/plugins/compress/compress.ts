@@ -1,8 +1,4 @@
-import type {
-	Context,
-	OwnedStagedResponse,
-	StagedResponse,
-} from "@/core/context";
+import type { Context, OwnedStagedResponse, StagedResponse } from "@/core/context";
 import type { MiddlewareFn } from "@/core/middleware";
 import { type AnyFail, type AnyOk, ok } from "@/core/reply";
 import {
@@ -44,20 +40,13 @@ const JSON_HEADERS = new Headers({ "content-type": JSON_TYPE });
 
 const JSON_INIT = { headers: JSON_HEADERS };
 
-const JSON_VARY_HEADERS = new Headers({
-	"content-type": JSON_TYPE,
-	vary: "Accept-Encoding",
-});
+const JSON_VARY_HEADERS = new Headers({ "content-type": JSON_TYPE, vary: "Accept-Encoding" });
 
 const JSON_VARY_INIT = { headers: JSON_VARY_HEADERS };
 
 const FORM_TYPE = "application/x-www-form-urlencoded;charset=UTF-8";
 
-const DEFAULT_ENCODINGS: NonNullable<CompressOptions["encodings"]> = [
-	"zstd",
-	"br",
-	"gzip",
-];
+const DEFAULT_ENCODINGS: NonNullable<CompressOptions["encodings"]> = ["zstd", "br", "gzip"];
 
 type CompressBrotli = (body: InMemoryBody) => Uint8Array<ArrayBuffer>;
 
@@ -73,19 +62,13 @@ const GZIP_LIBDEFLATE_FROM = 32_768;
 const LIBDEFLATE_OPTIONS = { level: 5, library: "libdeflate" } as const;
 
 const loadBrotli = (): CompressBrotli => {
-	const { brotliCompressSync, constants } =
-		process.getBuiltinModule("node:zlib");
-	const options = {
-		params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_OPTIONS.level },
-	};
+	const { brotliCompressSync, constants } = process.getBuiltinModule("node:zlib");
+	const options = { params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_OPTIONS.level } };
 
 	return (body) => brotliCompressSync(body, options);
 };
 
-const implicitType = (
-	kind: ContentKind,
-	inner: unknown,
-): string | undefined => {
+const implicitType = (kind: ContentKind, inner: unknown): string | undefined => {
 	if (kind === CONTENT_JSON) {
 		return JSON_TYPE;
 	}
@@ -100,15 +83,10 @@ const implicitType = (
 
 	const { type } = inner as Blob;
 
-	return COMPRESSIBLE_REGEXP.test(type) || FILE_TYPE_REGEXP.test(type)
-		? type
-		: undefined;
+	return COMPRESSIBLE_REGEXP.test(type) || FILE_TYPE_REGEXP.test(type) ? type : undefined;
 };
 
-const serialize = (
-	kind: ContentKind,
-	inner: unknown,
-): InMemoryBody | undefined => {
+const serialize = (kind: ContentKind, inner: unknown): InMemoryBody | undefined => {
 	if (kind === CONTENT_JSON) {
 		try {
 			return JSON.stringify(inner);
@@ -122,9 +100,7 @@ const serialize = (
 		return inner as string;
 	}
 
-	return inner instanceof URLSearchParams
-		? String(inner)
-		: (inner as Uint8Array<ArrayBuffer>);
+	return inner instanceof URLSearchParams ? String(inner) : (inner as Uint8Array<ArrayBuffer>);
 };
 
 const isBelow = (body: InMemoryBody, threshold: number): boolean => {
@@ -139,15 +115,9 @@ const isBelow = (body: InMemoryBody, threshold: number): boolean => {
 	);
 };
 
-const compressBytes = (
-	encoding: CompressEncoding,
-	body: InMemoryBody,
-): Uint8Array<ArrayBuffer> => {
+const compressBytes = (encoding: CompressEncoding, body: InMemoryBody): Uint8Array<ArrayBuffer> => {
 	if (encoding === "zstd") {
-		return Bun.zstdCompressSync(
-			body,
-			ZSTD_OPTIONS,
-		) as Uint8Array<ArrayBuffer>;
+		return Bun.zstdCompressSync(body, ZSTD_OPTIONS) as Uint8Array<ArrayBuffer>;
 	}
 
 	if (encoding === "gzip") {
@@ -162,10 +132,7 @@ const compressBytes = (
 	return compressBrotli(body);
 };
 
-const compressStream = (
-	encoding: CompressEncoding,
-	body: ReadableStream,
-): ReadableStream => {
+const compressStream = (encoding: CompressEncoding, body: ReadableStream): ReadableStream => {
 	if (encoding === "zstd") {
 		return body.pipeThrough(new CompressionStream("zstd", ZSTD_OPTIONS));
 	}
@@ -213,10 +180,7 @@ const keepsIdentity = (
 	);
 };
 
-const markEncoded = (
-	headers: StagedHeadersInstance,
-	encoded: boolean,
-): void => {
+const markEncoded = (headers: StagedHeadersInstance, encoded: boolean): void => {
 	const vary = headers.get("vary");
 
 	if (vary === null || !VARY_REGEXP.test(vary)) {
@@ -239,11 +203,7 @@ const encode = (
 	encoding: CompressEncoding | undefined,
 	threshold: number,
 ): void => {
-	const content = context.response.content as
-		| AnyFail
-		| AnyOk
-		| ReadableStream
-		| undefined;
+	const content = context.response.content as AnyFail | AnyOk | ReadableStream | undefined;
 
 	if (content === undefined || content instanceof ReadableStream) {
 		return;
@@ -257,12 +217,7 @@ const encode = (
 		// a 304 carries the ETag and Vary its 200 would have carried, judged by the staged headers alone
 		if (
 			stagedHeaders !== undefined &&
-			!keepsIdentity(
-				stagedHeaders,
-				stagedHeaders.get("content-type"),
-				false,
-				threshold,
-			)
+			!keepsIdentity(stagedHeaders, stagedHeaders.get("content-type"), false, threshold)
 		) {
 			markEncoded(stagedHeaders, encoding !== undefined);
 		}
@@ -279,10 +234,7 @@ const encode = (
 	const kind = classifyContent(inner);
 
 	// CompressionStream has no flush, so a live body would reach the client only when it ends
-	if (
-		kind === CONTENT_RESPONSE ||
-		(kind === CONTENT_STREAM && !(inner instanceof Blob))
-	) {
+	if (kind === CONTENT_RESPONSE || (kind === CONTENT_STREAM && !(inner instanceof Blob))) {
 		return;
 	}
 
@@ -295,9 +247,7 @@ const encode = (
 	if (stagedHeaders !== undefined) {
 		type = stagedHeaders.get("content-type");
 
-		if (
-			keepsIdentity(stagedHeaders, type, kind === CONTENT_JSON, threshold)
-		) {
+		if (keepsIdentity(stagedHeaders, type, kind === CONTENT_JSON, threshold)) {
 			return;
 		}
 	}
@@ -319,10 +269,7 @@ const encode = (
 		}
 
 		// Bun answers Range itself for a file body, which an encoded stream would lose
-		if (
-			encoding === undefined ||
-			context.request.raw.headers.has("range")
-		) {
+		if (encoding === undefined || context.request.raw.headers.has("range")) {
 			addVary(staged);
 
 			return;
@@ -345,10 +292,7 @@ const encode = (
 		if (below || encoding === undefined) {
 			const vary = !below;
 
-			if (
-				vary &&
-				(stagedHeaders !== undefined || kind !== CONTENT_JSON)
-			) {
+			if (vary && (stagedHeaders !== undefined || kind !== CONTENT_JSON)) {
 				addVary(staged);
 			}
 
@@ -367,10 +311,7 @@ const encode = (
 		encoded = compressBytes(encoding, body);
 	}
 
-	const headers: Record<string, string> = {
-		"content-encoding": encoding,
-		"content-type": type,
-	};
+	const headers: Record<string, string> = { "content-encoding": encoding, "content-type": type };
 
 	// outer links keep reading and editing the staged headers, so the Response carries only the coding
 	if (stagedHeaders === undefined) {
@@ -389,9 +330,7 @@ export const compress = ({
 	threshold = 1024,
 }: CompressOptions = {}): MiddlewareFn => {
 	if (encodings.length === 0) {
-		throw new TypeError(
-			"compress: encodings must name at least one coding",
-		);
+		throw new TypeError("compress: encodings must name at least one coding");
 	}
 
 	let lastHeader: string | undefined;

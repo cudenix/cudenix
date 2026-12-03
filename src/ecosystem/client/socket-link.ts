@@ -32,10 +32,7 @@ const linkSocket = (path: string, directory: string): SocketLink => {
 	};
 };
 
-const releaseOnSettle = (
-	raw: undefined | WebSocket,
-	release: () => void,
-): void => {
+const releaseOnSettle = (raw: undefined | WebSocket, release: () => void): void => {
 	if (raw === undefined) {
 		release();
 

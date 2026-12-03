@@ -35,9 +35,7 @@ export const calls = async () => ({
 
 const members = new Module().route("GET", "/members", () => ok(["m"]));
 const orgsApi = client(
-	new Cudenix(
-		new Module().use(new Module({ prefix: "/orgs/:org" }).use(members)),
-	),
+	new Cudenix(new Module().use(new Module({ prefix: "/orgs/:org" }).use(members))),
 );
 const probeApi = client(new Cudenix(probes));
 const extrasApi = client<Cudenix<typeof extras>>("http://localhost");
@@ -45,10 +43,7 @@ const extraHeaders = { "x-tenant": "t" };
 const sameSlotHeaders = { "x-tenant": "t", "x-trace": "t" };
 
 export const extraCalls = async () => ({
-	cookie: await extrasApi.extras.cookie.get({
-		cookies: { session: "s" },
-		headers: extraHeaders,
-	}),
+	cookie: await extrasApi.extras.cookie.get({ cookies: { session: "s" }, headers: extraHeaders }),
 	orgs: await orgsApi.orgs[":org"].members.get({ params: { org: "acme" } }),
 	probe: await probeApi.probe[":id"][":slot?"]["...rest"].post({
 		body: { a: 1, c: undefined },
@@ -56,9 +51,7 @@ export const extraCalls = async () => ({
 		params: { id: "1", rest: ["a"] },
 		query: { page: "1" },
 	}),
-	sameSlot: await extrasApi.extras["same-slot"].get({
-		headers: sameSlotHeaders,
-	}),
+	sameSlot: await extrasApi.extras["same-slot"].get({ headers: sameSlotHeaders }),
 	static: await extrasApi.extras.static.get({ headers: extraHeaders }),
 	upload: await extrasApi.extras.upload.post({
 		body: { file: new File([], "a") },
@@ -71,30 +64,16 @@ export const reads = async () => {
 	const extra = await extraCalls();
 
 	return [
-		result.created.success
-			? result.created.content.age
-			: result.created.status,
+		result.created.success ? result.created.content.age : result.created.status,
 		result.file.success ? result.file.content[0] : result.file.content,
-		result.list.success
-			? result.list.content[0]?.name
-			: result.list.content,
+		result.list.success ? result.list.content[0]?.name : result.list.content,
 		result.one.success ? result.one.content.id : result.one.content,
-		result.patched.success
-			? result.patched.content.name
-			: result.patched.content,
+		result.patched.success ? result.patched.content.name : result.patched.content,
 		result.post.success ? result.post.content.post : result.post.content,
-		extra.cookie.success
-			? extra.cookie.content.session
-			: extra.cookie.content,
-		extra.probe.success
-			? extra.probe.content.store.user.flags[0]
-			: extra.probe.content,
-		extra.sameSlot.success
-			? extra.sameSlot.content.headers["x-trace"]
-			: extra.sameSlot.status,
-		extra.static.success
-			? extra.static.content.value[2]
-			: extra.static.content,
+		extra.cookie.success ? extra.cookie.content.session : extra.cookie.content,
+		extra.probe.success ? extra.probe.content.store.user.flags[0] : extra.probe.content,
+		extra.sameSlot.success ? extra.sameSlot.content.headers["x-trace"] : extra.sameSlot.status,
+		extra.static.success ? extra.static.content.value[2] : extra.static.content,
 		extra.upload.success ? extra.upload.content.size : extra.upload.content,
 	] as const;
 };

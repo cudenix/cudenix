@@ -14,11 +14,7 @@ export interface GroupOptions<Prefix extends `/${string}`> {
 	prefix?: Prefix | undefined;
 }
 
-interface Group<
-	Module extends AnyModule,
-	Prefix extends `/${string}`,
-	Return extends AnyModule,
-> {
+interface Group<Module extends AnyModule, Prefix extends `/${string}`, Return extends AnyModule> {
 	handler: GroupFn<Module, Return>;
 	prefix: Prefix;
 	type: "GROUP";

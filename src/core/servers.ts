@@ -23,9 +23,7 @@ const untimed = (
 			server.timeout(raw, LISTEN_SERVERS.get(server) ?? BUN_IDLE_TIMEOUT);
 		}
 	};
-	const settle = (
-		result: IteratorResult<unknown>,
-	): IteratorResult<unknown> => {
+	const settle = (result: IteratorResult<unknown>): IteratorResult<unknown> => {
 		if (result.done === true) {
 			restore();
 		}

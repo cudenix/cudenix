@@ -1,10 +1,4 @@
-import {
-	argument,
-	currentRoot,
-	importRoot,
-	patchedRoot,
-	runBench,
-} from "../harness";
+import { argument, currentRoot, importRoot, patchedRoot, runBench } from "../harness";
 
 type Api = typeof import("@/index");
 
@@ -14,14 +8,8 @@ interface LooseApp {
 }
 
 interface LooseModule {
-	middleware: (
-		handler: (context: unknown, next: () => Promise<void>) => unknown,
-	) => LooseModule;
-	route: (
-		method: string,
-		path: string,
-		handler: () => unknown,
-	) => LooseModule;
+	middleware: (handler: (context: unknown, next: () => Promise<void>) => unknown) => LooseModule;
+	route: (method: string, path: string, handler: () => unknown) => LooseModule;
 	use: (module: LooseModule) => LooseModule;
 	validator: (validator: unknown) => LooseModule;
 }
@@ -60,19 +48,14 @@ const routePath = (index: number): string => {
 };
 
 const targetOf = (index: number): string =>
-	routePath(index)
-		.replace(":id?", "x")
-		.replace(":id", "x")
-		.replace("...path", "y/z");
+	routePath(index).replace(":id?", "x").replace(":id", "x").replace("...path", "y/z");
 
 const declare = (api: Api, size: number): LooseModule => {
 	const { Module, ok } = api;
 	let routes = new Module() as unknown as LooseModule;
 
 	for (let i = 0; i < size; i++) {
-		routes = routes.route(METHODS[i % METHODS.length]!, routePath(i), () =>
-			ok({ i }),
-		);
+		routes = routes.route(METHODS[i % METHODS.length]!, routePath(i), () => ok({ i }));
 	}
 
 	return (new Module() as unknown as LooseModule)
@@ -85,23 +68,16 @@ const verify = async (app: LooseApp, size: number): Promise<void> => {
 	for (const index of [0, 1, size - 1]) {
 		const method = METHODS[index % METHODS.length]!;
 		const target = targetOf(index);
-		const response = await app.fetch(
-			new Request(`http://localhost${target}`, { method }),
-		);
+		const response = await app.fetch(new Request(`http://localhost${target}`, { method }));
 		const body = await response.text();
 
 		if (response.status !== 200 || body !== JSON.stringify({ i: index })) {
-			throw new Error(
-				`${method} ${target}: ${String(response.status)} ${body}`,
-			);
+			throw new Error(`${method} ${target}: ${String(response.status)} ${body}`);
 		}
 	}
 };
 
-const measure = async (
-	{ copy, root }: Subject,
-	size: number,
-): Promise<Results> => {
+const measure = async ({ copy, root }: Subject, size: number): Promise<Results> => {
 	const api = await importRoot<Api>(root, "src/index.ts", copy);
 	const started = performance.now();
 	const module = declare(api, size);
@@ -123,12 +99,7 @@ const measure = async (
 
 const spawnSize = (size: number): Results => {
 	const child = Bun.spawnSync(
-		[
-			process.execPath,
-			process.argv[1]!,
-			...process.argv.slice(2),
-			`--size=${size}`,
-		],
+		[process.execPath, process.argv[1]!, ...process.argv.slice(2), `--size=${size}`],
 		{ stderr: "pipe", stdout: "pipe" },
 	);
 
@@ -136,11 +107,8 @@ const spawnSize = (size: number): Results => {
 		throw new Error(`size ${size} failed:\n${child.stderr.toString()}`);
 	}
 
-	return (
-		JSON.parse(child.stdout.toString().trim().split("\n").at(-1)!) as {
-			results: Results;
-		}
-	).results;
+	return (JSON.parse(child.stdout.toString().trim().split("\n").at(-1)!) as { results: Results })
+		.results;
 };
 
 const load = (root: string, copy: string): Subject => ({ copy, root });
@@ -164,9 +132,7 @@ await runBench<Subject, never>({
 	},
 	coldFingerprint: async ({ copy, root }) => {
 		const api = await importRoot<Api>(root, "src/index.ts", copy);
-		const app = new api.Cudenix(
-			declare(api, SIZES[0]) as never,
-		) as unknown as LooseApp;
+		const app = new api.Cudenix(declare(api, SIZES[0]) as never) as unknown as LooseApp;
 		const answers: unknown[] = [];
 
 		for (let index = 0; index < 4; index++) {

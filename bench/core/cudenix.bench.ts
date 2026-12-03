@@ -146,22 +146,16 @@ const createRequest = (scenario: Scenario, mode: string): Request => {
 	});
 
 	if (mode === "native") {
-		Object.defineProperty(request, "params", {
-			value: { ...scenario.params },
-		});
+		Object.defineProperty(request, "params", { value: { ...scenario.params } });
 	}
 
 	return request;
 };
 
-const defineScenario = (
-	name: string,
-	options: Omit<Scenario, "inputs" | "name">,
-): Scenario => {
+const defineScenario = (name: string, options: Omit<Scenario, "inputs" | "name">): Scenario => {
 	const created: Scenario = {
 		...options,
-		inputs: (mode) =>
-			Array.from({ length: BATCH }, () => createRequest(created, mode)),
+		inputs: (mode) => Array.from({ length: BATCH }, () => createRequest(created, mode)),
 		name,
 	};
 
@@ -169,24 +163,9 @@ const defineScenario = (
 };
 
 const SCENARIOS: readonly Scenario[] = [
-	defineScenario("plain", {
-		expected: "v1",
-		method: "GET",
-		path: "/plain",
-		status: 200,
-	}),
-	defineScenario("static value", {
-		expected: "s1",
-		method: "GET",
-		path: "/static",
-		status: 200,
-	}),
-	defineScenario("raw response", {
-		expected: "raw",
-		method: "GET",
-		path: "/raw",
-		status: 200,
-	}),
+	defineScenario("plain", { expected: "v1", method: "GET", path: "/plain", status: 200 }),
+	defineScenario("static value", { expected: "s1", method: "GET", path: "/static", status: 200 }),
+	defineScenario("raw response", { expected: "raw", method: "GET", path: "/raw", status: 200 }),
 	defineScenario("params", {
 		expected: "p2",
 		method: "GET",
@@ -238,12 +217,7 @@ const SCENARIOS: readonly Scenario[] = [
 		path: "/cookies",
 		status: 200,
 	}),
-	defineScenario("rest", {
-		expected: "c",
-		method: "GET",
-		path: "/files/a/b/c",
-		status: 200,
-	}),
+	defineScenario("rest", { expected: "c", method: "GET", path: "/files/a/b/c", status: 200 }),
 	defineScenario("optional param", {
 		expected: "f1",
 		method: "GET",
@@ -427,12 +401,7 @@ const SCENARIOS: readonly Scenario[] = [
 		path: "/fb/cors/boundary",
 		status: 200,
 	}),
-	defineScenario("not found", {
-		expected: "",
-		method: "GET",
-		path: "/nope",
-		status: 404,
-	}),
+	defineScenario("not found", { expected: "", method: "GET", path: "/nope", status: 404 }),
 	defineScenario("method not allowed", {
 		allow: PLAIN_ALLOW,
 		expected: "",
@@ -534,10 +503,7 @@ const SCENARIOS: readonly Scenario[] = [
 	defineScenario("preflight", {
 		cors: true,
 		expected: "",
-		headers: {
-			"access-control-request-method": "GET",
-			origin: "http://example.com",
-		},
+		headers: { "access-control-request-method": "GET", origin: "http://example.com" },
 		method: "OPTIONS",
 		path: "/preflight",
 		routing: true,
@@ -601,18 +567,8 @@ const SCENARIOS: readonly Scenario[] = [
 		path: "/file",
 		status: 200,
 	}),
-	defineScenario("blob", {
-		expected: "b1",
-		method: "GET",
-		path: "/blob",
-		status: 200,
-	}),
-	defineScenario("stream", {
-		expected: "t1",
-		method: "GET",
-		path: "/stream",
-		status: 200,
-	}),
+	defineScenario("blob", { expected: "b1", method: "GET", path: "/blob", status: 200 }),
+	defineScenario("stream", { expected: "t1", method: "GET", path: "/stream", status: 200 }),
 ];
 
 const check = <Key extends string>(
@@ -633,8 +589,7 @@ const createSchema = <Key extends string>(
 		validate: isAsync
 			? (value): Promise<StandardSchemaV1.Result<Record<Key, string>>> =>
 					Promise.resolve(check(key, value))
-			: (value): StandardSchemaV1.Result<Record<Key, string>> =>
-					check(key, value),
+			: (value): StandardSchemaV1.Result<Record<Key, string>> => check(key, value),
 		vendor: "bench",
 		version: 1,
 	},
@@ -647,9 +602,7 @@ const publicOnly = (value: unknown): StandardSchemaV1.Result<{ a: string }> =>
 		? { value: { a: (value as Record<string, string>).a! } }
 		: { issues: [{ message: "a must be a string" }] };
 
-const createResponseSchema = (
-	isAsync = false,
-): StandardSchemaV1<unknown, { a: string }> => ({
+const createResponseSchema = (isAsync = false): StandardSchemaV1<unknown, { a: string }> => ({
 	"~standard": {
 		validate: isAsync
 			? (value): Promise<StandardSchemaV1.Result<{ a: string }>> =>
@@ -665,9 +618,7 @@ const createApp = (subject: Subject): App => {
 	const responses = (
 		schema: StandardSchemaV1,
 	): { validator: { response: { 200: StandardSchemaV1 } } } | undefined =>
-		subject.responses
-			? { validator: { response: { 200: schema } } }
-			: undefined;
+		subject.responses ? { validator: { response: { 200: schema } } } : undefined;
 	const syncChain = new Module()
 		.store(() => ({ user: "u1" }))
 		.middleware((context, next) => {
@@ -675,12 +626,8 @@ const createApp = (subject: Subject): App => {
 
 			return next();
 		})
-		.route("GET", "/sync/chain", (context) =>
-			ok({ user: context.store.user }),
-		)
-		.route("GET", "/fb/sync/chain/:x?", (context) =>
-			ok({ user: context.store.user }),
-		);
+		.route("GET", "/sync/chain", (context) => ok({ user: context.store.user }))
+		.route("GET", "/fb/sync/chain/:x?", (context) => ok({ user: context.store.user }));
 	const asyncChain = new Module()
 		.store(() => Promise.resolve({ user: "u1" }))
 		.middleware(async (context, next) => {
@@ -723,43 +670,27 @@ const createApp = (subject: Subject): App => {
 			{ validator: { request: { cookies: createSchema("session") } } },
 		)
 		.route("GET", "/users/:id/posts/:post", (context) =>
-			ok({
-				id: context.request.params.id,
-				post: context.request.params.post,
-			}),
+			ok({ id: context.request.params.id, post: context.request.params.post }),
 		)
-		.route("GET", "/fb/users/:id/:x?", (context) =>
-			ok({ id: context.request.params.id }),
-		)
+		.route("GET", "/fb/users/:id/:x?", (context) => ok({ id: context.request.params.id }))
 		.route("GET", "/files/...path", (context) =>
 			ok({ last: context.request.params.path.at(-1) }),
 		)
-		.route("DELETE", "/items/:id", (context) =>
-			ok({ id: context.request.params.id }),
-		)
+		.route("DELETE", "/items/:id", (context) => ok({ id: context.request.params.id }))
 		.route("GET", "/headers", (context) => {
 			context.response.headers.set("x-a", "1");
 
 			return ok({ a: "v1" });
 		})
-		.route(
-			"POST",
-			"/items",
-			(context) => ok({ name: context.request.body.name }),
-			{ validator: { request: { body: createSchema("name") } } },
-		)
-		.route(
-			"POST",
-			"/fb/items/:x?",
-			(context) => ok({ name: context.request.body.name }),
-			{ validator: { request: { body: createSchema("name") } } },
-		)
-		.route(
-			"GET",
-			"/search",
-			(context) => ok({ q: context.request.query.q }),
-			{ validator: { request: { query: createSchema("q") } } },
-		)
+		.route("POST", "/items", (context) => ok({ name: context.request.body.name }), {
+			validator: { request: { body: createSchema("name") } },
+		})
+		.route("POST", "/fb/items/:x?", (context) => ok({ name: context.request.body.name }), {
+			validator: { request: { body: createSchema("name") } },
+		})
+		.route("GET", "/search", (context) => ok({ q: context.request.query.q }), {
+			validator: { request: { query: createSchema("q") } },
+		})
 		.route(
 			"GET",
 			"/validated",
@@ -779,9 +710,7 @@ const createApp = (subject: Subject): App => {
 			responses(createResponseSchema()) as never,
 		)
 		.route("GET", "/validated/control", () => ok({ a: "v1", secret: "s" }))
-		.route("GET", "/fallback/:id?", (context) =>
-			ok({ id: context.request.params.id }),
-		)
+		.route("GET", "/fallback/:id?", (context) => ok({ id: context.request.params.id }))
 		.route("GET", "/suspended", async () => {
 			await tick();
 
@@ -793,19 +722,11 @@ const createApp = (subject: Subject): App => {
 			return ok({ a: "v1" });
 		})
 		.route("GET", "/deferred", () => ok(() => ({ a: "v1" })))
-		.route("GET", "/deferred/async", () =>
-			ok(() => Promise.resolve({ a: "v1" })),
-		)
-		.route(
-			"GET",
-			"/async/search",
-			(context) => ok({ q: context.request.query.q }),
-			{ validator: { request: { query: createSchema("q", true) } } },
-		);
-	const boundary = async (
-		_context: unknown,
-		next: () => unknown,
-	): Promise<unknown> => {
+		.route("GET", "/deferred/async", () => ok(() => Promise.resolve({ a: "v1" })))
+		.route("GET", "/async/search", (context) => ok({ q: context.request.query.q }), {
+			validator: { request: { query: createSchema("q", true) } },
+		});
+	const boundary = async (_context: unknown, next: () => unknown): Promise<unknown> => {
 		try {
 			return await next();
 		} catch {
@@ -816,22 +737,15 @@ const createApp = (subject: Subject): App => {
 		.middleware(boundary as never)
 		.route("GET", "/boundary/plain", () => ok({ a: "v1" }))
 		.route("GET", "/boundary/async", () => Promise.resolve(ok({ a: "v1" })))
-		.route("GET", "/fb/boundary/async/:x?", () =>
-			Promise.resolve(ok({ a: "v1" })),
-		);
+		.route("GET", "/fb/boundary/async/:x?", () => Promise.resolve(ok({ a: "v1" })));
 	const cookieGuarded = new Module()
-		.middleware(((
-			context: { response: { cookies: Bun.CookieMap } },
-			next: () => unknown,
-		) => {
+		.middleware(((context: { response: { cookies: Bun.CookieMap } }, next: () => unknown) => {
 			context.response.cookies.set("refresh", "r1");
 
 			return next();
 		}) as never)
 		.middleware(boundary as never)
-		.route("GET", "/cookie/boundary", () =>
-			Promise.resolve(ok({ a: "v1" })),
-		);
+		.route("GET", "/cookie/boundary", () => Promise.resolve(ok({ a: "v1" })));
 	const throwing = new Module()
 		.middleware(boundary as never)
 		.route("GET", "/boundary/throw", () => {
@@ -874,9 +788,7 @@ const createApp = (subject: Subject): App => {
 					.use(
 						new Module()
 							.middleware(boundary as never)
-							.route("GET", "/cors/boundary", () =>
-								Promise.resolve(ok({ a: "v1" })),
-							)
+							.route("GET", "/cors/boundary", () => Promise.resolve(ok({ a: "v1" })))
 							.route("GET", "/fb/cors/boundary/:x?", () =>
 								Promise.resolve(ok({ a: "v1" })),
 							),
@@ -891,9 +803,7 @@ const createApp = (subject: Subject): App => {
 		.group((module) => module.use(cookieGuarded))
 		.group((module) => module.use(replacing));
 	const app = new Cudenix(
-		corsRoutes === undefined
-			? shared
-			: shared.group((module) => module.use(corsRoutes)),
+		corsRoutes === undefined ? shared : shared.group((module) => module.use(corsRoutes)),
 	) as unknown as App;
 
 	return subject.plugins === undefined
@@ -901,10 +811,7 @@ const createApp = (subject: Subject): App => {
 		: app.plugins!([subject.plugins.initializeStandardSchema()]);
 };
 
-const tag = (
-	context: { response: { headers: Headers } },
-	next: () => unknown,
-): unknown => {
+const tag = (context: { response: { headers: Headers } }, next: () => unknown): unknown => {
 	context.response.headers.set("x-tag", "t");
 
 	return next();
@@ -922,18 +829,12 @@ const createMissApp = (subject: Subject, kind: MissApp): App => {
 	if (kind === "linked") {
 		module = new Module()
 			.use(routes)
-			.use(
-				new Module()
-					.middleware(tag as never)
-					.route("GET", "/other", () => ok("other")),
-			);
+			.use(new Module().middleware(tag as never).route("GET", "/other", () => ok("other")));
 	} else if (kind === "rooted") {
 		module = new Module().middleware(tag as never).use(routes);
 	} else {
 		module = new Module()
-			.store((context) => ({
-				id: context.request.raw.headers.get("x-request-id") ?? "r",
-			}))
+			.store((context) => ({ id: context.request.raw.headers.get("x-request-id") ?? "r" }))
 			.use(routes);
 	}
 
@@ -963,11 +864,7 @@ const listenApp = (app: App): Built => {
 		throw new Error("listen did not reach Bun.serve");
 	}
 
-	return {
-		fallback,
-		fetch: (request) => app.fetch(request),
-		routes: captured.routes ?? {},
-	};
+	return { fallback, fetch: (request) => app.fetch(request), routes: captured.routes ?? {} };
 };
 
 const WEAKSET_IMPORT = [
@@ -985,25 +882,16 @@ const weakSetMark = (): string => {
 
 	root = patchedRoot(root, CUDENIX, [
 		WEAKSET_IMPORT,
-		[
-			"(request as UnservedRequest)[UNSERVED] = true;",
-			"UNSERVED_REQUESTS.add(request);",
-		],
+		["(request as UnservedRequest)[UNSERVED] = true;", "UNSERVED_REQUESTS.add(request);"],
 	]);
 	root = patchedRoot(root, RESPONSE, [
 		WEAKSET_IMPORT,
-		[
-			"(raw as UnservedRequest)[UNSERVED] !== true",
-			"!UNSERVED_REQUESTS.has(raw)",
-		],
+		["(raw as UnservedRequest)[UNSERVED] !== true", "!UNSERVED_REQUESTS.has(raw)"],
 	]);
 
 	return patchedRoot(root, SERVERS, [
 		WEAKSET_IMPORT,
-		[
-			"(raw as UnservedRequest)[UNSERVED] === true",
-			"UNSERVED_REQUESTS.has(raw)",
-		],
+		["(raw as UnservedRequest)[UNSERVED] === true", "UNSERVED_REQUESTS.has(raw)"],
 	]);
 };
 
@@ -1039,10 +927,7 @@ const build = (subject: Subject, kind?: MissApp): Built => {
 	return result;
 };
 
-const matchNative = (
-	pattern: string,
-	pathname: string,
-): Record<string, string> | undefined => {
+const matchNative = (pattern: string, pathname: string): Record<string, string> | undefined => {
 	const expected = pattern.split("/");
 	const actual = pathname.split("/");
 	const params: Record<string, string> = {};
@@ -1065,10 +950,7 @@ const matchNative = (
 	return params;
 };
 
-const findNative = (
-	routes: Readonly<Record<string, unknown>>,
-	scenario: Scenario,
-): unknown => {
+const findNative = (routes: Readonly<Record<string, unknown>>, scenario: Scenario): unknown => {
 	const pathname = scenario.path.split("?")[0]!;
 
 	for (const [pattern, value] of Object.entries(routes)) {
@@ -1081,9 +963,7 @@ const findNative = (
 		const target =
 			value instanceof Response || typeof value === "function"
 				? value
-				: (value as Record<string, unknown> | undefined)?.[
-						scenario.method
-					];
+				: (value as Record<string, unknown> | undefined)?.[scenario.method];
 
 		if (target === undefined) {
 			continue;
@@ -1598,9 +1478,7 @@ const coldApp = (subject: Subject): InstanceType<Api["Cudenix"]> => {
 		}
 	}
 
-	return new Cudenix(
-		new Module().middleware(async (_context, next) => next()).use(module),
-	);
+	return new Cudenix(new Module().middleware(async (_context, next) => next()).use(module));
 };
 
 await runBench<Subject, Request>({
@@ -1638,9 +1516,7 @@ await runBench<Subject, Request>({
 
 		for (const [label, method, pathname] of COLD_MISSES) {
 			const before = performance.now();
-			const missed = await compiled.fetch(
-				new Request(`${ORIGIN}${pathname}`, { method }),
-			);
+			const missed = await compiled.fetch(new Request(`${ORIGIN}${pathname}`, { method }));
 
 			await missed.text();
 			firsts[label] = performance.now() - before;
@@ -1672,9 +1548,7 @@ await runBench<Subject, Request>({
 			["first fetch", "GET", "/p1/x"],
 			...COLD_MISSES,
 		] as const) {
-			const response = await compiled.fetch(
-				new Request(`${ORIGIN}${pathname}`, { method }),
-			);
+			const response = await compiled.fetch(new Request(`${ORIGIN}${pathname}`, { method }));
 
 			answers.push([
 				label,
@@ -1701,10 +1575,8 @@ await runBench<Subject, Request>({
 		if (
 			((target as Scenario).routing === true && !subject.routing) ||
 			((target as Scenario).responses === true && !subject.responses) ||
-			((target as Scenario).cors === true &&
-				subject.cors === undefined) ||
-			((target as Scenario).restages === true &&
-				subject.restages === false)
+			((target as Scenario).cors === true && subject.cors === undefined) ||
+			((target as Scenario).restages === true && subject.restages === false)
 		) {
 			return undefined;
 		}
@@ -1719,8 +1591,7 @@ await runBench<Subject, Request>({
 
 		if (mode === "served") {
 			return native === undefined
-				? (request): Promise<Response> | Response =>
-						app.fallback(request, FAKE_SERVER)
+				? (request): Promise<Response> | Response => app.fallback(request, FAKE_SERVER)
 				: undefined;
 		}
 
@@ -1749,10 +1620,7 @@ await runBench<Subject, Request>({
 		},
 		{
 			decided: true,
-			load: async (root, copy) => ({
-				...(await loadSubject(root, copy)),
-				restages: false,
-			}),
+			load: async (root, copy) => ({ ...(await loadSubject(root, copy)), restages: false }),
 			name: "untracked next",
 			root: () =>
 				patchedRoot(currentRoot, CHAIN, [
@@ -1814,12 +1682,7 @@ await runBench<Subject, Request>({
 			name: "new Response per HEAD",
 			root: () => patchedRoot(currentRoot, NATIVE, NEW_RESPONSE_PER_HEAD),
 		},
-		{
-			decided: true,
-			load: loadSubject,
-			name: "weakset unserved mark",
-			root: weakSetMark,
-		},
+		{ decided: true, load: loadSubject, name: "weakset unserved mark", root: weakSetMark },
 		{
 			// 0.993 to 1.006 on the ten fetch and native rows: a tie, so the fetch without its own try stays
 			decided: true,
@@ -1840,10 +1703,7 @@ await runBench<Subject, Request>({
 		},
 		{
 			decided: true,
-			load: async (root, copy) => ({
-				...(await loadSubject(root, copy)),
-				routing: false,
-			}),
+			load: async (root, copy) => ({ ...(await loadSubject(root, copy)), routing: false }),
 			name: "no automatic options",
 			root: () =>
 				patchedRoot(currentRoot, COMPILE, [

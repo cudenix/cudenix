@@ -6,9 +6,7 @@ import { encodeMessage } from "@/utils/websockets/encode-message";
 import { createBuffer } from "../../helpers/create-buffer";
 
 const roundTrip = (message: unknown): unknown =>
-	decodeMessage(
-		encodeMessage(message) as ArrayBuffer | ArrayBufferView | string,
-	);
+	decodeMessage(encodeMessage(message) as ArrayBuffer | ArrayBufferView | string);
 
 describe("encodeMessage", () => {
 	it.each([
@@ -20,11 +18,7 @@ describe("encodeMessage", () => {
 		["null", null, "null"],
 		["undefined", undefined, "null"],
 		["a Date", new Date(0), '"1970-01-01T00:00:00.000Z"'],
-		[
-			"an object with its own toJSON",
-			{ toJSON: (): unknown => ({ x: 1 }) },
-			'{"x":1}',
-		],
+		["an object with its own toJSON", { toJSON: (): unknown => ({ x: 1 }) }, '{"x":1}'],
 	])("should encode %s as JSON", (_, message, expected) => {
 		expect(encodeMessage(message)).toBe(expected);
 	});

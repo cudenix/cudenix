@@ -54,13 +54,7 @@ const parsePath = (path: string): PathAutomaton => {
 		const isOptional = part.endsWith("?");
 
 		if (part.startsWith("...")) {
-			kinds.push(
-				!isOptional || i !== count - 1
-					? REST
-					: i === 0
-						? ROOT_TAIL
-						: INNER_TAIL,
-			);
+			kinds.push(!isOptional || i !== count - 1 ? REST : i === 0 ? ROOT_TAIL : INNER_TAIL);
 		} else {
 			kinds.push(part.startsWith(":") ? PARAM : STATIC);
 		}
@@ -86,8 +80,7 @@ const parsePath = (path: string): PathAutomaton => {
 	return { kinds, literals, skips, slash: runStart === 0 };
 };
 
-const isFixedSegment = (part: string): boolean =>
-	!part.endsWith("?") && !part.startsWith("...");
+const isFixedSegment = (part: string): boolean => !part.endsWith("?") && !part.startsWith("...");
 
 const runLiteral = (part: string): string | undefined =>
 	part.charCodeAt(0) === 58 ? undefined : part;
@@ -167,11 +160,7 @@ const close = (automaton: PathAutomaton, states: number[]): number[] => {
 const start = (automaton: PathAutomaton): number[] =>
 	close(automaton, automaton.slash ? [SLASH_PENDING, 0] : [0]);
 
-const step = (
-	automaton: PathAutomaton,
-	states: States,
-	symbol: string,
-): number[] => {
+const step = (automaton: PathAutomaton, states: States, symbol: string): number[] => {
 	const { kinds, literals } = automaton;
 	const isEmpty = symbol === EMPTY;
 	const next: number[] = [];
@@ -216,8 +205,7 @@ const step = (
 };
 
 const accepts = (automaton: PathAutomaton, states: States): boolean =>
-	states.includes(automaton.kinds.length * PHASES) ||
-	states.includes(SLASH_DONE);
+	states.includes(automaton.kinds.length * PHASES) || states.includes(SLASH_DONE);
 
 const alphabetOf = (automata: readonly PathAutomaton[]): string[] => {
 	const symbols = new Set([EMPTY, OTHER]);
@@ -268,10 +256,7 @@ const hasWord = (
 				next.push(states);
 			}
 
-			if (
-				accepts(path, pathStates) &&
-				isAccepted === isAcceptedByOthers
-			) {
+			if (accepts(path, pathStates) && isAccepted === isAcceptedByOthers) {
 				return true;
 			}
 
@@ -293,18 +278,9 @@ interface RunIndex {
 	readonly statics: Map<string, number[]>;
 }
 
-const createRunIndex = (): RunIndex => ({
-	open: [],
-	params: [],
-	statics: new Map(),
-});
+const createRunIndex = (): RunIndex => ({ open: [], params: [], statics: new Map() });
 
-const indexRun = (
-	index: RunIndex,
-	run: Run,
-	isOpen: boolean,
-	id: number,
-): void => {
+const indexRun = (index: RunIndex, run: Run, isOpen: boolean, id: number): void => {
 	for (let k = 0; k < run.length; k++) {
 		if (run[k] === undefined) {
 			(index.params[k] ??= []).push(id);
@@ -336,11 +312,7 @@ interface Pick {
 const pickInRun = (index: RunIndex, run: Run, pick: Pick): void => {
 	let open = 0;
 
-	for (
-		let k = 0;
-		k < run.length && (pick.index === undefined || pick.count > 0);
-		k++
-	) {
+	for (let k = 0; k < run.length && (pick.index === undefined || pick.count > 0); k++) {
 		open += index.open[k]?.length ?? 0;
 
 		if (run[k] === undefined) {
@@ -348,10 +320,7 @@ const pickInRun = (index: RunIndex, run: Run, pick: Pick): void => {
 		}
 
 		const key = `${k}/${run[k]!}`;
-		const count =
-			(index.statics.get(key)?.length ?? 0) +
-			(index.params[k]?.length ?? 0) +
-			open;
+		const count = (index.statics.get(key)?.length ?? 0) + (index.params[k]?.length ?? 0) + open;
 
 		if (pick.index === undefined || count < pick.count) {
 			pick.count = count;
@@ -363,10 +332,7 @@ const pickInRun = (index: RunIndex, run: Run, pick: Pick): void => {
 };
 
 const candidatesOf = ({ index, key, position }: Pick): number[] => {
-	const candidates = [
-		...(index!.statics.get(key) ?? []),
-		...(index!.params[position] ?? []),
-	];
+	const candidates = [...(index!.statics.get(key) ?? []), ...(index!.params[position] ?? [])];
 
 	for (let length = 0; length <= position; length++) {
 		candidates.push(...(index!.open[length] ?? []));
@@ -375,10 +341,7 @@ const candidatesOf = ({ index, key, position }: Pick): number[] => {
 	return candidates.toSorted((a, b) => a - b);
 };
 
-const acceptsWord = (
-	automaton: PathAutomaton,
-	word: readonly string[],
-): boolean => {
+const acceptsWord = (automaton: PathAutomaton, word: readonly string[]): boolean => {
 	let states: States = start(automaton);
 
 	for (let i = 0; i < word.length && states.length > 0; i++) {
@@ -400,11 +363,7 @@ const witnessOf = (path: string, isFull: boolean): string[] => {
 			continue;
 		}
 
-		word.push(
-			isOptional || part.charCodeAt(0) === 58 || part.startsWith("...")
-				? OTHER
-				: part,
-		);
+		word.push(isOptional || part.charCodeAt(0) === 58 || part.startsWith("...") ? OTHER : part);
 	}
 
 	return word;
@@ -443,12 +402,7 @@ export const createPathCover = (): PathCover => {
 		},
 		cover: (path) => {
 			const entry = entryOf(path);
-			const pick: Pick = {
-				count: 0,
-				index: undefined,
-				key: "",
-				position: 0,
-			};
+			const pick: Pick = { count: 0, index: undefined, key: "", position: 0 };
 
 			pickInRun(prefixes, entry.prefix, pick);
 			pickInRun(suffixes, entry.suffix, pick);
@@ -459,9 +413,7 @@ export const createPathCover = (): PathCover => {
 			}
 
 			const candidates =
-				pick.index === undefined
-					? entries.map((_, id) => id)
-					: candidatesOf(pick);
+				pick.index === undefined ? entries.map((_, id) => id) : candidatesOf(pick);
 			const compatible: CoverEntry[] = [];
 
 			for (let i = 0; i < candidates.length; i++) {
@@ -479,8 +431,7 @@ export const createPathCover = (): PathCover => {
 			if (
 				compatible.length === 0 ||
 				escapes(entry, compatible, witnessOf(path, false)) ||
-				(path.includes("?") &&
-					escapes(entry, compatible, witnessOf(path, true)))
+				(path.includes("?") && escapes(entry, compatible, witnessOf(path, true)))
 			) {
 				return undefined;
 			}
@@ -502,11 +453,7 @@ export const createPathCover = (): PathCover => {
 				return undefined;
 			}
 
-			for (
-				let i = automata.length - 1;
-				i >= 0 && automata.length > 1;
-				i--
-			) {
+			for (let i = automata.length - 1; i >= 0 && automata.length > 1; i--) {
 				if (!hasWord(automaton, automata.toSpliced(i, 1), false)) {
 					automata.splice(i, 1);
 					covering.splice(i, 1);

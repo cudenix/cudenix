@@ -39,9 +39,7 @@ let errors: Mock<typeof console.error>;
 
 const streamOf = <Reply extends { readonly success: boolean }>(
 	reply: Reply,
-): Extract<Reply, { success: true }> extends { content: infer Content }
-	? Content
-	: never => {
+): Extract<Reply, { success: true }> extends { content: infer Content } ? Content : never => {
 	if (!reply.success) {
 		throw new Error("expected an event stream");
 	}
@@ -49,8 +47,7 @@ const streamOf = <Reply extends { readonly success: boolean }>(
 	return (reply as unknown as { content: never }).content;
 };
 
-const framesOf = (reply: { readonly content: unknown }) =>
-	reply.content as AsyncIterable<unknown>;
+const framesOf = (reply: { readonly content: unknown }) => reply.content as AsyncIterable<unknown>;
 
 const chunked = (chunks: string[]): ReadableStream<Uint8Array> => {
 	let index = 0;
@@ -317,11 +314,7 @@ describe("ecosystem/client/sse", () => {
 			const reply = await served.api.feed.get();
 
 			expect(await collectFrames(streamOf(reply))).toEqual([
-				{
-					data: { content: "early", status: 200, success: true },
-					event: "return",
-					id: "",
-				},
+				{ data: { content: "early", status: 200, success: true }, event: "return", id: "" },
 			]);
 		});
 
@@ -412,11 +405,7 @@ describe("ecosystem/client/sse", () => {
 				{ data: 1, event: "message", id: "1" },
 				{ data: "after 1", event: "message", id: "1" },
 				{
-					data: {
-						content: { resumed: true },
-						status: 200,
-						success: true,
-					},
+					data: { content: { resumed: true }, status: 200, success: true },
 					event: "return",
 					id: "1",
 				},
@@ -443,9 +432,7 @@ describe("ecosystem/client/sse", () => {
 			);
 
 			const controller = new AbortController();
-			const reply = await served.api.feed.get({
-				signal: controller.signal,
-			});
+			const reply = await served.api.feed.get({ signal: controller.signal });
 
 			expect(await collectCutting(framesOf(reply), cuts.cut)).toEqual([
 				{ data: 1, event: "message", id: "" },
@@ -467,40 +454,32 @@ describe("ecosystem/client/sse", () => {
 
 			let resumes = 0;
 
-			const spy = spyOn(target, "fetch").mockImplementation(
-				async (request) => {
-					if (request.headers.has("last-event-id")) {
-						resumes++;
+			const spy = spyOn(target, "fetch").mockImplementation(async (request) => {
+				if (request.headers.has("last-event-id")) {
+					resumes++;
 
-						if (resumes === 1) {
-							throw new TypeError("network down");
-						}
+					if (resumes === 1) {
+						throw new TypeError("network down");
 					}
+				}
 
-					return original(request);
-				},
-			);
+				return original(request);
+			});
 
 			try {
 				using waits = recordWaits();
 
 				const reply = await served.api.feed.get();
 
-				expect(await collectCutting(framesOf(reply), cuts.cut)).toEqual(
-					[
-						{ data: 1, event: "message", id: "1" },
-						{ data: "after 1", event: "message", id: "1" },
-						{
-							data: {
-								content: { resumed: true },
-								status: 200,
-								success: true,
-							},
-							event: "return",
-							id: "1",
-						},
-					],
-				);
+				expect(await collectCutting(framesOf(reply), cuts.cut)).toEqual([
+					{ data: 1, event: "message", id: "1" },
+					{ data: "after 1", event: "message", id: "1" },
+					{
+						data: { content: { resumed: true }, status: 200, success: true },
+						event: "return",
+						id: "1",
+					},
+				]);
 				expect(resumes).toBe(2);
 				expect(waits.delays).toEqual([1, 250]);
 			} finally {
@@ -534,8 +513,7 @@ describe("ecosystem/client/sse", () => {
 						.middleware(({ request }, next) => {
 							hits++;
 
-							return request.raw.headers.get("last-event-id") ===
-								null
+							return request.raw.headers.get("last-event-id") === null
 								? next()
 								: answer();
 						})
@@ -560,9 +538,7 @@ describe("ecosystem/client/sse", () => {
 						id: "1",
 					},
 				]);
-				expect(
-					(frames[1] as { data: { raw: Response } }).data.raw.status,
-				).toBe(status);
+				expect((frames[1] as { data: { raw: Response } }).data.raw.status).toBe(status);
 				expect(hits).toBe(2);
 			},
 		);
@@ -577,13 +553,9 @@ describe("ecosystem/client/sse", () => {
 					.middleware(({ request }, next) => {
 						signals.push(request.raw.signal);
 
-						return signals.length === 1
-							? next()
-							: fail("gone", { status: 410 });
+						return signals.length === 1 ? next() : fail("gone", { status: 410 });
 					})
-					.route("GET", "/feed", () =>
-						ok(cuts.response("id: 1\nretry: 1\ndata: 1\n\n")),
-					),
+					.route("GET", "/feed", () => ok(cuts.response("id: 1\nretry: 1\ndata: 1\n\n"))),
 			);
 
 			const reply = await served.api.feed.get();
@@ -647,19 +619,11 @@ describe("ecosystem/client/sse", () => {
 				new Module()
 					.middleware(({ request }, next) =>
 						request.raw.headers.get("last-event-id") === null
-							? ok(
-									cuts.response(
-										"id: 日本\nretry: 1\ndata: 1\n\n",
-									),
-								)
+							? ok(cuts.response("id: 日本\nretry: 1\ndata: 1\n\n"))
 							: next(),
 					)
 					.sse("GET", "/feed", async function* ({ request }) {
-						received.push(
-							decodeBytes(
-								request.raw.headers.get("last-event-id"),
-							),
-						);
+						received.push(decodeBytes(request.raw.headers.get("last-event-id")));
 
 						yield { data: 2 };
 					}),
@@ -683,14 +647,10 @@ describe("ecosystem/client/sse", () => {
 
 				let calls = 0;
 
-				const init = (): ReturnType<
-					Extract<ClientInit, () => unknown>
-				> => {
+				const init = (): ReturnType<Extract<ClientInit, () => unknown>> => {
 					calls++;
 
-					const value = {
-						headers: { authorization: `token-${calls}` },
-					};
+					const value = { headers: { authorization: `token-${calls}` } };
 
 					return kind === "sync" ? value : Promise.resolve(value);
 				};
@@ -702,9 +662,7 @@ describe("ecosystem/client/sse", () => {
 
 						return ok(
 							tokens.length < 3
-								? cuts.response(
-										`id: ${tokens.length}\nretry: 1\ndata: 1\n\n`,
-									)
+								? cuts.response(`id: ${tokens.length}\nretry: 1\ndata: 1\n\n`)
 								: eventStream("event: return\ndata: null\n\n"),
 						);
 					}),
@@ -713,13 +671,11 @@ describe("ecosystem/client/sse", () => {
 
 				const reply = await served.api.feed.get();
 
-				expect(await collectCutting(framesOf(reply), cuts.cut)).toEqual(
-					[
-						{ data: 1, event: "message", id: "1" },
-						{ data: 1, event: "message", id: "2" },
-						{ data: undefined, event: "return", id: "2" },
-					],
-				);
+				expect(await collectCutting(framesOf(reply), cuts.cut)).toEqual([
+					{ data: 1, event: "message", id: "1" },
+					{ data: 1, event: "message", id: "2" },
+					{ data: undefined, event: "return", id: "2" },
+				]);
 				expect(tokens).toEqual(["token-1", "token-2", "token-3"]);
 			},
 		);
@@ -751,9 +707,7 @@ describe("ecosystem/client/sse", () => {
 
 			const reply = await served.api.feed.get();
 
-			expect(
-				await rejection(collectCutting(framesOf(reply), cuts.cut)),
-			).toBe(boom);
+			expect(await rejection(collectCutting(framesOf(reply), cuts.cut))).toBe(boom);
 			expect(hits).toBe(1);
 		});
 
@@ -801,17 +755,13 @@ describe("ecosystem/client/sse", () => {
 
 				await using served = serveClient(
 					mode,
-					new Module().sse(
-						"GET",
-						"/feed",
-						async function* ({ request }) {
-							const { signal } = request.raw;
+					new Module().sse("GET", "/feed", async function* ({ request }) {
+						const { signal } = request.raw;
 
-							yield { data: 1 };
+						yield { data: 1 };
 
-							aborted.resolve(await abortOf(signal));
-						},
-					),
+						aborted.resolve(await abortOf(signal));
+					}),
 				);
 
 				const controller = new AbortController();
@@ -820,11 +770,7 @@ describe("ecosystem/client/sse", () => {
 				);
 
 				for await (const frame of streamOf(reply)) {
-					expect(frame).toEqual({
-						data: 1,
-						event: "message",
-						id: "",
-					});
+					expect(frame).toEqual({ data: 1, event: "message", id: "" });
 
 					break;
 				}
@@ -852,11 +798,7 @@ describe("ecosystem/client/sse", () => {
 
 			expect(await collectFrames(framesOf(reply))).toEqual([
 				{ data: 1, event: "message", id: "" },
-				{
-					data: { content: "done", status: 200, success: true },
-					event: "return",
-					id: "",
-				},
+				{ data: { content: "done", status: 200, success: true }, event: "return", id: "" },
 			]);
 			expect(signal?.aborted).toBe(false);
 		});
@@ -877,9 +819,7 @@ describe("ecosystem/client/sse", () => {
 			);
 
 			const controller = new AbortController();
-			const reply = await served.api.feed.get({
-				signal: controller.signal,
-			});
+			const reply = await served.api.feed.get({ signal: controller.signal });
 			const iterator = streamOf(reply)[Symbol.asyncIterator]();
 
 			await iterator.next();
@@ -906,9 +846,7 @@ describe("ecosystem/client/sse", () => {
 			);
 
 			const controller = new AbortController();
-			const reply = await served.api.feed.get({
-				signal: controller.signal,
-			});
+			const reply = await served.api.feed.get({ signal: controller.signal });
 			const iterator = streamOf(reply)[Symbol.asyncIterator]();
 
 			expect(await iterator.next()).toEqual({
@@ -940,9 +878,7 @@ describe("ecosystem/client/sse", () => {
 			);
 
 			const controller = new AbortController();
-			const reply = await served.api.feed.get({
-				signal: controller.signal,
-			});
+			const reply = await served.api.feed.get({ signal: controller.signal });
 			const iterator = framesOf(reply)[Symbol.asyncIterator]();
 
 			await iterator.next();
@@ -989,11 +925,7 @@ describe("ecosystem/client/sse", () => {
 				watch.mockRestore();
 			}
 
-			for (
-				let i = 0;
-				i < 100 && Bun.peek.status(collected.promise) === "pending";
-				i++
-			) {
+			for (let i = 0; i < 100 && Bun.peek.status(collected.promise) === "pending"; i++) {
 				Bun.gc(true);
 				await Promise.race([collected.promise, Bun.sleep(5)]);
 			}
@@ -1028,9 +960,7 @@ describe("ecosystem/client/sse", () => {
 		});
 
 		it("should throw a SyntaxError for data that is not JSON without reconnecting", async () => {
-			await using raw = serveRaw(() =>
-				eventStream("retry: 1\ndata: 1\n\ndata: {oops\n\n"),
-			);
+			await using raw = serveRaw(() => eventStream("retry: 1\ndata: 1\n\ndata: {oops\n\n"));
 
 			const api = client<typeof rawShape>(raw.server.url.origin);
 			const reply = await api.raw.get();
@@ -1040,9 +970,7 @@ describe("ecosystem/client/sse", () => {
 				done: false,
 				value: { data: 1, event: "message", id: "" },
 			});
-			expect(await rejection(iterator.next())).toBeInstanceOf(
-				SyntaxError,
-			);
+			expect(await rejection(iterator.next())).toBeInstanceOf(SyntaxError);
 			expect(raw.requests.length).toBe(1);
 		});
 
@@ -1052,9 +980,7 @@ describe("ecosystem/client/sse", () => {
 			await using raw = serveRaw((request) =>
 				request.headers.get("last-event-id") === null
 					? cuts.response("retry: 1\nid: 9\ndata: 1\n\n")
-					: eventStream(
-							'data: 2\n\nevent: return\ndata: {"done":1}\n\n',
-						),
+					: eventStream('data: 2\n\nevent: return\ndata: {"done":1}\n\n'),
 			);
 
 			const api = client<typeof rawShape>(raw.server.url.origin);
@@ -1079,14 +1005,10 @@ describe("ecosystem/client/sse", () => {
 		it.each(["GET", "POST"] as const)(
 			"should not reconnect a %s stream that ends without a return frame",
 			async (method) => {
-				await using raw = serveRaw(() =>
-					eventStream("retry: 1\nid: 1\ndata: 1\n\n"),
-				);
+				await using raw = serveRaw(() => eventStream("retry: 1\nid: 1\ndata: 1\n\n"));
 
 				const api = client<typeof rawShape>(raw.server.url.origin);
-				const reply = await (method === "GET"
-					? api.raw.get()
-					: api.raw.post());
+				const reply = await (method === "GET" ? api.raw.get() : api.raw.post());
 				const frames: unknown[] = [];
 				const error = await rejection(
 					(async () => {
@@ -1098,9 +1020,7 @@ describe("ecosystem/client/sse", () => {
 
 				expect(error).toBeInstanceOf(TypeError);
 				expect((error as TypeError).message).toBe(ENDED);
-				expect(frames).toEqual([
-					{ data: 1, event: "message", id: "1" },
-				]);
+				expect(frames).toEqual([{ data: 1, event: "message", id: "1" }]);
 				expect(raw.requests.length).toBe(1);
 			},
 		);
@@ -1118,17 +1038,13 @@ describe("ecosystem/client/sse", () => {
 					: eventStream("event: return\ndata: null\n\n"),
 			);
 
-			const spy = spyOn(globalThis, "fetch").mockImplementation((async (
-				request: Request,
-			) => {
+			const spy = spyOn(globalThis, "fetch").mockImplementation((async (request: Request) => {
 				calls++;
 
 				if (calls === 2) {
 					refused.resolve();
 
-					return original(
-						new Request("http://127.0.0.1:1/", request),
-					);
+					return original(new Request("http://127.0.0.1:1/", request));
 				}
 
 				return original(request);
@@ -1140,12 +1056,10 @@ describe("ecosystem/client/sse", () => {
 				const api = client<typeof rawShape>(raw.server.url.origin);
 				const reply = await api.raw.get();
 
-				expect(await collectCutting(streamOf(reply), cuts.cut)).toEqual(
-					[
-						{ data: 1, event: "message", id: "1" },
-						{ data: undefined, event: "return", id: "1" },
-					],
-				);
+				expect(await collectCutting(streamOf(reply), cuts.cut)).toEqual([
+					{ data: 1, event: "message", id: "1" },
+					{ data: undefined, event: "return", id: "1" },
+				]);
 				await refused.promise;
 				expect(calls).toBe(3);
 				expect(waits.delays).toEqual([1, 250]);
@@ -1187,23 +1101,11 @@ describe("ecosystem/client/sse", () => {
 				const response = eventStream(`id: 4\ndata: 1\n\n${FAILED}`);
 
 				expect(
-					await collectFrames(
-						readEventStream(
-							response,
-							undefined,
-							reconnect,
-							undefined,
-						),
-					),
+					await collectFrames(readEventStream(response, undefined, reconnect, undefined)),
 				).toEqual([
 					{ data: 1, event: "message", id: "4" },
 					{
-						data: {
-							content: undefined,
-							raw: response,
-							status: 500,
-							success: false,
-						},
+						data: { content: undefined, raw: response, status: 500, success: false },
 						event: "return",
 						id: "4",
 					},
@@ -1217,27 +1119,18 @@ describe("ecosystem/client/sse", () => {
 			'{"status":501,"success":false}',
 			"[500]",
 			'"failed"',
-		])(
-			"should keep the return frame %s as the server wrote it",
-			async (data) => {
-				expect(
-					await collectFrames(
-						readEventStream(
-							eventStream(`event: return\ndata: ${data}\n\n`),
-							undefined,
-							undefined,
-							undefined,
-						),
+		])("should keep the return frame %s as the server wrote it", async (data) => {
+			expect(
+				await collectFrames(
+					readEventStream(
+						eventStream(`event: return\ndata: ${data}\n\n`),
+						undefined,
+						undefined,
+						undefined,
 					),
-				).toEqual([
-					{
-						data: JSON.parse(data) as unknown,
-						event: "return",
-						id: "",
-					},
-				]);
-			},
-		);
+				),
+			).toEqual([{ data: JSON.parse(data) as unknown, event: "return", id: "" }]);
+		});
 
 		it.each([
 			[
@@ -1279,36 +1172,19 @@ describe("ecosystem/client/sse", () => {
 							undefined,
 						),
 					),
-				).toEqual([
-					...frames,
-					{ data: undefined, event: "return", id: resumed ?? "" },
-				]);
+				).toEqual([...frames, { data: undefined, event: "return", id: resumed ?? "" }]);
 				expect(seen).toEqual([resumed]);
 				expect(waits.delays).toEqual([1]);
 			},
 		);
 
 		it.each([
-			[
-				0,
-				30_000,
-				[0, 250, 500, 1000, 2000, 4000, 8000, 16_000, 30_000, 30_000],
-			],
-			[
-				400,
-				30_000,
-				[
-					400, 400, 800, 1600, 3200, 6400, 12_800, 25_600, 30_000,
-					30_000,
-				],
-			],
+			[0, 30_000, [0, 250, 500, 1000, 2000, 4000, 8000, 16_000, 30_000, 30_000]],
+			[400, 30_000, [400, 400, 800, 1600, 3200, 6400, 12_800, 25_600, 30_000, 30_000]],
 			[
 				40_000,
 				40_000,
-				[
-					40_000, 40_000, 40_000, 40_000, 40_000, 40_000, 40_000,
-					40_000, 40_000, 40_000,
-				],
+				[40_000, 40_000, 40_000, 40_000, 40_000, 40_000, 40_000, 40_000, 40_000, 40_000],
 			],
 		])(
 			"should back off from a retry of %p ms up to %p ms while reconnections fail",
@@ -1417,9 +1293,7 @@ describe("ecosystem/client/sse", () => {
 				{ data: 2, event: "return", id: "5" },
 			]);
 			expect(waits.delays).toEqual([1]);
-			expect(seen.map((request) => request.url)).toEqual([
-				"http://localhost/feed",
-			]);
+			expect(seen.map((request) => request.url)).toEqual(["http://localhost/feed"]);
 			expect(seen[0]!.headers.get("last-event-id")).toBe("5");
 			expect(seen[0]!.headers.get("x-a")).toBe("1");
 		});
@@ -1431,9 +1305,7 @@ describe("ecosystem/client/sse", () => {
 				readEventStream(
 					eventStream(failing(["data: 1\n\n"])),
 					undefined,
-					reconnectWith(() =>
-						eventStream("event: return\ndata: null\n\n"),
-					),
+					reconnectWith(() => eventStream("event: return\ndata: null\n\n")),
 					undefined,
 				),
 			);
@@ -1445,25 +1317,20 @@ describe("ecosystem/client/sse", () => {
 			["2147483648", MAX_DELAY],
 			["99999999999999999999999", MAX_DELAY],
 			["2147483646", 2_147_483_646],
-		])(
-			"should clamp a retry of %s ms to the longest timer delay",
-			async (retry, delay) => {
-				using waits = recordWaits();
+		])("should clamp a retry of %s ms to the longest timer delay", async (retry, delay) => {
+			using waits = recordWaits();
 
-				await collectFrames(
-					readEventStream(
-						eventStream(failing([`retry: ${retry}\ndata: 1\n\n`])),
-						undefined,
-						reconnectWith(() =>
-							eventStream("event: return\ndata: null\n\n"),
-						),
-						undefined,
-					),
-				);
+			await collectFrames(
+				readEventStream(
+					eventStream(failing([`retry: ${retry}\ndata: 1\n\n`])),
+					undefined,
+					reconnectWith(() => eventStream("event: return\ndata: null\n\n")),
+					undefined,
+				),
+			);
 
-				expect(waits.delays).toEqual([delay]);
-			},
-		);
+			expect(waits.delays).toEqual([delay]);
+		});
 
 		it("should end with the reply of a reconnection that is not an event stream", async () => {
 			const answer = Response.json({ a: 1 }, { status: 404 });
@@ -1480,12 +1347,7 @@ describe("ecosystem/client/sse", () => {
 			).toEqual([
 				{ data: 1, event: "message", id: "" },
 				{
-					data: {
-						content: { a: 1 },
-						raw: answer,
-						status: 404,
-						success: false,
-					},
+					data: { content: { a: 1 }, raw: answer, status: 404, success: false },
 					event: "return",
 					id: "",
 				},
@@ -1553,9 +1415,7 @@ describe("ecosystem/client/sse", () => {
 
 				await collectFrames(
 					readEventStream(
-						eventStream(
-							failing([`retry: 1\nid: ${id}\ndata: 1\n\n`]),
-						),
+						eventStream(failing([`retry: 1\nid: ${id}\ndata: 1\n\n`])),
 						undefined,
 						reconnectWith((request) => {
 							ids.push(request.headers.get("last-event-id"));
@@ -1579,13 +1439,9 @@ describe("ecosystem/client/sse", () => {
 						readEventStream(
 							eventStream(failing(["retry: 1\ndata: 1\n\n"])),
 							undefined,
-							reconnectWith(
-								unreachable,
-								{ method: "GET" },
-								() => {
-									throw boom;
-								},
-							),
+							reconnectWith(unreachable, { method: "GET" }, () => {
+								throw boom;
+							}),
 							undefined,
 						),
 					),
@@ -1608,10 +1464,7 @@ describe("ecosystem/client/sse", () => {
 				signal: owned.signal,
 			};
 
-			for (const init of [
-				{ method: "GET" },
-				{ method: "GET", signal: user.signal },
-			]) {
+			for (const init of [{ method: "GET" }, { method: "GET", signal: user.signal }]) {
 				await collectFrames(
 					readEventStream(
 						eventStream(failing(["retry: 1\ndata: 1\n\n"])),
@@ -1629,61 +1482,48 @@ describe("ecosystem/client/sse", () => {
 			}
 
 			expect(aborts).toBe(0);
-			expect(signals.map((signal) => signal.aborted)).toEqual([
-				false,
-				false,
-			]);
+			expect(signals.map((signal) => signal.aborted)).toEqual([false, false]);
 
 			owned.abort();
 
-			expect(signals.map((signal) => signal.aborted)).toEqual([
-				true,
-				true,
-			]);
+			expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
 		});
 
 		it.each([
 			["a break", "retry: 1\ndata: 1\n\ndata: 2\n\n", true],
 			["a frame that is not JSON", "data: {\n\n", false],
-			[
-				"a reconnection whose body cannot be parsed",
-				"retry: 1\ndata: 1\n\n",
-				false,
-			],
-		] as const)(
-			"should abort the owner after %s",
-			async (_, chunk, stop) => {
-				let aborts = 0;
+			["a reconnection whose body cannot be parsed", "retry: 1\ndata: 1\n\n", false],
+		] as const)("should abort the owner after %s", async (_, chunk, stop) => {
+			let aborts = 0;
 
-				const owner: StreamOwner = {
-					abort(): void {
-						aborts++;
-					},
-					signal: new AbortController().signal,
-				};
-				const iterator = readEventStream(
-					eventStream(failing([chunk])),
-					undefined,
-					reconnectWith(
-						() =>
-							new Response("{oops", {
-								headers: { "content-type": "application/json" },
-								status: 400,
-							}),
-					),
-					owner,
-				);
+			const owner: StreamOwner = {
+				abort(): void {
+					aborts++;
+				},
+				signal: new AbortController().signal,
+			};
+			const iterator = readEventStream(
+				eventStream(failing([chunk])),
+				undefined,
+				reconnectWith(
+					() =>
+						new Response("{oops", {
+							headers: { "content-type": "application/json" },
+							status: 400,
+						}),
+				),
+				owner,
+			);
 
-				if (stop) {
-					await iterator.next();
-					await iterator.return(undefined);
-				} else {
-					await rejection(collectFrames(iterator));
-				}
+			if (stop) {
+				await iterator.next();
+				await iterator.return(undefined);
+			} else {
+				await rejection(collectFrames(iterator));
+			}
 
-				expect(aborts).toBe(1);
-			},
-		);
+			expect(aborts).toBe(1);
+		});
 
 		it("should throw the signal reason when the signal aborts a reconnection", async () => {
 			const controller = new AbortController();

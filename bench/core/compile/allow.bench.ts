@@ -83,8 +83,7 @@ const HEADERS_IN_INIT: readonly Replacement[] = [
 	],
 ];
 
-const PARTITION_TEST =
-	"isWhole !== !0 && isPartitioned(every.size, alternatives.length)";
+const PARTITION_TEST = "isWhole !== !0 && isPartitioned(every.size, alternatives.length)";
 
 const UNPARTITIONED: readonly Replacement[] = [
 	[
@@ -94,18 +93,14 @@ const UNPARTITIONED: readonly Replacement[] = [
 ];
 
 const BY_COUNT: readonly Replacement[] = [
-	[
-		PARTITION_TEST,
-		"isWhole !== !0 && [...bareByMethod.values()].flat().length >= 48",
-	],
+	[PARTITION_TEST, "isWhole !== !0 && [...bareByMethod.values()].flat().length >= 48"],
 ];
 
 const BY_SOURCE: readonly Replacement[] = [
 	[PARTITION_TEST, "isWhole !== !0 && alternatives.length >= 65536"],
 ];
 
-const unsafeRestBare = (bare: string): string =>
-	bare.replaceAll(SAFE_REST_SEGMENT, REST_SEGMENT);
+const unsafeRestBare = (bare: string): string => bare.replaceAll(SAFE_REST_SEGMENT, REST_SEGMENT);
 
 const smallPathOf = (index: number): string => {
 	const kind = index % 4;
@@ -183,9 +178,7 @@ for (const size of SIZES) {
 
 const BARES = new Map<string, Map<string, Map<string, string[]>>>();
 
-const baresOf = async (
-	root: string,
-): Promise<Map<string, Map<string, string[]>>> => {
+const baresOf = async (root: string): Promise<Map<string, Map<string, string[]>>> => {
 	const cached = BARES.get(root);
 
 	if (cached !== undefined) {
@@ -233,10 +226,7 @@ const scenario = (
 		inputs: () =>
 			kind === "list"
 				? urls
-				: Array.from(
-						{ length: BATCH },
-						() => new Request(url, { method }),
-					),
+				: Array.from({ length: BATCH }, () => new Request(url, { method })),
 		kind,
 		name,
 		status: expected[0],
@@ -251,27 +241,9 @@ const SCENARIOS: Scenario[] = [
 	scenario("miss 404", SMALL, "miss", ["GET", "/nope/a/b"], [404, ""]),
 	scenario("list 404 near", SMALL, "list", ["GET", "/r13/42/x"], [404, ""]),
 	scenario("miss 404 near", SMALL, "miss", ["GET", "/r13/42/x"], [404, ""]),
-	scenario(
-		"list options",
-		SMALL,
-		"list",
-		["OPTIONS", "/s20"],
-		[204, ALLOW_OPTIONS],
-	),
-	scenario(
-		"miss options",
-		SMALL,
-		"miss",
-		["OPTIONS", "/s20"],
-		[204, ALLOW_OPTIONS],
-	),
-	scenario(
-		"miss 405 no table",
-		SMALL,
-		"miss",
-		["QUERY", "/r13/42"],
-		[405, ALLOW_405],
-	),
+	scenario("list options", SMALL, "list", ["OPTIONS", "/s20"], [204, ALLOW_OPTIONS]),
+	scenario("miss options", SMALL, "miss", ["OPTIONS", "/s20"], [204, ALLOW_OPTIONS]),
+	scenario("miss 405 no table", SMALL, "miss", ["QUERY", "/r13/42"], [405, ALLOW_405]),
 ];
 
 for (const size of SIZES) {
@@ -279,16 +251,8 @@ for (const size of SIZES) {
 	const key = String(size);
 	const targets = [
 		["404 far", ["GET", "/nope/x/y"], [404, ""]],
-		[
-			"404 near",
-			["GET", `/api/v1/resource${middle}/1/items/2/extra`],
-			[404, ""],
-		],
-		[
-			"404 rest unsafe",
-			["DELETE", `/api/v1/resource${middle + 3}/files/a%2Fb`],
-			[404, ""],
-		],
+		["404 near", ["GET", `/api/v1/resource${middle}/1/items/2/extra`], [404, ""]],
+		["404 rest unsafe", ["DELETE", `/api/v1/resource${middle + 3}/files/a%2Fb`], [404, ""]],
 		[
 			"405",
 			["POST", `/api/v1/resource${middle}/1/items/2`],
@@ -330,9 +294,7 @@ const loadAllow = async (
 	);
 	const bares = await baresOf(root);
 	const source = patch(
-		sourceOf(root, [...routerFiles(root), ALLOW], "createAllow", [
-			"NOT_FOUND",
-		]),
+		sourceOf(root, [...routerFiles(root), ALLOW], "createAllow", ["NOT_FOUND"]),
 		replacements,
 	);
 	const create = instancesOf(source, copy, { NOT_FOUND }) as unknown as (
@@ -351,10 +313,7 @@ const loadAllow = async (
 		);
 };
 
-const loadSafeOnPercent = async (
-	root: string,
-	copy: string,
-): Promise<Subject> => {
+const loadSafeOnPercent = async (root: string, copy: string): Promise<Subject> => {
 	const fast = await loadAllow(root, `${copy} fast`, [], unsafeRestBare);
 	const strict = await loadAllow(root, `${copy} strict`, []);
 
@@ -363,24 +322,20 @@ const loadSafeOnPercent = async (
 		const safe = strict(name, table);
 
 		return {
-			list: (url) =>
-				url.includes("%") ? safe.list(url) : normal.list(url),
+			list: (url) => (url.includes("%") ? safe.list(url) : normal.list(url)),
 			miss: (request) =>
-				request.url.includes("%")
-					? safe.miss(request)
-					: normal.miss(request),
+				request.url.includes("%") ? safe.miss(request) : normal.miss(request),
 			sharedMiss: (request) =>
-				request.url.includes("%")
-					? safe.sharedMiss(request)
-					: normal.sharedMiss(request),
+				request.url.includes("%") ? safe.sharedMiss(request) : normal.sharedMiss(request),
 		};
 	};
 };
 
-const decided = (
-	name: string,
-	load: BenchVariant<Subject>["load"],
-): BenchVariant<Subject> => ({ decided: true, load, name });
+const decided = (name: string, load: BenchVariant<Subject>["load"]): BenchVariant<Subject> => ({
+	decided: true,
+	load,
+	name,
+});
 
 await runBench<Subject, Input>({
 	check: (output, current) => {
@@ -424,22 +379,13 @@ await runBench<Subject, Input>({
 	time: 150,
 	title: "Allow (createAllow list/miss by table size)",
 	variants: [
-		{
-			load: async (root, copy) => loadAllow(root, copy, []),
-			name: "current",
-		},
-		decided("other methods", async (root, copy) =>
-			loadAllow(root, copy, OTHER_METHODS),
-		),
+		{ load: async (root, copy) => loadAllow(root, copy, []), name: "current" },
+		decided("other methods", async (root, copy) => loadAllow(root, copy, OTHER_METHODS)),
 		decided("headers in the init", async (root, copy) =>
 			loadAllow(root, copy, HEADERS_IN_INIT),
 		),
-		decided("duplicated union", async (root, copy) =>
-			loadAllow(root, copy, DUPLICATED),
-		),
-		decided("unpartitioned", async (root, copy) =>
-			loadAllow(root, copy, UNPARTITIONED),
-		),
+		decided("duplicated union", async (root, copy) => loadAllow(root, copy, DUPLICATED)),
+		decided("unpartitioned", async (root, copy) => loadAllow(root, copy, UNPARTITIONED)),
 		decided("partitioned from 48 patterns", async (root, copy) =>
 			loadAllow(root, copy, BY_COUNT),
 		),

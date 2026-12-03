@@ -9,14 +9,8 @@ export type AnyMiddlewareFn = MiddlewareFn<any, any, any>;
 export type MiddlewareFn<
 	Return extends MaybePromise<AnyFail | AnyOk | Next> = Next | Promise<Next>,
 	Stores extends Record<PropertyKey, unknown> = Record<PropertyKey, unknown>,
-	Validators extends Record<PropertyKey, unknown> = Record<
-		PropertyKey,
-		unknown
-	>,
-> = (
-	context: Context<Stores, Validators>,
-	next: () => Next | Promise<Next>,
-) => Return;
+	Validators extends Record<PropertyKey, unknown> = Record<PropertyKey, unknown>,
+> = (context: Context<Stores, Validators>, next: () => Next | Promise<Next>) => Return;
 
 interface Middleware<
 	Return extends MaybePromise<AnyFail | AnyOk | Next>,

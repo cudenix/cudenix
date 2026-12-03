@@ -4,8 +4,7 @@ import { parseCookies } from "@/utils/cookies/parse-cookies";
 
 import { random } from "../../helpers/random";
 
-const bunCookies = (header: string): Record<string, string> =>
-	new Bun.CookieMap(header).toJSON();
+const bunCookies = (header: string): Record<string, string> => new Bun.CookieMap(header).toJSON();
 
 describe("parseCookies", () => {
 	describe("parity with Bun.CookieMap", () => {
@@ -22,32 +21,16 @@ describe("parseCookies", () => {
 			["drop an empty name", "=v1; b=1", { b: "1" }],
 			["drop a whitespace-only name", " \t=v1; b=1", { b: "1" }],
 			["keep an empty value", "a=; b=1", { a: "", b: "1" }],
-			[
-				"reduce a whitespace-only value to an empty string",
-				"a= ; b=\t",
-				{ a: "", b: "" },
-			],
-			[
-				"keep additional '=' characters in the value",
-				"a=v1=v2",
-				{ a: "v1=v2" },
-			],
-			[
-				"keep quotes and inner whitespace in the value",
-				'a="v1 v2"',
-				{ a: '"v1 v2"' },
-			],
+			["reduce a whitespace-only value to an empty string", "a= ; b=\t", { a: "", b: "" }],
+			["keep additional '=' characters in the value", "a=v1=v2", { a: "v1=v2" }],
+			["keep quotes and inner whitespace in the value", 'a="v1 v2"', { a: '"v1 v2"' }],
 			[
 				"trim spaces and tabs around names and values",
 				" \tab \t= \tv1 \t; b=v2",
 				{ ab: "v1", b: "v2" },
 			],
 			["keep the first value of a repeated name", "a=1; a=2", { a: "1" }],
-			[
-				"keep the first value of a repeated name even when it is empty",
-				"a=; a=1",
-				{ a: "" },
-			],
+			["keep the first value of a repeated name even when it is empty", "a=; a=1", { a: "" }],
 			["percent-decode a value", "a=a%20b%3Dc", { a: "a b=c" }],
 			["leave a name percent-encoded", "a%20b=c%20d", { "a%20b": "c d" }],
 			[
@@ -55,11 +38,7 @@ describe("parseCookies", () => {
 				"a%20b=v1; c=d%20e; f=g+h; i=%7B",
 				{ "a%20b": "v1", c: "d e", f: "g+h", i: "{" },
 			],
-			[
-				"decode a value after an escape in a skipped chunk",
-				"%; a=b%20c",
-				{ a: "b c" },
-			],
+			["decode a value after an escape in a skipped chunk", "%; a=b%20c", { a: "b c" }],
 			[
 				"replace a malformed escape and the two characters after it",
 				"promo=50%_off",
@@ -82,12 +61,8 @@ describe("parseCookies", () => {
 					const result = parseCookies(header);
 
 					expect(result).toEqual(bunCookies(header));
-					expect(Object.getPrototypeOf(result)).toBe(
-						Object.prototype,
-					);
-					expect(
-						Object.getOwnPropertyDescriptor(result, name),
-					).toEqual({
+					expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+					expect(Object.getOwnPropertyDescriptor(result, name)).toEqual({
 						configurable: true,
 						enumerable: true,
 						value,
@@ -173,13 +148,8 @@ describe("parseCookies", () => {
 				for (let iteration = 0; iteration < 5000; iteration++) {
 					let header = "";
 
-					for (
-						let part = 1 + Math.floor(next() * 11);
-						part > 0;
-						part--
-					) {
-						header +=
-							alphabet[Math.floor(next() * alphabet.length)];
+					for (let part = 1 + Math.floor(next() * 11); part > 0; part--) {
+						header += alphabet[Math.floor(next() * alphabet.length)];
 					}
 
 					expect(parseCookies(header)).toEqual(bunCookies(header));
@@ -195,45 +165,35 @@ describe("parseCookies", () => {
 		});
 
 		it("should trim only spaces and tabs", () => {
-			expect(parseCookies("a= v1 ; \nb=v2\r")).toEqual({
-				a: " v1 ",
-				"\nb": "v2\r",
-			});
+			expect(parseCookies("a= v1 ; \nb=v2\r")).toEqual({ a: " v1 ", "\nb": "v2\r" });
 		});
 	});
 
 	describe("name cache", () => {
 		it("should find a cached name at another position", () => {
 			expect(parseCookies("session=v1")).toEqual({ session: "v1" });
-			expect(parseCookies("a=1; \tsession = v2")).toEqual({
-				a: "1",
-				session: "v2",
-			});
+			expect(parseCookies("a=1; \tsession = v2")).toEqual({ a: "1", session: "v2" });
 		});
 
 		it.each([
 			["have the same hash", "Aa", "BB"],
 			["extend one another", "fo", "for"],
-		] as const)(
-			"should keep names sharing a slot apart when they %s",
-			(_, first, second) => {
-				expect(
-					parseCookies(`${first}=1; ${second}=2; ${first}=3`),
-				).toEqual({ [first]: "1", [second]: "2" });
-				expect(parseCookies(`${second}=1; ${first}=2`)).toEqual({
-					[first]: "2",
-					[second]: "1",
-				});
-			},
-		);
+		] as const)("should keep names sharing a slot apart when they %s", (_, first, second) => {
+			expect(parseCookies(`${first}=1; ${second}=2; ${first}=3`)).toEqual({
+				[first]: "1",
+				[second]: "2",
+			});
+			expect(parseCookies(`${second}=1; ${first}=2`)).toEqual({
+				[first]: "2",
+				[second]: "1",
+			});
+		});
 
 		it("should parse a name too long to be cached on every call", () => {
 			const name = "n".repeat(65);
 
 			for (let round = 0; round < 2; round++) {
-				expect(parseCookies(`${name}=v${round}`)).toEqual({
-					[name]: `v${round}`,
-				});
+				expect(parseCookies(`${name}=v${round}`)).toEqual({ [name]: `v${round}` });
 			}
 		});
 	});

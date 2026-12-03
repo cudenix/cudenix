@@ -71,9 +71,7 @@ const INHERITED_FLAG: readonly Replacement[] = [
 	],
 ];
 
-const NO_ROUND_TRIP: readonly Replacement[] = [
-	["if (!isAmbiguous(params))", "if (!0)"],
-];
+const NO_ROUND_TRIP: readonly Replacement[] = [["if (!isAmbiguous(params))", "if (!0)"]];
 
 const SHARED = String.raw`const encodeSegment = (name, value) => {
 	const segment = String(value);
@@ -154,8 +152,7 @@ const compileClientPath = (path) => {
 };
 return compileClientPath;`;
 
-const instances = (source: string, copy: string): Subject =>
-	instancesOf(source, copy);
+const instances = (source: string, copy: string): Subject => instancesOf(source, copy);
 
 const patched = (
 	name: string,
@@ -163,13 +160,7 @@ const patched = (
 ): BenchVariant<Subject> => ({
 	decided: replacements.length > 0,
 	load: (root, copy) =>
-		instances(
-			patch(
-				sourceOf(root, filesOf(root), "compileClientPath"),
-				replacements,
-			),
-			copy,
-		),
+		instances(patch(sourceOf(root, filesOf(root), "compileClientPath"), replacements), copy),
 	name,
 });
 
@@ -194,29 +185,19 @@ await runBench<Subject, Params>({
 	scenarios: [
 		scenario("static", "/users/me/settings", () => undefined, 4096),
 		scenario("1 param", "/users/:id", (i) => ({ id: `user-${i}` })),
-		scenario("1 param, escapes", "/files/:name", (i) => ({
-			name: `a b/c?${i}#é`,
-		})),
+		scenario("1 param, escapes", "/files/:name", (i) => ({ name: `a b/c?${i}#é` })),
 		scenario("optional absent", "/posts/:id?/comments", () => ({}), 1024),
-		scenario("optional last present", "/posts/:id?", (i) => ({
-			id: `p-${i}`,
-		})),
-		scenario("rest 3", "/files/...path", (i) => ({
-			path: ["src", "core", `file-${i}.ts`],
-		})),
+		scenario("optional last present", "/posts/:id?", (i) => ({ id: `p-${i}` })),
+		scenario("rest 3", "/files/...path", (i) => ({ path: ["src", "core", `file-${i}.ts`] })),
 		scenario("rest 8", "/files/...path", (i) => ({
 			path: ["a", "b", "c", "d", "e", "f", "g", `file-${i}.ts`],
 		})),
-		scenario(
-			"3 params + rest",
-			"/orgs/:org/repos/:repo/tree/:ref/...path",
-			(i) => ({
-				org: "acme",
-				path: ["src", "core", `file-${i}.ts`],
-				ref: "main",
-				repo: `repo-${i}`,
-			}),
-		),
+		scenario("3 params + rest", "/orgs/:org/repos/:repo/tree/:ref/...path", (i) => ({
+			org: "acme",
+			path: ["src", "core", `file-${i}.ts`],
+			ref: "main",
+			repo: `repo-${i}`,
+		})),
 		scenario("optional before param", "/:lang?/posts/:slug", (i) => ({
 			lang: i % 2 === 0 ? "en" : undefined,
 			slug: `post-${i}`,
@@ -230,8 +211,7 @@ await runBench<Subject, Params>({
 			year: String(2000 + i),
 		})),
 	],
-	target: (create, current) =>
-		create(current.name)((current as Scenario).path),
+	target: (create, current) => create(current.name)((current as Scenario).path),
 	title: "compileClientPath (built path per call)",
 	variants: [
 		patched("current"),

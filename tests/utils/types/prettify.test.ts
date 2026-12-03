@@ -11,9 +11,10 @@ describe("Prettify", () => {
 	});
 
 	it("should preserve optional and readonly modifiers", () => {
-		expectTypeOf<
-			Prettify<{ b?: number } & { readonly a: string }>
-		>().branded.toEqualTypeOf<{ readonly a: string; b?: number }>();
+		expectTypeOf<Prettify<{ b?: number } & { readonly a: string }>>().branded.toEqualTypeOf<{
+			readonly a: string;
+			b?: number;
+		}>();
 	});
 
 	it("should preserve object unions", () => {

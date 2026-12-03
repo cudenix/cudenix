@@ -43,9 +43,7 @@ export const serializeFrame = (frame: AnySSEFrame): string => {
 		}
 
 		if (LINE_BREAK.test(event)) {
-			throw new TypeError(
-				"an event stream event name cannot contain a line break",
-			);
+			throw new TypeError("an event stream event name cannot contain a line break");
 		}
 
 		fields += `event: ${event}\n`;

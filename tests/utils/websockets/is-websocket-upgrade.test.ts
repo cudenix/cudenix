@@ -2,10 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { isWebSocketUpgrade } from "@/utils/websockets/is-websocket-upgrade";
 
-const headersOf = (
-	upgrade: string | undefined,
-	connection: string | undefined,
-): Headers => {
+const headersOf = (upgrade: string | undefined, connection: string | undefined): Headers => {
 	const headers = new Headers();
 
 	if (upgrade !== undefined) {
@@ -26,16 +23,8 @@ describe("isWebSocketUpgrade", () => {
 		["websocket in an upgrade list", "h2c, websocket", "Upgrade"],
 		["websocket first in an upgrade list", "websocket,h2c", "Upgrade"],
 		["upgrade in a connection list", "websocket", "keep-alive, Upgrade"],
-		[
-			"upgrade first in a connection list",
-			"websocket",
-			"Upgrade,keep-alive",
-		],
-		[
-			"tabs around the tokens",
-			"h2c,\twebsocket\t",
-			"keep-alive,\tupgrade\t",
-		],
+		["upgrade first in a connection list", "websocket", "Upgrade,keep-alive"],
+		["tabs around the tokens", "h2c,\twebsocket\t", "keep-alive,\tupgrade\t"],
 		["spaces around the tokens", " websocket ", " upgrade "],
 	] as const)("should accept %s", (_, upgrade, connection) => {
 		expect(isWebSocketUpgrade(headersOf(upgrade, connection))).toBe(true);

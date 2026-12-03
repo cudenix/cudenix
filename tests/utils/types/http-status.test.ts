@@ -1,10 +1,6 @@
 import { describe, expectTypeOf, it } from "bun:test";
 
-import type {
-	ErrorStatus,
-	NullBodyStatus,
-	SuccessStatus,
-} from "@/utils/types/http-status";
+import type { ErrorStatus, NullBodyStatus, SuccessStatus } from "@/utils/types/http-status";
 
 describe("ErrorStatus", () => {
 	it("should be exactly the registered 4xx and 5xx codes", () => {
@@ -87,9 +83,7 @@ describe("SuccessStatus", () => {
 		expectTypeOf<100>().not.toExtend<SuccessStatus>();
 		expectTypeOf<101>().not.toExtend<SuccessStatus>();
 		expectTypeOf<103>().not.toExtend<SuccessStatus>();
-		expectTypeOf<100 | 101 | 102 | 103>().not.toExtend<
-			ErrorStatus | SuccessStatus
-		>();
+		expectTypeOf<100 | 101 | 102 | 103>().not.toExtend<ErrorStatus | SuccessStatus>();
 	});
 
 	it("should not overlap with ErrorStatus", () => {

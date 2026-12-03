@@ -69,10 +69,7 @@ const attempt = (run: () => unknown): unknown => {
 	}
 };
 
-const apply = (
-	target: Headers | StagedHeaders,
-	[method, name, value]: Operation,
-): unknown =>
+const apply = (target: Headers | StagedHeaders, [method, name, value]: Operation): unknown =>
 	attempt(() =>
 		method === "append" || method === "set"
 			? target[method](name, value!)
@@ -95,9 +92,7 @@ const observe = (target: Headers | StagedHeaders): unknown => {
 		gets: NAMES.map((name) => attempt(() => target.get(name))),
 		getSetCookie: target.getSetCookie(),
 		has: NAMES.map((name) => attempt(() => target.has(name))),
-		json: Object.entries(target.toJSON()).toSorted(([a], [b]) =>
-			a < b ? -1 : 1,
-		),
+		json: Object.entries(target.toJSON()).toSorted(([a], [b]) => (a < b ? -1 : 1)),
 		keys: [...target.keys()],
 		listed: [...target.entries()],
 		values: [...target.values()],
@@ -108,15 +103,7 @@ const observe = (target: Headers | StagedHeaders): unknown => {
 const pick = <Item>(items: readonly Item[], next: () => number): Item =>
 	items[Math.floor(next() * items.length)]!;
 
-const METHODS = [
-	"append",
-	"append",
-	"set",
-	"set",
-	"delete",
-	"get",
-	"has",
-] as const;
+const METHODS = ["append", "append", "set", "set", "delete", "get", "has"] as const;
 
 describe("StagedHeaders", () => {
 	it("should start empty", () => {
@@ -145,12 +132,7 @@ describe("StagedHeaders", () => {
 		headers.append("Set-Cookie", "b=2");
 		headers.append("x-b", "3");
 
-		expect(headers.fieldNames).toEqual([
-			"x-b",
-			"set-cookie",
-			"a-c",
-			"set-cookie",
-		]);
+		expect(headers.fieldNames).toEqual(["x-b", "set-cookie", "a-c", "set-cookie"]);
 		expect(headers.fieldValues).toEqual(["1, 3", "a=1", "2", "b=2"]);
 	});
 
@@ -226,9 +208,7 @@ describe("StagedHeaders", () => {
 		const json = headers.toJSON();
 
 		expect(Object.getPrototypeOf(json)).toBe(Object.prototype);
-		expect(Object.getOwnPropertyDescriptor(json, "__proto__")?.value).toBe(
-			"x",
-		);
+		expect(Object.getOwnPropertyDescriptor(json, "__proto__")?.value).toBe("x");
 		expect(json["set-cookie"]).toEqual(["a=1"]);
 	});
 
@@ -258,29 +238,28 @@ describe("StagedHeaders", () => {
 		]);
 	});
 
-	it.each(
-		NAMES.flatMap((name) =>
-			VALUES.map((value): [string, string] => [name, value]),
-		),
-	)("should behave as a native Headers for %j and %j", (name, value) => {
-		const headers = new StagedHeaders();
-		const native = new Headers();
-		const operations: Operation[] = [
-			["append", name, value],
-			["append", name, value],
-			["set", "x-id", value],
-			["get", name],
-			["has", name],
-			["set", name, value],
-			["delete", "x-id"],
-		];
+	it.each(NAMES.flatMap((name) => VALUES.map((value): [string, string] => [name, value])))(
+		"should behave as a native Headers for %j and %j",
+		(name, value) => {
+			const headers = new StagedHeaders();
+			const native = new Headers();
+			const operations: Operation[] = [
+				["append", name, value],
+				["append", name, value],
+				["set", "x-id", value],
+				["get", name],
+				["has", name],
+				["set", name, value],
+				["delete", "x-id"],
+			];
 
-		for (const operation of operations) {
-			expect(apply(headers, operation)).toEqual(apply(native, operation));
-		}
+			for (const operation of operations) {
+				expect(apply(headers, operation)).toEqual(apply(native, operation));
+			}
 
-		expect(observe(headers)).toEqual(observe(native));
-	});
+			expect(observe(headers)).toEqual(observe(native));
+		},
+	);
 
 	it("should behave as a native Headers over random operations", () => {
 		const next = random(15);
@@ -297,9 +276,7 @@ describe("StagedHeaders", () => {
 					pick(VALUES, next),
 				];
 
-				expect(apply(headers, operation)).toEqual(
-					apply(native, operation),
-				);
+				expect(apply(headers, operation)).toEqual(apply(native, operation));
 			}
 
 			expect(observe(headers)).toEqual(observe(native));
@@ -328,10 +305,7 @@ describe("StagedHeaders", () => {
 			} else {
 				headers.set("x", value);
 
-				expect({ trimmed: headers.get("x"), value }).toEqual({
-					trimmed,
-					value,
-				});
+				expect({ trimmed: headers.get("x"), value }).toEqual({ trimmed, value });
 			}
 		}
 	});
@@ -340,12 +314,7 @@ describe("StagedHeaders", () => {
 	it("should trim the edges of a long value in linear time", () => {
 		const run = " ".repeat(262_144);
 
-		for (const value of [
-			`a${run}a `,
-			` a${run}a`,
-			` ${run}`,
-			`a${run}\t`,
-		]) {
+		for (const value of [`a${run}a `, ` a${run}a`, ` ${run}`, `a${run}\t`]) {
 			const headers = new StagedHeaders();
 			const started = Bun.nanoseconds();
 

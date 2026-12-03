@@ -9,10 +9,7 @@ export interface RawResult {
 
 const decoder = new TextDecoder();
 
-export const rawRouters = async (
-	server: ServedApp,
-	request: string,
-): Promise<RawResult> => {
+export const rawRouters = async (server: ServedApp, request: string): Promise<RawResult> => {
 	const callsBefore = server.fallbackCalls();
 	const { body, status } = await rawExchange(server.port, request);
 

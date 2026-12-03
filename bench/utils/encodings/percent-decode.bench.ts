@@ -1,22 +1,12 @@
-import {
-	type BenchScenario,
-	instancesOf,
-	patch,
-	runBench,
-	sourceOf,
-} from "../../harness";
+import { type BenchScenario, instancesOf, patch, runBench, sourceOf } from "../../harness";
 
 type Decoder = (value: string) => string;
 
 type Subject = (name: string) => Decoder;
 
-const FILES = [
-	"src/utils/encodings/hex-values.ts",
-	"src/utils/encodings/percent-decode.ts",
-];
+const FILES = ["src/utils/encodings/hex-values.ts", "src/utils/encodings/percent-decode.ts"];
 
-const decoderSource = (root: string): string =>
-	sourceOf(root, FILES, "percentDecode");
+const decoderSource = (root: string): string => sourceOf(root, FILES, "percentDecode");
 
 const load =
 	(make: (source: string) => string = (source) => source) =>
@@ -27,10 +17,7 @@ const load =
 	};
 
 const cycle = (values: readonly string[]): BenchScenario<string>["inputs"] => {
-	const list = Array.from(
-		{ length: 256 },
-		(_, i) => values[i % values.length]!,
-	);
+	const list = Array.from({ length: 256 }, (_, i) => values[i % values.length]!);
 
 	return () => list;
 };
@@ -46,17 +33,9 @@ await runBench<Subject, string>({
 			]),
 			name: "no escape",
 		},
+		{ inputs: cycle(["hello%20world", "a%2Fb", "50%25", "x%3Dy"]), name: "one ascii escape" },
 		{
-			inputs: cycle(["hello%20world", "a%2Fb", "50%25", "x%3Dy"]),
-			name: "one ascii escape",
-		},
-		{
-			inputs: cycle([
-				"Jos%C3%A9",
-				"Nu%C3%B1ez",
-				"caf%C3%A9",
-				"%C3%A9t%C3%A9",
-			]),
+			inputs: cycle(["Jos%C3%A9", "Nu%C3%B1ez", "caf%C3%A9", "%C3%A9t%C3%A9"]),
 			name: "short non-ascii",
 		},
 		{
@@ -75,10 +54,7 @@ await runBench<Subject, string>({
 			]),
 			name: "long mixed",
 		},
-		{
-			inputs: cycle(["100%zz", "50%", "%C0%80abc", "%ED%A0%80"]),
-			name: "malformed",
-		},
+		{ inputs: cycle(["100%zz", "50%", "%C0%80abc", "%ED%A0%80"]), name: "malformed" },
 	],
 	target: (create, scenario) => create(scenario.name),
 	title: "percentDecode",
@@ -98,9 +74,7 @@ await runBench<Subject, string>({
 		},
 		{
 			decided: true,
-			load: load((source) =>
-				patch(source, [["if (isNative)", "if (false)"]]),
-			),
+			load: load((source) => patch(source, [["if (isNative)", "if (false)"]])),
 			name: "tolerant loop only",
 		},
 	],

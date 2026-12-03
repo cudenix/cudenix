@@ -5,16 +5,8 @@ import { tmpdir } from "node:os";
 import { Cudenix } from "@/core/cudenix";
 import { type AnyModule, Module } from "@/core/module";
 import { fail } from "@/core/reply";
-import {
-	client,
-	type ClientInit,
-	type ClientRequestInit,
-} from "@/ecosystem/client/client";
-import {
-	ClientSocket,
-	connectSocket,
-	failSocket,
-} from "@/ecosystem/client/socket";
+import { client, type ClientInit, type ClientRequestInit } from "@/ecosystem/client/client";
+import { ClientSocket, connectSocket, failSocket } from "@/ecosystem/client/socket";
 
 import { schema, textSchema } from "../../helpers/schema";
 import { CLIENT_MODES, type ClientMode } from "../../helpers/serve-client";
@@ -45,19 +37,12 @@ const LINK = /^ws\+unix:\/\/(?<path>.+?):\//u;
 
 const Text = textSchema();
 
-const listen = <const App extends AnyModule>(
-	mode: ClientMode,
-	module: App,
-	init?: ClientInit,
-) => {
+const listen = <const App extends AnyModule>(mode: ClientMode, module: App, init?: ClientInit) => {
 	const app = new Cudenix(module);
 	const server = app.listen({ hostname: "127.0.0.1", port: 0 });
 
 	return {
-		api:
-			mode === "app"
-				? client(app, init)
-				: client<typeof app>(server.url.origin, init),
+		api: mode === "app" ? client(app, init) : client<typeof app>(server.url.origin, init),
 		server,
 		async [Symbol.asyncDispose]() {
 			await server.stop(true);
@@ -146,8 +131,7 @@ const guarded = () =>
 
 const rawShape = new Cudenix(new Module().ws("/raw", {}));
 
-const errorOf = (event: Event | undefined): unknown =>
-	(event as ErrorEvent | undefined)?.error;
+const errorOf = (event: Event | undefined): unknown => (event as ErrorEvent | undefined)?.error;
 
 const BROWSER_COOKIES =
 	"a browser cannot send the cookies of a call, only those of its own cookie jar";
@@ -224,9 +208,7 @@ describe("ecosystem/client/socket", () => {
 			expect(socket.readyState).toBe(CONNECTING);
 			expect(() => {
 				socket.send(1);
-			}).toThrow(
-				expect.objectContaining({ name: "InvalidStateError" }) as Error,
-			);
+			}).toThrow(expect.objectContaining({ name: "InvalidStateError" }) as Error);
 
 			await watched.opened;
 			socket.close();
@@ -331,9 +313,7 @@ describe("ecosystem/client/socket", () => {
 		});
 
 		it("should send headers, cookies, params and query in the handshake", async () => {
-			await using served = listen(mode, guarded(), {
-				headers: { authorization: "secret" },
-			});
+			await using served = listen(mode, guarded(), { headers: { authorization: "secret" } });
 
 			const socket = served.api.chat[":room"].ws({
 				cookies: { session: "a b;c" },
@@ -367,15 +347,9 @@ describe("ecosystem/client/socket", () => {
 		});
 
 		it("should connect once an async init resolves", async () => {
-			const gate = Promise.withResolvers<{
-				headers: Record<string, string>;
-			}>();
+			const gate = Promise.withResolvers<{ headers: Record<string, string> }>();
 
-			await using served = listen(
-				mode,
-				guarded(),
-				async () => gate.promise,
-			);
+			await using served = listen(mode, guarded(), async () => gate.promise);
 
 			const socket = served.api.chat[":room"].ws({
 				params: { room: "late" },
@@ -388,9 +362,7 @@ describe("ecosystem/client/socket", () => {
 			expect(socket.protocol).toBe("");
 			expect(() => {
 				socket.send(undefined);
-			}).toThrow(
-				expect.objectContaining({ name: "InvalidStateError" }) as Error,
-			);
+			}).toThrow(expect.objectContaining({ name: "InvalidStateError" }) as Error);
 
 			gate.resolve({ headers: { authorization: "secret" } });
 
@@ -474,9 +446,7 @@ describe("ecosystem/client/socket", () => {
 			expect(watched.errors.length).toBe(1);
 			expect(watched.errors[0]).toBeInstanceOf(ErrorEvent);
 			expect(errorOf(watched.errors[0])).toBe(thrown);
-			expect((watched.errors[0] as ErrorEvent).message).toBe(
-				"token store down",
-			);
+			expect((watched.errors[0] as ErrorEvent).message).toBe("token store down");
 			expect(socket.raw).toBeUndefined();
 		});
 
@@ -487,11 +457,7 @@ describe("ecosystem/client/socket", () => {
 		] as const)(
 			"should report an invalid header of a %s init as an error event",
 			async (_, make) => {
-				await using served = listen(
-					mode,
-					echo(),
-					make({ headers: { "x-token": "a\nb" } }),
-				);
+				await using served = listen(mode, echo(), make({ headers: { "x-token": "a\nb" } }));
 
 				const socket = served.api.echo.ws();
 				const watched = watch(socket);
@@ -535,10 +501,7 @@ describe("ecosystem/client/socket", () => {
 
 		try {
 			expect(() =>
-				api.chat[":room"].ws({
-					params: { room: ".." },
-					query: { page: "1" },
-				}),
+				api.chat[":room"].ws({ params: { room: ".." }, query: { page: "1" } }),
 			).toThrow(new Error('path param "room" cannot be "." or ".."'));
 			expect(calls).toBe(0);
 		} finally {
@@ -553,12 +516,9 @@ describe("ecosystem/client/socket", () => {
 			const server = app.listen({ unix });
 
 			try {
-				const socket = client(app, {
-					headers: { authorization: "secret" },
-				}).chat[":room"].ws({
-					params: { room: "u" },
-					query: { page: "5" },
-				});
+				const socket = client(app, { headers: { authorization: "secret" } }).chat[
+					":room"
+				].ws({ params: { room: "u" }, query: { page: "5" } });
 				const watched = watch(socket);
 
 				expect(await watched.next()).toEqual({
@@ -583,10 +543,9 @@ describe("ecosystem/client/socket", () => {
 			const server = app.listen({ unix });
 
 			try {
-				const socket = client<typeof app>(
-					"http://localhost",
-					async () => ({ unix }),
-				).echo.ws();
+				const socket = client<typeof app>("http://localhost", async () => ({
+					unix,
+				})).echo.ws();
 				const watched = watch(socket);
 
 				await watched.opened;
@@ -630,9 +589,7 @@ describe("ecosystem/client/socket", () => {
 					"http://localhost/api/",
 					"http://localhost",
 				]) {
-					await watch(
-						client<typeof rawShape>(base, { unix }).raw.ws(),
-					).closed;
+					await watch(client<typeof rawShape>(base, { unix }).raw.ws()).closed;
 				}
 
 				expect(paths).toEqual(["/api/raw", "/api/raw", "/raw"]);
@@ -660,9 +617,7 @@ describe("ecosystem/client/socket", () => {
 						process.env.TMPDIR = directory;
 
 						try {
-							return client<typeof app>("http://localhost", {
-								unix,
-							}).echo.ws();
+							return client<typeof app>("http://localhost", { unix }).echo.ws();
 						} finally {
 							process.env.TMPDIR = previous;
 						}
@@ -693,10 +648,7 @@ describe("ecosystem/client/socket", () => {
 				const before = await links();
 
 				for (const connect of [
-					() =>
-						client<typeof app>("http://localhost", async () => ({
-							unix,
-						})).echo.ws(),
+					() => client<typeof app>("http://localhost", async () => ({ unix })).echo.ws(),
 					() => client(app).echo.ws(),
 				]) {
 					const early = connect();
@@ -723,9 +675,7 @@ describe("ecosystem/client/socket", () => {
 			const unix = `${directory}/s.sock`;
 			const server = Bun.serve({
 				fetch: (request, bunServer) =>
-					bunServer.upgrade(request)
-						? undefined
-						: new Response(null, { status: 400 }),
+					bunServer.upgrade(request) ? undefined : new Response(null, { status: 400 }),
 				unix,
 				websocket: {
 					message(): void {
@@ -750,9 +700,7 @@ describe("ecosystem/client/socket", () => {
 				// @ts-expect-error bun-types omits Server#address, so unixPathOf reads it through a cast
 				expect(server.address).toBe(unix);
 				expect(server.url.pathname).not.toBe(unix);
-				expect(
-					() => new WebSocket("ws+unix:///tmp/a#b.sock:/x"),
-				).toThrow();
+				expect(() => new WebSocket("ws+unix:///tmp/a#b.sock:/x")).toThrow();
 			} finally {
 				await server.stop(true);
 				await rm(directory, { force: true, recursive: true });
@@ -816,11 +764,7 @@ describe("ecosystem/client/socket", () => {
 			"should pass the tls options of the init to the WebSocket with %s",
 			async (mode) => {
 				const app = new Cudenix(echo());
-				const server = app.listen({
-					hostname: "127.0.0.1",
-					port: 0,
-					tls: TLS,
-				});
+				const server = app.listen({ hostname: "127.0.0.1", port: 0, tls: TLS });
 
 				try {
 					const init = { tls: { rejectUnauthorized: false } };
@@ -860,9 +804,7 @@ describe("ecosystem/client/socket", () => {
 		const seen = Promise.withResolvers<[number, string]>();
 		const server = Bun.serve({
 			fetch(request, upgrader): Response | undefined {
-				return upgrader.upgrade(request)
-					? undefined
-					: new Response(null, { status: 400 });
+				return upgrader.upgrade(request) ? undefined : new Response(null, { status: 400 });
 			},
 			hostname: "127.0.0.1",
 			port: 0,
@@ -907,13 +849,7 @@ describe("ecosystem/client/socket", () => {
 
 		const watched = watch(socket);
 
-		connectSocket(
-			socket,
-			"ws://127.0.0.1:1/",
-			undefined,
-			undefined,
-			undefined,
-		);
+		connectSocket(socket, "ws://127.0.0.1:1/", undefined, undefined, undefined);
 
 		expect(socket.raw).toBeUndefined();
 		expect(watched.errors.length).toBe(1);
@@ -946,18 +882,12 @@ describe("ecosystem/client/socket", () => {
 					"wss://api.example/raw",
 					new Headers({ authorization: "secret" }),
 					{ protocols: ["v1"] },
-					{
-						proxy: "http://127.0.0.1:9",
-						tls: { rejectUnauthorized: false },
-					},
+					{ proxy: "http://127.0.0.1:9", tls: { rejectUnauthorized: false } },
 					true,
 				);
 				socket.close();
 
-				expect(seen).toEqual([
-					["wss://api.example/raw", ["v1"]],
-					["close"],
-				]);
+				expect(seen).toEqual([["wss://api.example/raw", ["v1"]], ["close"]]);
 				expect(socket.raw!.binaryType).toBe("arraybuffer");
 			} finally {
 				globalThis.WebSocket = Original;
@@ -990,9 +920,7 @@ describe("ecosystem/client/socket", () => {
 
 		it("should connect a browser bundle of the client, where Bun and process are undefined, whatever the init sends", async () => {
 			const build = await Bun.build({
-				entrypoints: [
-					`${import.meta.dir}/../../../src/ecosystem/client/index.ts`,
-				],
+				entrypoints: [`${import.meta.dir}/../../../src/ecosystem/client/index.ts`],
 				format: "cjs",
 				target: "browser",
 			});

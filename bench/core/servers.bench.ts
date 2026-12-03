@@ -45,24 +45,9 @@ const defineScenario = (
 };
 
 const SCENARIOS: readonly Scenario[] = [
-	defineScenario("served json", {
-		batch: 32,
-		chunk: 0,
-		chunks: 0,
-		source: "json",
-	}),
-	defineScenario("served stream 1 chunk", {
-		batch: 32,
-		chunk: 16,
-		chunks: 1,
-		source: "stream",
-	}),
-	defineScenario("served stream 3 chunks", {
-		batch: 32,
-		chunk: 16,
-		chunks: 3,
-		source: "stream",
-	}),
+	defineScenario("served json", { batch: 32, chunk: 0, chunks: 0, source: "json" }),
+	defineScenario("served stream 1 chunk", { batch: 32, chunk: 16, chunks: 1, source: "stream" }),
+	defineScenario("served stream 3 chunks", { batch: 32, chunk: 16, chunks: 3, source: "stream" }),
 	defineScenario("served stream 64 chunks", {
 		batch: 16,
 		chunk: 16,
@@ -113,9 +98,7 @@ const createStream = (scenario: Scenario): ReadableStream<Uint8Array> => {
 	});
 };
 
-const createGenerator = async function* (
-	scenario: Scenario,
-): AsyncGenerator<string> {
+const createGenerator = async function* (scenario: Scenario): AsyncGenerator<string> {
 	const text = "a".repeat(scenario.chunk);
 
 	for (let i = 0; i < scenario.chunks; i++) {
@@ -132,9 +115,7 @@ const createHandler = (subject: Subject, scenario: Scenario): Handler => {
 			}
 
 			return ok(
-				scenario.source === "stream"
-					? createStream(scenario)
-					: createGenerator(scenario),
+				scenario.source === "stream" ? createStream(scenario) : createGenerator(scenario),
 			);
 		}),
 	);
@@ -267,15 +248,13 @@ const VARIANTS: readonly BenchVariant<Subject>[] = [
 		decided: true,
 		load: loadSubject,
 		name: "async generator",
-		root: () =>
-			patchedRoot(currentRoot, SERVERS, replaceUntimed(GENERATOR)),
+		root: () => patchedRoot(currentRoot, SERVERS, replaceUntimed(GENERATOR)),
 	},
 	{
 		decided: true,
 		load: loadSubject,
 		name: "readMany generator",
-		root: () =>
-			patchedRoot(currentRoot, SERVERS, replaceUntimed(READ_MANY)),
+		root: () => patchedRoot(currentRoot, SERVERS, replaceUntimed(READ_MANY)),
 	},
 	{
 		// 1.034 on 1 000 chunks and 1.043 on a 1 000-chunk generator: within the 0.95 oxlint tie of prefer-catch, so the catch stays
@@ -297,8 +276,7 @@ try {
 			const scenario = target as Scenario;
 
 			return status === 200 &&
-				(scenario.source === "json" ||
-					body.length === scenario.chunk * scenario.chunks)
+				(scenario.source === "json" || body.length === scenario.chunk * scenario.chunks)
 				? undefined
 				: `answered ${status} with ${body.length} characters`;
 		},
@@ -306,9 +284,7 @@ try {
 		network: { modes: [SERVED] },
 		scenarios: SCENARIOS,
 		target: (subject, target, mode) =>
-			mode === SERVED
-				? handlerFor(subject, target as Scenario)
-				: undefined,
+			mode === SERVED ? handlerFor(subject, target as Scenario) : undefined,
 		time: 300,
 		title: "served streams",
 		variants: VARIANTS,

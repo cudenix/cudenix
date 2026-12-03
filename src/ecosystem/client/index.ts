@@ -12,9 +12,5 @@ export {
 } from "@/ecosystem/client/client";
 export type { ClientReply } from "@/ecosystem/client/reply";
 export type { ClientSocket } from "@/ecosystem/client/socket";
-export type {
-	ClientSSEFrame,
-	ClientSSEReturnFrame,
-	ClientSSEStream,
-} from "@/ecosystem/client/sse";
+export type { ClientSSEFrame, ClientSSEReturnFrame, ClientSSEStream } from "@/ecosystem/client/sse";
 export type { Jsonify } from "@/utils/types/jsonify";

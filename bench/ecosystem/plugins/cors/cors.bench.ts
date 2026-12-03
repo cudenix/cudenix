@@ -64,13 +64,7 @@ const listOf = (size: number): string[] =>
 		? [ALLOWED]
 		: size === 3
 			? LIST_3
-			: [
-					...Array.from(
-						{ length: size - 1 },
-						(_, i) => `https://${i}.example`,
-					),
-					ALLOWED,
-				];
+			: [...Array.from({ length: size - 1 }, (_, i) => `https://${i}.example`), ALLOWED];
 
 const listOptions =
 	(list: readonly string[]) =>
@@ -78,9 +72,7 @@ const listOptions =
 		legacy
 			? {
 					origin: (origin: string | undefined) =>
-						origin !== undefined && list.includes(origin)
-							? origin
-							: undefined,
+						origin !== undefined && list.includes(origin) ? origin : undefined,
 				}
 			: { origin: list };
 
@@ -88,10 +80,7 @@ const requestFor = (method: string, headers: Record<string, string>): Request =>
 	new Request(`${ORIGIN}/data`, { headers, method });
 
 const loadContext = async (root: string): Promise<ContextClass> => {
-	const loaded = await importRoot<typeof import("@/core/context")>(
-		root,
-		"src/core/context.ts",
-	);
+	const loaded = await importRoot<typeof import("@/core/context")>(root, "src/core/context.ts");
 
 	return loaded.Context;
 };
@@ -134,9 +123,7 @@ const directScenario = (size: number, origin: string): Scenario => {
 };
 
 const SCENARIOS: readonly Scenario[] = [
-	appScenario("* GET with Origin", requestFor("GET", { origin: ALLOWED }), {
-		plain: true,
-	}),
+	appScenario("* GET with Origin", requestFor("GET", { origin: ALLOWED }), { plain: true }),
 	appScenario("* GET without Origin", requestFor("GET", {}), { plain: true }),
 	appScenario("allow-list allowed", requestFor("GET", { origin: ALLOWED }), {
 		options: listOptions(LIST_3),
@@ -145,11 +132,9 @@ const SCENARIOS: readonly Scenario[] = [
 		loose: true,
 		options: listOptions(LIST_3),
 	}),
-	appScenario(
-		"credentials allow-list allowed",
-		requestFor("GET", { origin: ALLOWED }),
-		{ options: () => ({ credentials: true, origin: LIST_3 }) },
-	),
+	appScenario("credentials allow-list allowed", requestFor("GET", { origin: ALLOWED }), {
+		options: () => ({ credentials: true, origin: LIST_3 }),
+	}),
 	appScenario("allow-list without Origin", requestFor("GET", {}), {
 		options: listOptions(LIST_3),
 	}),
@@ -164,16 +149,11 @@ const SCENARIOS: readonly Scenario[] = [
 		options: (legacy) => ({
 			origin: legacy
 				? (origin: string | undefined) =>
-						origin !== undefined && LIST_3.includes(origin)
-							? origin
-							: undefined
+						origin !== undefined && LIST_3.includes(origin) ? origin : undefined
 				: (origin: string) => LIST_3.includes(origin),
 		}),
 	}),
-	appScenario(
-		"* preflight",
-		requestFor("OPTIONS", { ...PREFLIGHT_HEADERS, origin: ALLOWED }),
-	),
+	appScenario("* preflight", requestFor("OPTIONS", { ...PREFLIGHT_HEADERS, origin: ALLOWED })),
 	appScenario(
 		"allow-list preflight",
 		requestFor("OPTIONS", { ...PREFLIGHT_HEADERS, origin: ALLOWED }),
@@ -199,11 +179,9 @@ const instantiateCors = (
 	label: string,
 	api: Api,
 ): ((options?: Options) => unknown) =>
-	instantiate(source, label, {
-		fail: api.fail,
-		Module: api.Module,
-		ok: api.ok,
-	}) as (options?: Options) => unknown;
+	instantiate(source, label, { fail: api.fail, Module: api.Module, ok: api.ok }) as (
+		options?: Options,
+	) => unknown;
 
 const pluginFor = (subject: Subject, scenario: Scenario): unknown => {
 	let byScenario = plugins.get(subject);
@@ -249,10 +227,7 @@ const createApp = (subject: Subject, scenario: Scenario): App => {
 	return new Cudenix(module).compile();
 };
 
-const callDirect = (
-	middleware: unknown,
-	label: string,
-): ((input: Input) => Input) =>
+const callDirect = (middleware: unknown, label: string): ((input: Input) => Input) =>
 	instantiate(
 		"const { middleware, next } = dependencies;\nreturn (input) => { middleware(input, next); return input; };",
 		label,
@@ -279,10 +254,7 @@ const load = async (
 	};
 };
 
-const variant = (
-	name: string,
-	replacements: readonly Replacement[],
-): BenchVariant<Subject> => ({
+const variant = (name: string, replacements: readonly Replacement[]): BenchVariant<Subject> => ({
 	decided: true,
 	load: (root, copy) => load(root, copy, replacements),
 	name,
@@ -355,17 +327,11 @@ await runBench<Subject, Input>({
 		}
 
 		const response = output as Response;
-		const normalized: Normalized = {
-			body: await response.text(),
-			status: response.status,
-		};
+		const normalized: Normalized = { body: await response.text(), status: response.status };
 
 		return scenario.plain === true || scenario.loose === true
 			? normalized
-			: {
-					...normalized,
-					acao: response.headers.get("access-control-allow-origin"),
-				};
+			: { ...normalized, acao: response.headers.get("access-control-allow-origin") };
 	},
 	scenarios: SCENARIOS,
 	target: (subject, target) => {
@@ -391,10 +357,6 @@ await runBench<Subject, Input>({
 	},
 	time: 200,
 	title: "cors",
-	variants: [
-		{ load: (root, copy) => load(root, copy), name: "current" },
-		NONE,
-		...DECIDED,
-	],
+	variants: [{ load: (root, copy) => load(root, copy), name: "current" }, NONE, ...DECIDED],
 	warmupTime: 50,
 });

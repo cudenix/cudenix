@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type IsUpgrade = (headers: Headers) => boolean;
 
@@ -35,13 +30,7 @@ const scenario = (
 ): BenchScenario<Headers> => {
 	const list = Array.from(
 		{ length: BATCH },
-		() =>
-			new Headers({
-				accept: "*/*",
-				host: "localhost",
-				"user-agent": "bench",
-				...headers,
-			}),
+		() => new Headers({ accept: "*/*", host: "localhost", "user-agent": "bench", ...headers }),
 	);
 
 	return { inputs: () => list, name };
@@ -49,9 +38,7 @@ const scenario = (
 
 await runBench<Subject, Headers>({
 	check: (output) =>
-		typeof output === "boolean"
-			? undefined
-			: `returned ${Bun.inspect(output)}`,
+		typeof output === "boolean" ? undefined : `returned ${Bun.inspect(output)}`,
 	scenarios: [
 		scenario("plain GET", {}),
 		scenario("browser handshake", {
@@ -64,18 +51,13 @@ await runBench<Subject, Headers>({
 			connection: "keep-alive, Upgrade",
 			upgrade: "websocket",
 		}),
-		scenario("upgrade without connection", {
-			...HANDSHAKE,
-			upgrade: "websocket",
-		}),
+		scenario("upgrade without connection", { ...HANDSHAKE, upgrade: "websocket" }),
 		scenario("foreign upgrade", { connection: "Upgrade", upgrade: "h2c" }),
 	],
 	target: (create, { name }) => create(name),
 	title: "isWebSocketUpgrade",
 	variants: [
-		sourceVariant("current", (root) =>
-			sourceOf(root, FILE, "isWebSocketUpgrade"),
-		),
+		sourceVariant("current", (root) => sourceOf(root, FILE, "isWebSocketUpgrade")),
 		sourceVariant("token scan only", () => TOKEN_SCAN, { decided: true }),
 	],
 });

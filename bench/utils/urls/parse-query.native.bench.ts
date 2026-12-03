@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Parser = (url: string) => Record<string, unknown>;
 
@@ -18,13 +13,9 @@ const FILES = [
 const URL_SEARCH_PARAMS =
 	'return (url) => { const q = url.indexOf("?"); if (q === -1) { return Object.create(null); } const h = url.indexOf("#", q); return new URLSearchParams(url.slice(q + 1, h === -1 ? undefined : h)).toJSON(); };';
 
-const URL_SEARCH_PARAMS_OF_URL =
-	"return (url) => new URL(url).searchParams.toJSON();";
+const URL_SEARCH_PARAMS_OF_URL = "return (url) => new URL(url).searchParams.toJSON();";
 
-const urls = (
-	make: (i: number) => string,
-	count = 64,
-): BenchScenario<string>["inputs"] => {
+const urls = (make: (i: number) => string, count = 64): BenchScenario<string>["inputs"] => {
 	const list = Array.from({ length: count }, (_, i) => make(i));
 
 	return () => list;
@@ -44,19 +35,11 @@ const repeated = (keys: number, times: number, i: number): string => {
 
 await runBench<Subject, string>({
 	normalize: (output) =>
-		Object.entries(output as Record<string, unknown>).toSorted(([a], [b]) =>
-			a < b ? -1 : 1,
-		),
+		Object.entries(output as Record<string, unknown>).toSorted(([a], [b]) => (a < b ? -1 : 1)),
 	scenarios: [
+		{ inputs: urls((i) => `http://localhost:3000/products/${i}`, 512), name: "no query" },
 		{
-			inputs: urls((i) => `http://localhost:3000/products/${i}`, 512),
-			name: "no query",
-		},
-		{
-			inputs: urls(
-				(i) =>
-					`http://localhost:3000/search?q=bun+framework&page=${i}&sort=desc`,
-			),
+			inputs: urls((i) => `http://localhost:3000/search?q=bun+framework&page=${i}&sort=desc`),
 			name: "3 params",
 		},
 		{
@@ -72,13 +55,9 @@ await runBench<Subject, string>({
 	title: "parseQuery vs native URLSearchParams (native has no JSON coercion: an upper bound)",
 	variants: [
 		sourceVariant("current", (root) => sourceOf(root, FILES, "parseQuery")),
-		sourceVariant("URLSearchParams#toJSON", () => URL_SEARCH_PARAMS, {
+		sourceVariant("URLSearchParams#toJSON", () => URL_SEARCH_PARAMS, { decided: true }),
+		sourceVariant("new URL().searchParams.toJSON", () => URL_SEARCH_PARAMS_OF_URL, {
 			decided: true,
 		}),
-		sourceVariant(
-			"new URL().searchParams.toJSON",
-			() => URL_SEARCH_PARAMS_OF_URL,
-			{ decided: true },
-		),
 	],
 });

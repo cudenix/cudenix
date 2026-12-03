@@ -11,9 +11,7 @@ describe("ecosystem/client/cookie-header", () => {
 	});
 
 	it("should drop empty pairs and keep a nameless pair the call does not set", () => {
-		expect(cookieHeader(" ; flag;a=1 ;", { a: "2" }, false)).toBe(
-			"flag; a=2",
-		);
+		expect(cookieHeader(" ; flag;a=1 ;", { a: "2" }, false)).toBe("flag; a=2");
 		expect(cookieHeader("flag", { flag: "1" }, false)).toBe("flag=1");
 	});
 

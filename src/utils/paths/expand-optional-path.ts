@@ -21,11 +21,7 @@ export const expandOptionalPath = (path: string): string[] => {
 
 		let end = i;
 
-		while (
-			end < parts.length &&
-			parts[end]!.endsWith("?") &&
-			!isTrailingRest(parts, end)
-		) {
+		while (end < parts.length && parts[end]!.endsWith("?") && !isTrailingRest(parts, end)) {
 			end++;
 		}
 
@@ -55,7 +51,5 @@ export const expandOptionalPath = (path: string): string[] => {
 		i = tail ? end + 1 : end;
 	}
 
-	return variants.map((variant) =>
-		variant.length === 1 ? "/" : variant.join("/"),
-	);
+	return variants.map((variant) => (variant.length === 1 ? "/" : variant.join("/")));
 };

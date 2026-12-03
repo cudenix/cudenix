@@ -17,10 +17,7 @@ import {
 
 type Encoding = "br" | "gzip" | "zstd";
 
-type Engine = (
-	encoding: Encoding,
-	body: string,
-) => Promise<Uint8Array> | Uint8Array;
+type Engine = (encoding: Encoding, body: string) => Promise<Uint8Array> | Uint8Array;
 
 interface Scenario extends BenchScenario<string> {
 	readonly encoding: Encoding;
@@ -37,9 +34,7 @@ const makeJson = (bytes: number): string => {
 
 	for (let i = 0, length = 2; length < bytes; i++) {
 		const item = {
-			createdAt: new Date(
-				1_700_000_000_000 + i * 7_919_000,
-			).toISOString(),
+			createdAt: new Date(1_700_000_000_000 + i * 7_919_000).toISOString(),
 			email: `user${i}@example.com`,
 			id: i,
 			name: `User ${i} ${(i * 2_654_435_761).toString(36)}`,
@@ -72,9 +67,7 @@ const PAYLOADS = [
 	["16KB html", makeHtml(16_000), 4],
 ] as const;
 
-const SCENARIOS: readonly Scenario[] = (
-	["zstd", "br", "gzip"] as const
-).flatMap((encoding) =>
+const SCENARIOS: readonly Scenario[] = (["zstd", "br", "gzip"] as const).flatMap((encoding) =>
 	PAYLOADS.map(([size, text, batch]) => {
 		const inputs = Array.from({ length: batch }, () => text);
 
@@ -82,16 +75,9 @@ const SCENARIOS: readonly Scenario[] = (
 	}),
 );
 
-const load = (
-	root: string,
-	copy: string,
-	replacements: readonly Replacement[] = [],
-): Engine =>
+const load = (root: string, copy: string, replacements: readonly Replacement[] = []): Engine =>
 	instantiate(
-		patch(
-			sourceOf(root, FILE, "compressBytes", Object.keys(DEPENDENCIES)),
-			replacements,
-		),
+		patch(sourceOf(root, FILE, "compressBytes", Object.keys(DEPENDENCIES)), replacements),
 		copy,
 		DEPENDENCIES,
 	) as Engine;
@@ -108,21 +94,11 @@ const variant = (
 
 const VARIANTS: readonly BenchVariant<Engine>[] = [
 	{ load: (root, copy) => load(root, copy), name: "current" },
-	variant("zstd default level", [
-		["ZSTD_OPTIONS = { level: 1 }", "ZSTD_OPTIONS = {}"],
-	]),
-	variant("gzip level 1", [
-		["? Bun.gzipSync(body)", "? Bun.gzipSync(body, { level: 1 })"],
-	]),
-	variant("x zlib at every size", [
-		["body.length < GZIP_LIBDEFLATE_FROM", "true"],
-	]),
-	variant("libdeflate at every size", [
-		["body.length < GZIP_LIBDEFLATE_FROM", "false"],
-	]),
-	variant("br q4", [
-		["BROTLI_OPTIONS = { level: 2 }", "BROTLI_OPTIONS = { level: 4 }"],
-	]),
+	variant("zstd default level", [["ZSTD_OPTIONS = { level: 1 }", "ZSTD_OPTIONS = {}"]]),
+	variant("gzip level 1", [["? Bun.gzipSync(body)", "? Bun.gzipSync(body, { level: 1 })"]]),
+	variant("x zlib at every size", [["body.length < GZIP_LIBDEFLATE_FROM", "true"]]),
+	variant("libdeflate at every size", [["body.length < GZIP_LIBDEFLATE_FROM", "false"]]),
+	variant("br q4", [["BROTLI_OPTIONS = { level: 2 }", "BROTLI_OPTIONS = { level: 4 }"]]),
 	variant(
 		"CompressionStream",
 		[
@@ -157,15 +133,9 @@ const decode = (encoding: Encoding, bytes: Uint8Array<ArrayBuffer>): string =>
 await runBench<Engine, string>({
 	async: true,
 	normalize: (output, scenario) =>
-		Bun.hash(
-			decode(
-				(scenario as Scenario).encoding,
-				output as Uint8Array<ArrayBuffer>,
-			),
-		),
+		Bun.hash(decode((scenario as Scenario).encoding, output as Uint8Array<ArrayBuffer>)),
 	scenarios: SCENARIOS,
-	target: (engine, scenario) => (body) =>
-		engine((scenario as Scenario).encoding, body),
+	target: (engine, scenario) => (body) => engine((scenario as Scenario).encoding, body),
 	time: 200,
 	title: "compress engines",
 	variants: VARIANTS,
@@ -176,17 +146,11 @@ if (argument("variant") === undefined && !flag("verify-variants")) {
 	const rows: Record<string, number | string>[] = [];
 
 	for (const engine of VARIANTS) {
-		const compressBytes = await engine.load(
-			currentRoot,
-			`${engine.name} bytes`,
-		);
+		const compressBytes = await engine.load(currentRoot, `${engine.name} bytes`);
 		const row: Record<string, number | string> = { variant: engine.name };
 
 		for (const scenario of SCENARIOS) {
-			const output = await compressBytes(
-				scenario.encoding,
-				scenario.inputs("hot")[0]!,
-			);
+			const output = await compressBytes(scenario.encoding, scenario.inputs("hot")[0]!);
 
 			row[scenario.name] = output.byteLength;
 		}

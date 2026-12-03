@@ -23,14 +23,8 @@ describe("readStandard", () => {
 		["a function without ~standard", () => undefined],
 		["an object without ~standard", {}],
 		["an empty ~standard", { "~standard": {} }],
-		[
-			"~standard without validate",
-			{ "~standard": { vendor: "x", version: 1 } },
-		],
-		[
-			"~standard with a non-function validate",
-			{ "~standard": { validate: 1 } },
-		],
+		["~standard without validate", { "~standard": { vendor: "x", version: 1 } }],
+		["~standard with a non-function validate", { "~standard": { validate: 1 } }],
 		["a null ~standard", { "~standard": null }],
 	])("should reject %s", (_, value) => {
 		expect(readStandard(value)).toBeUndefined();

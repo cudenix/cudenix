@@ -16,8 +16,7 @@ interface Parsed {
 	readonly state: EventStreamState;
 }
 
-const RESERVED =
-	'the "return" event is reserved for the value the generator returns';
+const RESERVED = 'the "return" event is reserved for the value the generator returns';
 const EMPTY = "an event stream event name cannot be empty";
 const LINE_BREAK = "an event stream event name cannot contain a line break";
 const MAX_RETRY = 2_147_483_647;
@@ -28,10 +27,7 @@ const parse = async (text: string): Promise<Parsed> => {
 	const state = { lastEventId: PREVIOUS_ID, retry: DEFAULT_RETRY };
 	const frames: EventStreamFrame[] = [];
 
-	for await (const frame of parseEventStream(
-		new Response(text).body!,
-		state,
-	)) {
+	for await (const frame of parseEventStream(new Response(text).body!, state)) {
 		frames.push(frame);
 	}
 
@@ -49,9 +45,9 @@ const cyclic = (): unknown => {
 describe("serializeFrame", () => {
 	describe("fields", () => {
 		it("should write id, event, retry and data in that order", () => {
-			expect(
-				serializeFrame({ data: 1, event: "tick", id: "7", retry: 10 }),
-			).toBe("id: 7\nevent: tick\nretry: 10\ndata: 1\n\n");
+			expect(serializeFrame({ data: 1, event: "tick", id: "7", retry: 10 })).toBe(
+				"id: 7\nevent: tick\nretry: 10\ndata: 1\n\n",
+			);
 		});
 
 		it("should write only data without other fields", () => {
@@ -61,11 +57,7 @@ describe("serializeFrame", () => {
 
 	describe("data", () => {
 		it.each<[string, unknown, string]>([
-			[
-				"an object",
-				{ a: 1, b: { c: [true] } },
-				'{"a":1,"b":{"c":[true]}}',
-			],
+			["an object", { a: 1, b: { c: [true] } }, '{"a":1,"b":{"c":[true]}}'],
 			["an array", [1, "a", null], '[1,"a",null]'],
 			["a string quoted", "hello", '"hello"'],
 			["a numeric string quoted", "42", '"42"'],
@@ -132,9 +124,7 @@ describe("serializeFrame", () => {
 		});
 
 		it("should write every ASCII character but the unsafe ones", () => {
-			const ascii = String.fromCharCode(
-				...Array.from({ length: 128 }, (_, code) => code),
-			);
+			const ascii = String.fromCharCode(...Array.from({ length: 128 }, (_, code) => code));
 
 			expect(serializeFrame({ data: 1, id: ascii })).toBe(
 				`id: ${ascii.replaceAll(/[\0\n\r]/gu, "")}\ndata: 1\n\n`,
@@ -142,17 +132,13 @@ describe("serializeFrame", () => {
 		});
 
 		it("should write undefined data as null after an id", () => {
-			expect(serializeFrame({ data: undefined, id: "1" })).toBe(
-				"id: 1\ndata: null\n\n",
-			);
+			expect(serializeFrame({ data: undefined, id: "1" })).toBe("id: 1\ndata: null\n\n");
 		});
 	});
 
 	describe("event", () => {
 		it("should omit the message event", () => {
-			expect(serializeFrame({ data: 1, event: "message" })).toBe(
-				"data: 1\n\n",
-			);
+			expect(serializeFrame({ data: 1, event: "message" })).toBe("data: 1\n\n");
 		});
 
 		it.each([
@@ -165,9 +151,7 @@ describe("serializeFrame", () => {
 			["an event that would read as return", "re\r\nturn", LINE_BREAK],
 			["an event of line breaks only", "\r\n\0", LINE_BREAK],
 		])("should throw a TypeError for %s", (_, event, message) => {
-			expect(() => serializeFrame({ data: 1, event })).toThrow(
-				new TypeError(message),
-			);
+			expect(() => serializeFrame({ data: 1, event })).toThrow(new TypeError(message));
 			expect(() => serializeFrame({ data: 1, event })).toThrow(TypeError);
 		});
 	});
@@ -184,37 +168,24 @@ describe("serializeFrame", () => {
 			[1e21, `${MAX_RETRY}`],
 			[Infinity, `${MAX_RETRY}`],
 		])("should write %p as %s", (retry, value) => {
-			expect(serializeFrame({ data: 1, retry })).toBe(
-				`retry: ${value}\ndata: 1\n\n`,
-			);
+			expect(serializeFrame({ data: 1, retry })).toBe(`retry: ${value}\ndata: 1\n\n`);
 		});
 
-		it.each([-1, -0.5, Number.NaN, -Infinity])(
-			"should omit %p",
-			(retry) => {
-				expect(serializeFrame({ data: 1, retry })).toBe("data: 1\n\n");
-			},
-		);
+		it.each([-1, -0.5, Number.NaN, -Infinity])("should omit %p", (retry) => {
+			expect(serializeFrame({ data: 1, retry })).toBe("data: 1\n\n");
+		});
 	});
 });
 
 describe("serializeReturn", () => {
 	it.each<[string, unknown, string]>([
-		[
-			"an ok reply",
-			ok({ count: 1 }),
-			'{"content":{"count":1},"status":200,"success":true}',
-		],
+		["an ok reply", ok({ count: 1 }), '{"content":{"count":1},"status":200,"success":true}'],
 		[
 			"a fail reply",
 			fail("denied", { status: 401 }),
 			'{"content":"denied","status":401,"success":false}',
 		],
-		[
-			"a reply without content",
-			ok(undefined),
-			'{"status":204,"success":true}',
-		],
+		["a reply without content", ok(undefined), '{"status":204,"success":true}'],
 		["undefined as null", undefined, "null"],
 	])("should write %s as the return event", (_, value, json) => {
 		expect(serializeReturn(value)).toBe(`event: return\ndata: ${json}\n\n`);
@@ -228,21 +199,9 @@ describe("serializeReturn", () => {
 
 describe("parity with parseEventStream", () => {
 	it.each<[string, AnySSEFrame, string, string, number]>([
-		[
-			"data only",
-			{ data: { a: 1 } },
-			"message",
-			PREVIOUS_ID,
-			DEFAULT_RETRY,
-		],
+		["data only", { data: { a: 1 } }, "message", PREVIOUS_ID, DEFAULT_RETRY],
 		["a string", { data: "text", id: "7" }, "message", "7", DEFAULT_RETRY],
-		[
-			"every field",
-			{ data: [1, "x"], event: "tick", id: "1", retry: 1500 },
-			"tick",
-			"1",
-			1500,
-		],
+		["every field", { data: [1, "x"], event: "tick", id: "1", retry: 1500 }, "tick", "1", 1500],
 		[
 			"a sanitized id and a truncated retry",
 			{ data: null, id: "a\r\nb", retry: 1500.7 },
@@ -251,13 +210,7 @@ describe("parity with parseEventStream", () => {
 			1500,
 		],
 		["an empty id", { data: 0, id: "", retry: 0 }, "message", "", 0],
-		[
-			"an id stripped to empty",
-			{ data: true, id: "\0" },
-			"message",
-			"",
-			DEFAULT_RETRY,
-		],
+		["an id stripped to empty", { data: true, id: "\0" }, "message", "", DEFAULT_RETRY],
 		[
 			"an event and an omitted retry",
 			{ data: "a\nb\r", event: "ev", retry: -1 },
@@ -274,11 +227,7 @@ describe("parity with parseEventStream", () => {
 		],
 		[
 			"line separators and quotes",
-			{
-				data: { "\u2028": '"\u2029"' },
-				event: "message",
-				retry: Number.NaN,
-			},
+			{ data: { "\u2028": '"\u2029"' }, event: "message", retry: Number.NaN },
 			"message",
 			PREVIOUS_ID,
 			DEFAULT_RETRY,
@@ -286,9 +235,7 @@ describe("parity with parseEventStream", () => {
 	])("should round-trip %s", async (_, frame, event, id, retry) => {
 		const { frames, state } = await parse(serializeFrame(frame));
 
-		expect(frames).toEqual([
-			{ data: JSON.stringify(frame.data), event, id },
-		]);
+		expect(frames).toEqual([{ data: JSON.stringify(frame.data), event, id }]);
 		expect(JSON.parse(frames[0]!.data)).toEqual(frame.data);
 		expect(state).toEqual({ lastEventId: id, retry });
 	});
@@ -297,9 +244,7 @@ describe("parity with parseEventStream", () => {
 		const reply = ok({ count: 1 });
 		const { frames } = await parse(serializeReturn(reply));
 
-		expect(frames).toEqual([
-			{ data: JSON.stringify(reply), event: "return", id: PREVIOUS_ID },
-		]);
+		expect(frames).toEqual([{ data: JSON.stringify(reply), event: "return", id: PREVIOUS_ID }]);
 	});
 
 	it("should round-trip generated frames concatenated in one stream", async () => {
@@ -348,9 +293,7 @@ describe("parity with parseEventStream", () => {
 					return string();
 				}
 				case 5: {
-					return Array.from({ length: pick(4) }, () =>
-						json(depth + 1),
-					);
+					return Array.from({ length: pick(4) }, () => json(depth + 1));
 				}
 				default: {
 					const value: Record<string, unknown> = {};
@@ -401,9 +344,9 @@ describe("parity with parseEventStream", () => {
 		const { frames, state } = await parse(text);
 
 		expect(frames).toEqual(expected);
-		expect(
-			frames.map((frame) => JSON.parse(frame.data) as unknown),
-		).toEqual(sent.map((frame) => frame.data));
+		expect(frames.map((frame) => JSON.parse(frame.data) as unknown)).toEqual(
+			sent.map((frame) => frame.data),
+		);
 		expect(state).toEqual({ lastEventId, retry });
 	});
 
@@ -412,11 +355,7 @@ describe("parity with parseEventStream", () => {
 			{ data: "a\nb" },
 			{ data: "\r" },
 			{ data: "\n\nevent: x\ndata: y\n\n", id: "1\n\nevent: x" },
-			{
-				data: "\r\n\r\nretry: 1\r\n\r\n",
-				event: "tick",
-				id: "2\r\nretry: 1\r\n\r\n",
-			},
+			{ data: "\r\n\r\nretry: 1\r\n\r\n", event: "tick", id: "2\r\nretry: 1\r\n\r\n" },
 			{ data: 1, event: "id: 3", id: "\r\r" },
 		]
 			.map((frame) => serializeFrame(frame))
@@ -426,16 +365,8 @@ describe("parity with parseEventStream", () => {
 		expect(frames).toEqual([
 			{ data: String.raw`"a\nb"`, event: "message", id: PREVIOUS_ID },
 			{ data: String.raw`"\r"`, event: "message", id: PREVIOUS_ID },
-			{
-				data: String.raw`"\n\nevent: x\ndata: y\n\n"`,
-				event: "message",
-				id: "1event: x",
-			},
-			{
-				data: String.raw`"\r\n\r\nretry: 1\r\n\r\n"`,
-				event: "tick",
-				id: "2retry: 1",
-			},
+			{ data: String.raw`"\n\nevent: x\ndata: y\n\n"`, event: "message", id: "1event: x" },
+			{ data: String.raw`"\r\n\r\nretry: 1\r\n\r\n"`, event: "tick", id: "2retry: 1" },
 			{ data: "1", event: "id: 3", id: "" },
 		]);
 		expect(state).toEqual({ lastEventId: "", retry: DEFAULT_RETRY });
@@ -444,9 +375,7 @@ describe("parity with parseEventStream", () => {
 	it.each(["tick\n\ndata: injected\n\n", "\nid: 3\n\nevent", "a\rb"])(
 		"should refuse to write the event %p instead of letting it inject a field",
 		(event) => {
-			expect(() => serializeFrame({ data: 1, event })).toThrow(
-				new TypeError(LINE_BREAK),
-			);
+			expect(() => serializeFrame({ data: 1, event })).toThrow(new TypeError(LINE_BREAK));
 		},
 	);
 });

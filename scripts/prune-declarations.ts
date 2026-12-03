@@ -88,10 +88,7 @@ const COMPILER_OPTIONS = {
 };
 
 const meaningsOf = (statement: Statement): readonly Meaning[] | undefined => {
-	if (
-		isInterfaceDeclaration(statement) ||
-		isTypeAliasDeclaration(statement)
-	) {
+	if (isInterfaceDeclaration(statement) || isTypeAliasDeclaration(statement)) {
 		return TYPE;
 	}
 
@@ -115,10 +112,7 @@ const referenceMeanings = (identifier: Identifier): readonly Meaning[] => {
 	let node: Node = identifier;
 	let qualified = false;
 
-	while (
-		isQualifiedName(node.parent) ||
-		isPropertyAccessExpression(node.parent)
-	) {
+	while (isQualifiedName(node.parent) || isPropertyAccessExpression(node.parent)) {
 		qualified = true;
 		node = node.parent;
 	}
@@ -129,10 +123,7 @@ const referenceMeanings = (identifier: Identifier): readonly Meaning[] => {
 		return VALUE;
 	}
 
-	if (
-		isExpressionWithTypeArguments(parent) &&
-		isHeritageClause(parent.parent)
-	) {
+	if (isExpressionWithTypeArguments(parent) && isHeritageClause(parent.parent)) {
 		return parent.parent.token === SyntaxKind.ExtendsKeyword &&
 			isClassDeclaration(parent.parent.parent)
 			? BOTH
@@ -170,15 +161,12 @@ const parse = async (
 ): Promise<Map<string, Parsed>> => {
 	const api = new API({
 		fs: {
-			fileExists: (file): true | undefined =>
-				file === config ? true : undefined,
+			fileExists: (file): true | undefined => (file === config ? true : undefined),
 			readFile: (file): string | undefined =>
 				file === config
 					? JSON.stringify({
 							compilerOptions: COMPILER_OPTIONS,
-							files: entries.filter((entry) =>
-								contents.has(entry),
-							),
+							files: entries.filter((entry) => contents.has(entry)),
 						})
 					: contents.get(file),
 		},
@@ -197,20 +185,14 @@ const parse = async (
 				.map(async (file) => {
 					const source = (await program.getSourceFile(file))!;
 					const identifiers = identifiersOf(source);
-					const symbols =
-						await checker.getSymbolAtLocation(identifiers);
+					const symbols = await checker.getSymbolAtLocation(identifiers);
 					const symbolOf = new Map<Node, number | undefined>(
-						identifiers.map((identifier, index) => [
-							identifier,
-							symbols[index]?.id,
-						]),
+						identifiers.map((identifier, index) => [identifier, symbols[index]?.id]),
 					);
 					const target = (specifier: Node): string =>
 						path.resolve(
 							path.dirname(file),
-							textOf(source, specifier)
-								.slice(1, -1)
-								.replace(/\.js$/u, ".d.ts"),
+							textOf(source, specifier).slice(1, -1).replace(/\.js$/u, ".d.ts"),
 						);
 					const declared: Declared[] = [];
 					const imports = new Map<number, Link>();
@@ -219,60 +201,44 @@ const parse = async (
 
 					for (const statement of source.statements) {
 						const meanings = meaningsOf(statement);
-						const names =
-							meanings === undefined ? [] : namesOf(statement);
+						const names = meanings === undefined ? [] : namesOf(statement);
 
 						if (
 							meanings !== undefined &&
-							!textOf(source, statement).startsWith(
-								"export default ",
-							) &&
-							names.every((name): name is Identifier =>
-								isIdentifier(name),
-							)
+							!textOf(source, statement).startsWith("export default ") &&
+							names.every((name): name is Identifier => isIdentifier(name))
 						) {
 							for (const name of names) {
 								locals.set(symbolOf.get(name)!, name.text);
 							}
 
 							declared.push({
-								exported: textOf(source, statement).startsWith(
-									"export ",
-								),
+								exported: textOf(source, statement).startsWith("export "),
 								meanings,
 								names: names.map(({ text }) => text),
-								references: identifiersOf(statement).flatMap(
-									(identifier) => {
-										const symbol = symbolOf.get(identifier);
+								references: identifiersOf(statement).flatMap((identifier) => {
+									const symbol = symbolOf.get(identifier);
 
-										return symbol === undefined ||
-											names.includes(identifier)
-											? []
-											: referenceMeanings(identifier).map(
-													(meaning) => ({
-														meaning,
-														symbol,
-													}),
-												);
-									},
-								),
+									return symbol === undefined || names.includes(identifier)
+										? []
+										: referenceMeanings(identifier).map((meaning) => ({
+												meaning,
+												symbol,
+											}));
+								}),
 								statement,
 							});
 						} else if (
 							isImportDeclaration(statement) &&
 							isStringLiteral(statement.moduleSpecifier) &&
 							statement.importClause?.name === undefined &&
-							statement.importClause?.namedBindings !==
-								undefined &&
+							statement.importClause?.namedBindings !== undefined &&
 							isNamedImports(statement.importClause.namedBindings)
 						) {
-							for (const specifier of statement.importClause
-								.namedBindings.elements) {
+							for (const specifier of statement.importClause.namedBindings.elements) {
 								imports.set(symbolOf.get(specifier.name)!, {
 									file: target(statement.moduleSpecifier),
-									name:
-										specifier.propertyName?.text ??
-										specifier.name.text,
+									name: specifier.propertyName?.text ?? specifier.name.text,
 									specifier,
 								});
 							}
@@ -284,36 +250,22 @@ const parse = async (
 								? statement.exportClause.elements.length === 0
 								: isStringLiteral(statement.moduleSpecifier))
 						) {
-							for (const specifier of statement.exportClause
-								.elements) {
+							for (const specifier of statement.exportClause.elements) {
 								reExports.push({
 									exported: specifier.name.text,
 									file: target(statement.moduleSpecifier!),
 									meanings:
-										statement.isTypeOnly ||
-										specifier.isTypeOnly
-											? TYPE
-											: BOTH,
-									name:
-										specifier.propertyName?.text ??
-										specifier.name.text,
+										statement.isTypeOnly || specifier.isTypeOnly ? TYPE : BOTH,
+									name: specifier.propertyName?.text ?? specifier.name.text,
 									specifier,
 								});
 							}
 						} else {
-							unsupported.push(
-								`${relative(file)}: ${textOf(source, statement)}`,
-							);
+							unsupported.push(`${relative(file)}: ${textOf(source, statement)}`);
 						}
 					}
 
-					parsed.set(file, {
-						declared,
-						imports,
-						locals,
-						reExports,
-						source,
-					});
+					parsed.set(file, { declared, imports, locals, reExports, source });
 				}),
 		);
 	} finally {
@@ -366,15 +318,11 @@ const walk = (
 		if (unvisited.length > 0 && declarations === undefined) {
 			unresolved.push(relative(file));
 		} else if (unvisited.length > 0) {
-			const reExports = declarations!.reExports.filter(
-				({ exported }) => exported === name,
-			);
+			const reExports = declarations!.reExports.filter(({ exported }) => exported === name);
 
 			if (
 				reExports.length === 0 &&
-				!declarations!.declared.some(({ names }) =>
-					names.includes(name),
-				)
+				!declarations!.declared.some(({ names }) => names.includes(name))
 			) {
 				unresolved.push(`${relative(file)}: ${name}`);
 			}
@@ -387,9 +335,7 @@ const walk = (
 			for (const declaration of declarations!.declared) {
 				if (
 					declaration.names.includes(name) &&
-					declaration.meanings.some((meaning) =>
-						unvisited.includes(meaning),
-					)
+					declaration.meanings.some((meaning) => unvisited.includes(meaning))
 				) {
 					kept.add(declaration.statement);
 
@@ -401,11 +347,7 @@ const walk = (
 							queue.push([file, local, [meaning]]);
 						} else if (imported !== undefined) {
 							link(imported);
-							queue.push([
-								imported.file,
-								imported.name,
-								[meaning],
-							]);
+							queue.push([imported.file, imported.name, [meaning]]);
 						}
 					}
 				}
@@ -425,30 +367,20 @@ const emit = (
 	let hidden = false;
 
 	for (const statement of source.statements) {
-		const declaration = declared.find(
-			(candidate) => candidate.statement === statement,
-		);
+		const declaration = declared.find((candidate) => candidate.statement === statement);
 
 		if (declaration !== undefined && kept.has(statement)) {
 			const text = textOf(source, statement);
-			const imported = declaration.names.some((name) =>
-				named.has(`${file}\0${name}`),
-			);
+			const imported = declaration.names.some((name) => named.has(`${file}\0${name}`));
 
 			hidden ||= !imported || !declaration.exported;
-			output.push(
-				declaration.exported && !imported
-					? text.slice("export ".length)
-					: text,
-			);
+			output.push(declaration.exported && !imported ? text.slice("export ".length) : text);
 		} else if (
 			isImportDeclaration(statement) &&
 			isNamedImports(statement.importClause!.namedBindings!)
 		) {
 			const bindings = statement.importClause!.namedBindings;
-			const used = bindings.elements.filter((specifier) =>
-				linked.has(specifier),
-			);
+			const used = bindings.elements.filter((specifier) => linked.has(specifier));
 
 			if (used.length === bindings.elements.length) {
 				output.push(textOf(source, statement));
@@ -457,10 +389,7 @@ const emit = (
 					`${source.text.slice(statement.getStart(source), bindings.getStart(source))}{ ${used.map((specifier) => textOf(source, specifier)).join(", ")} }${source.text.slice(bindings.end, statement.end)}`,
 				);
 			}
-		} else if (
-			isExportDeclaration(statement) &&
-			statement.moduleSpecifier !== undefined
-		) {
+		} else if (isExportDeclaration(statement) && statement.moduleSpecifier !== undefined) {
 			output.push(textOf(source, statement));
 		}
 	}
@@ -477,18 +406,12 @@ export const pruneDeclarations = async (
 	sources: ReadonlyMap<string, string>,
 	roots: readonly string[],
 ): Promise<PrunedDeclarations> => {
-	const absolute = (declaration: string): string =>
-		path.resolve(outdir, declaration);
+	const absolute = (declaration: string): string => path.resolve(outdir, declaration);
 	const relative = (file: string): string => path.relative(outdir, file);
 	const entries = roots.map((root) => absolute(root));
 	const unsupported: string[] = [];
 	const parsed = await parse(
-		new Map(
-			[...sources].map(([declaration, source]) => [
-				absolute(declaration),
-				source,
-			]),
-		),
+		new Map([...sources].map(([declaration, source]) => [absolute(declaration), source])),
 		entries,
 		absolute(CONFIG),
 		unsupported,
@@ -500,9 +423,7 @@ export const pruneDeclarations = async (
 	for (const [file, declarations] of parsed) {
 		if (
 			entries.includes(file) ||
-			declarations.declared.some(({ statement }) =>
-				walked.kept.has(statement),
-			)
+			declarations.declared.some(({ statement }) => walked.kept.has(statement))
 		) {
 			reached.set(relative(file), emit(file, declarations, walked));
 		}

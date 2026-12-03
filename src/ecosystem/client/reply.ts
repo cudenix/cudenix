@@ -28,10 +28,7 @@ export type Rebuild = () => MaybePromise<BunFetchRequestInit>;
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an alias inlines into consumer declarations, where an interface outside the package exports cannot be named (TS2883)
 type AnyStreamReply = {
-	readonly content: SSEStream<
-		SSEFrame<unknown, string>,
-		AnyFail | AnyOk | undefined
-	>;
+	readonly content: SSEStream<SSEFrame<unknown, string>, AnyFail | AnyOk | undefined>;
 	readonly success: true;
 };
 
@@ -49,11 +46,7 @@ type ClientContent<Content> = Content extends null | undefined | void
 				? FormData
 				: Content extends URLSearchParams
 					? URLSearchParams
-					: Content extends
-								| AsyncIterable<unknown>
-								| Blob
-								| ReadableStream
-								| Response
+					: Content extends AsyncIterable<unknown> | Blob | ReadableStream | Response
 						? unknown
 						: Jsonify<Content>;
 
@@ -62,9 +55,7 @@ type EachReply<Response, Method, All> = Response extends AnyStreamReply
 		? PlainReply<Response, Method>
 		: StreamReply<
 				Response,
-				| LimitReply
-				| PlainReply<Exclude<All, AnyStreamReply>, Method>
-				| UnhandledErrorReply
+				LimitReply | PlainReply<Exclude<All, AnyStreamReply>, Method> | UnhandledErrorReply
 			>
 	: PlainReply<Response, Method>;
 
@@ -89,15 +80,11 @@ type RedirectStatus = 301 | 302 | 303 | 307 | 308;
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an alias inlines into consumer declarations, where an interface outside the package exports cannot be named (TS2883)
 type StreamReply<Response, Rejected> = {
-	readonly content: Response extends {
-		readonly content: SSEStream<infer Frame, infer Result>;
-	}
+	readonly content: Response extends { readonly content: SSEStream<infer Frame, infer Result> }
 		? ClientSSEStream<Frame, Result, Rejected>
 		: never;
 	readonly raw: globalThis.Response;
-	readonly status: Response extends { readonly status: infer Status }
-		? Status
-		: never;
+	readonly status: Response extends { readonly status: infer Status } ? Status : never;
 	readonly success: true;
 };
 
@@ -121,15 +108,7 @@ type UnhandledErrorReply = {
 	readonly success: false;
 };
 
-const IDEMPOTENT = new Set([
-	"DELETE",
-	"GET",
-	"HEAD",
-	"OPTIONS",
-	"PUT",
-	"QUERY",
-	"TRACE",
-]);
+const IDEMPOTENT = new Set(["DELETE", "GET", "HEAD", "OPTIONS", "PUT", "QUERY", "TRACE"]);
 
 export const isEventStream = (response: Response): boolean => {
 	if (response.status !== 200) {
@@ -139,20 +118,17 @@ export const isEventStream = (response: Response): boolean => {
 	// Bun drops the implicit content-type of a FormData, Blob or URLSearchParams body once body is read first
 	const contentType = response.headers.get("content-type");
 
-	return (
-		contentType !== null &&
-		EVENT_STREAM.test(contentType) &&
-		response.body !== null
-	);
+	return contentType !== null && EVENT_STREAM.test(contentType) && response.body !== null;
 };
 
 let readStream: typeof ReadEventStream | undefined;
 
-const reply = (
-	content: unknown,
-	raw: Response,
-	status: number,
-): AnyClientReply => ({ content, raw, status, success: status < 400 });
+const reply = (content: unknown, raw: Response, status: number): AnyClientReply => ({
+	content,
+	raw,
+	status,
+	success: status < 400,
+});
 
 export const readReply = (
 	response: Response,
@@ -175,16 +151,8 @@ export const readReply = (
 				read(
 					response,
 					init.signal ?? undefined,
-					IDEMPOTENT.has(method) &&
-						!(init.body instanceof ReadableStream)
-						? {
-								init,
-								isEventStream,
-								parseContent,
-								rebuild,
-								transport,
-								url,
-							}
+					IDEMPOTENT.has(method) && !(init.body instanceof ReadableStream)
+						? { init, isEventStream, parseContent, rebuild, transport, url }
 						: undefined,
 					owner,
 				),

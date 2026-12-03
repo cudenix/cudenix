@@ -6,11 +6,7 @@ const api = client(app);
 const headers = { authorization: "secret" };
 
 export const sockets = () => {
-	const room = api.rooms[":room"].ws({
-		headers,
-		params: { room: "a" },
-		query: { since: "1" },
-	});
+	const room = api.rooms[":room"].ws({ headers, params: { room: "a" }, query: { since: "1" } });
 
 	room.onmessage = (event) => event.data.at.length;
 	room.send({ text: "hi" });

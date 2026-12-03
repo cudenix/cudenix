@@ -86,10 +86,7 @@ const RULE =
 	"if (keyed.size === 0 || !isLarge && largest * 2 > total && total - largest < MIN_PARTITION_CAPTURES)";
 
 const ANCHORED: readonly Replacement[] = [
-	[
-		"const partitioned = partition(method, entries, miss, full);",
-		"const partitioned = void 0;",
-	],
+	["const partitioned = partition(method, entries, miss, full);", "const partitioned = void 0;"],
 	[
 		"const { url } = request, bucket = methodData.buckets === void 0 ? methodData : selectBucket(methodData, url);\n  if (bucket === void 0)\n    return methodData.miss(request, server);\n  const match = bucket.regexp.exec(url);",
 		"const bucket = methodData, match = bucket.regexp.exec(request.url);",
@@ -97,10 +94,7 @@ const ANCHORED: readonly Replacement[] = [
 ];
 
 const EXEC_EMPTY_FALLBACK: readonly Replacement[] = [
-	[
-		"?? (methodData.endpoints.length === 0 ? void 0 : methodData);",
-		"?? methodData;",
-	],
+	["?? (methodData.endpoints.length === 0 ? void 0 : methodData);", "?? methodData;"],
 ];
 
 const PARTITION: readonly Replacement[] = [
@@ -187,8 +181,7 @@ const declare = (shape: Shape, size: number): string[] => {
 	return paths.slice(0, size);
 };
 
-const isServed = (shape: Shape): boolean =>
-	shape === "served" || shape === "served-native";
+const isServed = (shape: Shape): boolean => shape === "served" || shape === "served-native";
 
 const compareRanks = (left: Route, right: Route): number => {
 	const a = left.compiled.ranks;
@@ -220,8 +213,10 @@ const routesOf = async (root: string, key: string): Promise<Route[]> => {
 		root,
 		"src/utils/paths/compile-path-pattern.ts",
 	);
-	const { degradeShadowedNatives, isNativePath } =
-		await importRoot<NativeModule>(root, "src/core/compile/native.ts");
+	const { degradeShadowedNatives, isNativePath } = await importRoot<NativeModule>(
+		root,
+		"src/core/compile/native.ts",
+	);
 	const [shape, size] = SIZED.get(key)!;
 	const routes = declare(shape, size)
 		.map((path) => ({
@@ -238,8 +233,7 @@ const routesOf = async (root: string, key: string): Promise<Route[]> => {
 };
 
 const toUrl = (path: string): string =>
-	ORIGIN +
-	path.replaceAll(/\/\.\.\.\w+\??/gu, "/a/b/c").replaceAll(/:\w+\??/gu, "v1");
+	ORIGIN + path.replaceAll(/\/\.\.\.\w+\??/gu, "/a/b/c").replaceAll(/:\w+\??/gu, "v1");
 
 const REFERENCE = new WeakMap<readonly Route[], RegExp[]>();
 
@@ -266,10 +260,7 @@ const reference = (routes: readonly Route[], url: string): string => {
 	return MISS;
 };
 
-const targetsOf = (
-	shape: Shape,
-	routes: readonly Route[],
-): [name: string, url: string][] => {
+const targetsOf = (shape: Shape, routes: readonly Route[]): [name: string, url: string][] => {
 	const candidates = routes.filter((route) => !route.native);
 	const pool = candidates.length === 0 ? routes : candidates;
 	const farMiss =
@@ -313,9 +304,7 @@ for (const [shape, sizes] of SHAPES) {
 
 const createEntry = (route: Route, isMarked: boolean): Entry => ({
 	chain: [],
-	createDispatch: isMarked
-		? (): (() => string) => () => route.path
-		: undefined,
+	createDispatch: isMarked ? (): (() => string) => () => route.path : undefined,
 	paramFlags: route.compiled.paramFlags,
 	paramKeys: route.compiled.paramKeys,
 	path: route.path,
@@ -451,9 +440,7 @@ const verifyRouters = async (): Promise<string[]> => {
 				checked++;
 
 				if (actual !== expected) {
-					problems.push(
-						`${candidate.name} / ${key} / ${url}: ${actual} ≠ ${expected}`,
-					);
+					problems.push(`${candidate.name} / ${key} / ${url}: ${actual} ≠ ${expected}`);
 				}
 			}
 		}
@@ -476,10 +463,7 @@ await runBench<Subject, Probe>({
 	modes: SHAPES.map(([shape]) => shape),
 	scenarios: SCENARIOS,
 	target: (subject, scenario) => {
-		const [router, table] = subject.create(
-			scenario.name,
-			(scenario as Scenario).key,
-		);
+		const [router, table] = subject.create(scenario.name, (scenario as Scenario).key);
 
 		return (request): string => router.dispatch(table, request, undefined);
 	},

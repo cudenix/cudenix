@@ -1,11 +1,7 @@
 import { discardStaged, keepSurviving, type Run } from "@/core/chain";
 import { toHead } from "@/core/compile/head";
 import type { Endpoint } from "@/core/compile/router";
-import {
-	type AnyContext,
-	Context,
-	type OwnedStagedResponse,
-} from "@/core/context";
+import { type AnyContext, Context, type OwnedStagedResponse } from "@/core/context";
 import { internalServerError } from "@/core/guard";
 import type { AnyFail, AnyOk } from "@/core/reply";
 import { response } from "@/core/response";
@@ -70,8 +66,7 @@ const PAYLOAD_TOO_LARGE_INIT = { status: 413 };
 
 // Bun answers 413 itself and rejects the read with a plain Error, so only its message tells the client's fault apart
 const isBodyLimit = (error: unknown): boolean =>
-	error instanceof Error &&
-	error.message === "Request body exceeded maxRequestBodySize";
+	error instanceof Error && error.message === "Request body exceeded maxRequestBodySize";
 
 const lastResort = (context: AnyContext, error: unknown): Response => {
 	if (isAbort(error, context.response.raw)) {
@@ -223,8 +218,7 @@ const UPGRADE_REQUIRED_INIT = {
 
 const BAD_UPGRADE_INIT = { status: 400 };
 
-export const upgradeRequired = (): Response =>
-	new Response(undefined, UPGRADE_REQUIRED_INIT);
+export const upgradeRequired = (): Response => new Response(undefined, UPGRADE_REQUIRED_INIT);
 
 const finishUpgrade = (
 	context: AnyContext,
@@ -247,9 +241,7 @@ const finishUpgrade = (
 				);
 	}
 
-	return upgradeSocket(context, route)
-		? undefined
-		: new Response(undefined, BAD_UPGRADE_INIT);
+	return upgradeSocket(context, route) ? undefined : new Response(undefined, BAD_UPGRADE_INIT);
 };
 
 export const handleUpgrade = (
@@ -267,8 +259,7 @@ export const handleUpgrade = (
 			return fallback(request, server, match);
 		}
 
-		return endpoint.paramKeys.length > 0 &&
-			parseParams(endpoint, request, match) === undefined
+		return endpoint.paramKeys.length > 0 && parseParams(endpoint, request, match) === undefined
 			? endpoint.notFound(request, server, served)
 			: upgradeRequired();
 	}

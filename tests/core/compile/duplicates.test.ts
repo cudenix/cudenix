@@ -92,9 +92,7 @@ const deadRoutes = (paths: readonly string[]): string[] => {
 				coverUrls.every(
 					(url) =>
 						!form.test(url) ||
-						sorted
-							.slice(0, position)
-							.some((earlier) => earlier.matcher.test(url)),
+						sorted.slice(0, position).some((earlier) => earlier.matcher.test(url)),
 				),
 			),
 		)
@@ -105,9 +103,7 @@ describe("core/compile/duplicates", () => {
 		[
 			"two static routes",
 			() =>
-				new Module()
-					.route("GET", "/same", ok("first"))
-					.route("GET", "/same", ok("second")),
+				new Module().route("GET", "/same", ok("first")).route("GET", "/same", ok("second")),
 			'duplicate route "GET /same": "GET /same" already matches it',
 		],
 		[
@@ -132,13 +128,7 @@ describe("core/compile/duplicates", () => {
 			() =>
 				new Module()
 					.route("GET", "/a/b", ok("first"))
-					.use(
-						new Module({ prefix: "/a/" }).route(
-							"GET",
-							"//b",
-							ok("second"),
-						),
-					),
+					.use(new Module({ prefix: "/a/" }).route("GET", "//b", ok("second"))),
 			'duplicate route "GET /a/b": "GET /a/b" already matches it',
 		],
 		[
@@ -160,9 +150,7 @@ describe("core/compile/duplicates", () => {
 		const mismatches: string[] = [];
 
 		for (let trial = 0; trial < 600; trial++) {
-			const paths = Array.from({ length: 2 + pick(5) }, () =>
-				randomRoutePath(pick),
-			);
+			const paths = Array.from({ length: 2 + pick(5) }, () => randomRoutePath(pick));
 			let module: AnyModule = new Module();
 
 			for (const path of paths) {
@@ -179,9 +167,8 @@ describe("core/compile/duplicates", () => {
 				thrown = (error as Error).message;
 			}
 
-			const named = /^(?:duplicate )?route "GET (?<path>[^"]+)"/u.exec(
-				thrown ?? "",
-			)?.groups?.path;
+			const named = /^(?:duplicate )?route "GET (?<path>[^"]+)"/u.exec(thrown ?? "")?.groups
+				?.path;
 
 			if (
 				(thrown === undefined) !== (dead.length === 0) ||
@@ -215,12 +202,8 @@ describe("core/compile/duplicates", () => {
 				.route("DELETE", "/u/:uid", ok("deleted")),
 		).compile();
 
-		const head = await app.fetch(
-			new Request("http://localhost/a", { method: "HEAD" }),
-		);
-		const options = await app.fetch(
-			new Request("http://localhost/u/1", { method: "OPTIONS" }),
-		);
+		const head = await app.fetch(new Request("http://localhost/a", { method: "HEAD" }));
+		const options = await app.fetch(new Request("http://localhost/u/1", { method: "OPTIONS" }));
 
 		expect(head.status).toBe(204);
 		expect(options.status).toBe(204);

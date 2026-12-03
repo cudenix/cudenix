@@ -12,16 +12,10 @@ export const serveClient = <const App extends AnyModule>(
 	init?: ClientInit,
 ) => {
 	const app = new Cudenix(module);
-	const server =
-		mode === "url"
-			? app.listen({ hostname: "127.0.0.1", port: 0 })
-			: undefined;
+	const server = mode === "url" ? app.listen({ hostname: "127.0.0.1", port: 0 }) : undefined;
 
 	return {
-		api:
-			server === undefined
-				? client(app, init)
-				: client<typeof app>(server.url.origin, init),
+		api: server === undefined ? client(app, init) : client<typeof app>(server.url.origin, init),
 		app,
 		origin: server === undefined ? "http://localhost" : server.url.origin,
 		async [Symbol.asyncDispose]() {

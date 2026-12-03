@@ -48,9 +48,7 @@ type PrefixHandler = (context: AnyContext) => AnyFail | undefined;
 type PrefixRuns = (chain: EndpointChain) => Run;
 
 const requestedMethod = (context: AnyContext): null | string =>
-	(context.request as ContextRequest).raw.headers.get(
-		"access-control-request-method",
-	);
+	(context.request as ContextRequest).raw.headers.get("access-control-request-method");
 
 const isPrefixOf = (prefix: EndpointChain, chain: EndpointChain): boolean => {
 	if (prefixLength(chain) !== prefix.length) {
@@ -117,10 +115,7 @@ export const createPrefixRuns = (handler: PrefixHandler): PrefixRuns => {
 		let run = runs.get(chain);
 
 		if (run === undefined) {
-			run = compose({
-				chain: chain.slice(0, prefixLength(chain)),
-				route,
-			});
+			run = compose({ chain: chain.slice(0, prefixLength(chain)), route });
 			runs.set(chain, run);
 		}
 
@@ -166,18 +161,12 @@ const resolveStatic = (
 		const requested = requestedMethod(context);
 		const chain = requested === null ? undefined : chains.get(requested);
 
-		return chain === undefined
-			? common(context)
-			: prefixRuns(chain)(context);
+		return chain === undefined ? common(context) : prefixRuns(chain)(context);
 	};
 };
 
 const createPreflight =
-	(
-		common: Run,
-		{ strictTables, tables }: PreflightState,
-		prefixRuns: PrefixRuns,
-	): Run =>
+	(common: Run, { strictTables, tables }: PreflightState, prefixRuns: PrefixRuns): Run =>
 	(context) => {
 		const requested = requestedMethod(context);
 		const table = requested === null ? undefined : tables.get(requested);
@@ -192,9 +181,7 @@ const createPreflight =
 
 		const chain = endpoint?.chain;
 
-		return chain === undefined
-			? common(context)
-			: prefixRuns(chain)(context);
+		return chain === undefined ? common(context) : prefixRuns(chain)(context);
 	};
 
 const resolvePreflight = (
@@ -277,10 +264,7 @@ export const addAutomaticOptions = (
 			const fallback = route.socket?.fallback;
 
 			if (group === undefined) {
-				groups.set(
-					route.pattern,
-					fallback === undefined ? [route] : [route, fallback],
-				);
+				groups.set(route.pattern, fallback === undefined ? [route] : [route, fallback]);
 			} else {
 				group.push(route);
 
@@ -332,12 +316,7 @@ export const addAutomaticOptions = (
 			native: isNative && isNativePath(first.path),
 			response: undefined,
 			route,
-			run: createLazyPreflight(
-				state,
-				first.paramKeys.length === 0,
-				chain,
-				common,
-			),
+			run: createLazyPreflight(state, first.paramKeys.length === 0, chain, common),
 			socket: undefined,
 			synthetic: true,
 		});

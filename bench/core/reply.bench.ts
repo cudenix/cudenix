@@ -36,19 +36,13 @@ const subject = (
 	return instancesOf(source, copy);
 };
 
-const variant = (
-	name: string,
-	replacements: readonly Replacement[],
-): BenchVariant<Subject> => ({
+const variant = (name: string, replacements: readonly Replacement[]): BenchVariant<Subject> => ({
 	decided: true,
 	load: (root, copy) => subject(root, copy, replacements),
 	name,
 });
 
-const list = (
-	count: number,
-	make: (i: number) => unknown,
-): BenchScenario<unknown>["inputs"] => {
+const list = (count: number, make: (i: number) => unknown): BenchScenario<unknown>["inputs"] => {
 	const inputs = Array.from({ length: count }, (_, i) => make(i));
 
 	return () => inputs;
@@ -73,30 +67,17 @@ await runBench<Subject, unknown>({
 		return {
 			content: content instanceof Response ? content.status : content,
 			// The base answers 200 for an empty ok; 204 is the intended change.
-			status:
-				name === "base" && scenario.name === "ok empty" ? 204 : status,
+			status: name === "base" && scenario.name === "ok empty" ? 204 : status,
 			success,
 		};
 	},
 	scenarios: [
 		{ inputs: list(2048, user), name: "ok object" },
-		{
-			inputs: list(2048, (i) => `pedido UY-${3008 + i}`),
-			name: "ok string",
-		},
-		{
-			inputs: list(2048, (i) => (i % 2 === 0 ? missing : undefined)),
-			name: "ok empty",
-		},
+		{ inputs: list(2048, (i) => `pedido UY-${3008 + i}`), name: "ok string" },
+		{ inputs: list(2048, (i) => (i % 2 === 0 ? missing : undefined)), name: "ok empty" },
 		{ inputs: list(2048, user), name: "ok status" },
-		{
-			inputs: list(2048, (i) => new Response(`pedido ${i}`)),
-			name: "ok response",
-		},
-		{
-			inputs: list(2048, (i) => `campo ${i} inválido`),
-			name: "fail default",
-		},
+		{ inputs: list(2048, (i) => new Response(`pedido ${i}`)), name: "ok response" },
+		{ inputs: list(2048, (i) => `campo ${i} inválido`), name: "fail default" },
 		{ inputs: list(2048, () => undefined), name: "fail status" },
 	],
 	target: (create, scenario) => create(scenario.name)[scenario.name],
@@ -113,10 +94,7 @@ await runBench<Subject, unknown>({
 			],
 		]),
 		variant("no response check", [
-			[
-				"  if (content instanceof Response)\n    return withResponse(content);\n",
-				"",
-			],
+			["  if (content instanceof Response)\n    return withResponse(content);\n", ""],
 		]),
 	],
 });

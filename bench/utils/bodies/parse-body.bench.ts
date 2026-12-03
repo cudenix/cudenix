@@ -26,9 +26,7 @@ const READ_FORM_DATA = "src/utils/bodies/read-form-data.ts";
 const MEDIA_TYPES = "src/utils/headers/media-types.ts";
 const parseBodyFiles = (root: string): string[] => [
 	...URLENCODED_FILES,
-	...[READ_FORM_DATA, MEDIA_TYPES].filter((file) =>
-		existsSync(path.join(root, file)),
-	),
+	...[READ_FORM_DATA, MEDIA_TYPES].filter((file) => existsSync(path.join(root, file))),
 	"src/utils/bodies/parse-body.ts",
 ];
 
@@ -118,10 +116,7 @@ const REGEX_KNOWN: readonly Replacement[] = [
 		'(contentType.length === 24 || contentType.charCodeAt(24) === 59) && contentType.startsWith("application/octet-stream") || ',
 		"",
 	],
-	[
-		'contentType.charCodeAt(19) === 59 && contentType.startsWith("multipart/form-data") || ',
-		"",
-	],
+	['contentType.charCodeAt(19) === 59 && contentType.startsWith("multipart/form-data") || ', ""],
 	[
 		'(contentType.length === 33 || contentType.charCodeAt(33) === 59) && contentType.startsWith("application/x-www-form-urlencoded") || ',
 		"",
@@ -143,11 +138,7 @@ const form =
 	"name=Luc%C3%ADa+Ramos&city=Montevideo&tag=home&tag=new&notes=Entregar+en+porter%C3%ADa";
 const boundary = "----BenchOrder57ef";
 const multipart = [
-	...Object.entries({
-		city: "Montevideo",
-		name: "Lucía",
-		notes: "Entregar en portería",
-	}).map(
+	...Object.entries({ city: "Montevideo", name: "Lucía", notes: "Entregar en portería" }).map(
 		([field, value]) =>
 			`--${boundary}\r\nContent-Disposition: form-data; name="${field}"\r\n\r\n${value}\r\n`,
 	),
@@ -167,10 +158,8 @@ const multipartList = [
 const binary = new Uint8Array(2048).fill(157);
 // ASCII bytes keep the legacy text reading foldable back into the same ArrayBuffer
 const image = new Uint8Array(2048).fill(80);
-const textBody =
-	"Order 97ae50 was received. Please confirm the requested delivery time.";
-const xml =
-	'<?xml version="1.0"?><order id="97ae50"><item sku="T-938" quantity="2"/></order>';
+const textBody = "Order 97ae50 was received. Please confirm the requested delivery time.";
+const xml = '<?xml version="1.0"?><order id="97ae50"><item sku="T-938" quantity="2"/></order>';
 
 type Case = readonly [body: Bun.BodyInit | undefined, type?: string];
 
@@ -191,9 +180,7 @@ const READ_CASES: Readonly<Record<string, readonly Case[]>> = {
 		[form, "application/x-www-form-urlencoded"],
 		[form, "application/x-www-form-urlencoded; charset=UTF-8"],
 	],
-	"multipart key[]": [
-		[multipartList, `multipart/form-data; boundary=${boundary}`],
-	],
+	"multipart key[]": [[multipartList, `multipart/form-data; boundary=${boundary}`]],
 	none: [[image], [undefined], [textBody], [undefined, ""]],
 	other: [
 		[xml, "application/xml"],
@@ -208,19 +195,13 @@ const READ_CASES: Readonly<Record<string, readonly Case[]>> = {
 	],
 };
 
-const CLASSIFY_TYPES: Readonly<
-	Record<string, readonly (string | undefined)[]>
-> = {
+const CLASSIFY_TYPES: Readonly<Record<string, readonly (string | undefined)[]>> = {
 	"+json": [
 		"application/problem+json",
 		"application/vnd.api+json",
 		"application/merge-patch+json; charset=utf-8",
 	],
-	json: [
-		"application/json",
-		"application/json; charset=utf-8",
-		"application/json",
-	],
+	json: ["application/json", "application/json; charset=utf-8", "application/json"],
 	known: [
 		"application/octet-stream",
 		`multipart/form-data; boundary=${boundary}`,
@@ -229,12 +210,7 @@ const CLASSIFY_TYPES: Readonly<
 	],
 	none: [undefined, ""],
 	other: ["application/xml", "image/png", "application/pdf"],
-	text: [
-		"text/plain; charset=utf-8",
-		"text/csv",
-		"text/plain",
-		"text/html; charset=utf-8",
-	],
+	text: ["text/plain; charset=utf-8", "text/csv", "text/plain", "text/html; charset=utf-8"],
 };
 
 const READ_BATCH = 64;
@@ -304,9 +280,7 @@ const toBuffer = (text: string): ArrayBuffer | undefined =>
 	text === "" ? undefined : encoder.encode(text).buffer;
 
 const kindOf = (output: unknown, scenario: BenchScenario<Request>): unknown =>
-	scenario.modes?.includes(CLASSIFY) === true
-		? (KINDS.get(output) ?? output)
-		: output;
+	scenario.modes?.includes(CLASSIFY) === true ? (KINDS.get(output) ?? output) : output;
 
 const LEGACY = new Set(["base", CASCADE_NAME]);
 
@@ -328,8 +302,7 @@ const foldLists = (output: unknown): unknown => {
 };
 
 const FOLDS: Readonly<Record<string, (output: unknown) => unknown>> = {
-	"+json": (output) =>
-		typeof output === "string" ? (JSON.parse(output) as unknown) : output,
+	"+json": (output) => (typeof output === "string" ? (JSON.parse(output) as unknown) : output),
 	"classify +json": (output) => (output === "text" ? "json" : output),
 	"classify none": (output) => (output === "text" ? "arrayBuffer" : output),
 	"classify other": (output) => (output === "text" ? "arrayBuffer" : output),
@@ -339,9 +312,7 @@ const FOLDS: Readonly<Record<string, (output: unknown) => unknown>> = {
 };
 
 const isObject = (output: unknown): boolean =>
-	typeof output === "object" &&
-	output !== null &&
-	!(output instanceof ArrayBuffer);
+	typeof output === "object" && output !== null && !(output instanceof ArrayBuffer);
 
 const EXPECTED: Readonly<Record<string, (output: unknown) => boolean>> = {
 	"+json": isObject,
@@ -353,8 +324,7 @@ const EXPECTED: Readonly<Record<string, (output: unknown) => boolean>> = {
 	"classify other": (output) => output === "arrayBuffer",
 	"classify text": (output) => output === "text",
 	json: isObject,
-	"known non-json": (output) =>
-		output instanceof ArrayBuffer || isObject(output),
+	"known non-json": (output) => output instanceof ArrayBuffer || isObject(output),
 	"multipart key[]": isObject,
 	none: (output) => output === undefined || output instanceof ArrayBuffer,
 	other: (output) => output instanceof ArrayBuffer,
@@ -364,9 +334,7 @@ const EXPECTED: Readonly<Record<string, (output: unknown) => boolean>> = {
 const scenarios: BenchScenario<Request>[] = [
 	...Object.entries(READ_CASES).map(([name, cases]) => ({
 		inputs: (): Request[] =>
-			Array.from({ length: READ_BATCH }, (_, i) =>
-				requestFor(cases[i % cases.length]!),
-			),
+			Array.from({ length: READ_BATCH }, (_, i) => requestFor(cases[i % cases.length]!)),
 		modes: [READ],
 		name,
 	})),
@@ -405,46 +373,32 @@ await runBench<Subject, Request>({
 	title: "parseBody",
 	variants: [
 		{
-			load: instances((root) =>
-				sourceOf(root, parseBodyFiles(root), "parseBody"),
-			),
+			load: instances((root) => sourceOf(root, parseBodyFiles(root), "parseBody")),
 			name: "current",
 		},
 		{
 			decided: true,
-			load: instances(
-				(root) =>
-					`${CASCADE}\n${sourceOf(root, URLENCODED_FILES, "parse")}`,
-			),
+			load: instances((root) => `${CASCADE}\n${sourceOf(root, URLENCODED_FILES, "parse")}`),
 			name: CASCADE_NAME,
 		},
 		{
 			decided: true,
 			load: instances((root) =>
-				replaceParseBody(
-					sourceOf(root, parseBodyFiles(root), "parseBody"),
-					PLAN_ORDER,
-				),
+				replaceParseBody(sourceOf(root, parseBodyFiles(root), "parseBody"), PLAN_ORDER),
 			),
 			name: PLAN_ORDER_NAME,
 		},
 		{
 			decided: true,
 			load: instances((root) =>
-				patch(
-					sourceOf(root, parseBodyFiles(root), "parseBody"),
-					REGEX_KNOWN,
-				),
+				patch(sourceOf(root, parseBodyFiles(root), "parseBody"), REGEX_KNOWN),
 			),
 			name: "regex only for known types",
 		},
 		{
 			decided: true,
 			load: instances((root) =>
-				patch(
-					sourceOf(root, parseBodyFiles(root), "parseBody"),
-					NO_JSON_SHORTCUT,
-				),
+				patch(sourceOf(root, parseBodyFiles(root), "parseBody"), NO_JSON_SHORTCUT),
 			),
 			name: "no json shortcut",
 		},

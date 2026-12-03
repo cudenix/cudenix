@@ -9,10 +9,7 @@ import {
 } from "@/core/response-validator";
 import { parseBody } from "@/utils/bodies/parse-body";
 import { parseCookies } from "@/utils/cookies/parse-cookies";
-import {
-	normalizeIssues,
-	type ValidationIssue,
-} from "@/utils/schemas/normalize-issues";
+import { normalizeIssues, type ValidationIssue } from "@/utils/schemas/normalize-issues";
 import { readStandard } from "@/utils/schemas/read-standard";
 import type { ExtractUrlParams } from "@/utils/types/extract-url-params";
 import type { HasFile } from "@/utils/types/has-file";
@@ -70,10 +67,7 @@ export type ValidationFail<T extends object> =
 	| ("body" extends keyof T ? MalformedBody : never)
 	| Fail<ValidationIssues, 422>;
 
-export interface ValidatorOptions<
-	Request extends ValidatorSchemas,
-	Path extends string = never,
-> {
+export interface ValidatorOptions<Request extends ValidatorSchemas, Path extends string = never> {
 	request: NoInfer<WireGuard<Request, Path>> & Request;
 }
 
@@ -109,9 +103,7 @@ type BodyGuard<Input> = Input extends ArrayBuffer
 						: [
 									UnsentValueKeys<
 										Input,
-										| Blob
-										| readonly (Blob | string)[]
-										| string
+										Blob | readonly (Blob | string)[] | string
 									>,
 							  ] extends [never]
 							? unknown
@@ -120,17 +112,11 @@ type BodyGuard<Input> = Input extends ArrayBuffer
 								}
 					: unknown;
 
-type ContainsUnrepresentable<
-	Value,
-	Depth extends unknown[],
-> = Value extends readonly unknown[]
+type ContainsUnrepresentable<Value, Depth extends unknown[]> = Value extends readonly unknown[]
 	? HasUnrepresentable<Value[number], [...Depth, unknown]>
 	: Value extends object
 		? true extends {
-				[K in keyof Value]-?: HasUnrepresentable<
-					Value[K],
-					[...Depth, unknown]
-				>;
+				[K in keyof Value]-?: HasUnrepresentable<Value[K], [...Depth, unknown]>;
 			}[keyof Value]
 			? true
 			: false
@@ -144,10 +130,7 @@ type DeclaredKeys<Keys> = Keys extends symbol
 			? never
 			: Keys;
 
-type HasUnrepresentable<
-	Value,
-	Depth extends unknown[] = [],
-> = Depth["length"] extends 8
+type HasUnrepresentable<Value, Depth extends unknown[] = []> = Depth["length"] extends 8
 	? false
 	: unknown extends Value
 		? false
@@ -239,10 +222,7 @@ type UnsentValueKeys<Input, Accepted> = {
 }[keyof Input];
 
 type ValidationIssues = Partial<
-	Record<
-		"body" | "cookies" | "headers" | "params" | "query",
-		ValidationIssue[]
-	>
+	Record<"body" | "cookies" | "headers" | "params" | "query", ValidationIssue[]>
 >;
 
 interface Validator {
@@ -284,33 +264,23 @@ type WireGuard<Request, Path extends string> = ([Path] extends [never]
 			: BodyGuard<InferValidatorInput<Schema>>
 		: unknown) &
 	(Request extends { cookies: infer Schema }
-		? [InvalidValueKeys<InferValidatorInput<Schema>, string>] extends [
-				never,
-			]
+		? [InvalidValueKeys<InferValidatorInput<Schema>, string>] extends [never]
 			? unknown
 			: { cookies: "cookie values arrive as strings" }
 		: unknown) &
 	(Request extends { headers: infer Schema }
-		? [
-				Exclude<
-					DeclaredKeys<keyof InferValidatorInput<Schema>>,
-					Lowercase<string>
-				>,
-			] extends [never]
-			? [InvalidValueKeys<InferValidatorInput<Schema>, string>] extends [
-					never,
-				]
+		? [Exclude<DeclaredKeys<keyof InferValidatorInput<Schema>>, Lowercase<string>>] extends [
+				never,
+			]
+			? [InvalidValueKeys<InferValidatorInput<Schema>, string>] extends [never]
 				? unknown
 				: { headers: "header values arrive as strings" }
 			: { headers: "header names must be lowercase" }
 		: unknown) &
 	(Request extends { params: infer Schema }
-		? [
-				InvalidValueKeys<
-					InferValidatorInput<Schema>,
-					readonly string[] | string
-				>,
-			] extends [never]
+		? [InvalidValueKeys<InferValidatorInput<Schema>, readonly string[] | string>] extends [
+				never,
+			]
 			? unknown
 			: { params: "params values arrive as strings" }
 		: unknown) &
@@ -329,32 +299,21 @@ type WireGuard<Request, Path extends string> = ([Path] extends [never]
 					>,
 					[]
 				>
-				? {
-						query: "query values arrive as strings, string arrays or JSON objects";
-					}
+				? { query: "query values arrive as strings, string arrays or JSON objects" }
 				: unknown
-			: {
-					query: "query values arrive as strings, string arrays or JSON objects";
-				}
+			: { query: "query values arrive as strings, string arrays or JSON objects" }
 		: unknown);
 
 const MALFORMED: Result = { issues: [] };
 
 const PARSERS = {
-	cookies: (raw: Request): unknown =>
-		parseCookies(raw.headers.get("cookie") ?? ""),
+	cookies: (raw: Request): unknown => parseCookies(raw.headers.get("cookie") ?? ""),
 	headers: (raw: Request): unknown => raw.headers.toJSON(),
 	params: (raw: Request): unknown => (raw as Bun.BunRequest).params ?? {},
 	query: (raw: Request): unknown => parseQuery(raw.url),
 };
 
-const VALIDATOR_KEYS = new Set([
-	"body",
-	"cookies",
-	"headers",
-	"params",
-	"query",
-]);
+const VALIDATOR_KEYS = new Set(["body", "cookies", "headers", "params", "query"]);
 
 const malformed = (): Result => MALFORMED;
 
@@ -370,9 +329,7 @@ const readBody = (request: ContextRequest): Promise<unknown> => {
 			return parsed as Promise<unknown>;
 		}
 
-		throw new Error(
-			"request body was already read; clone the request before reading it",
-		);
+		throw new Error("request body was already read; clone the request before reading it");
 	}
 
 	const parsed = parseBody(raw);
@@ -404,9 +361,7 @@ const createSlot = (
 		return {
 			key,
 			run: (request): MaybePromise<Result> =>
-				standard.validate(
-					((request as RawHolder)[input] ??= request[key]),
-				),
+				standard.validate(((request as RawHolder)[input] ??= request[key])),
 		};
 	}
 
@@ -445,9 +400,7 @@ const createFirstSlot = (
 		return {
 			key,
 			run: (request): MaybePromise<Result> =>
-				standard.validate(
-					((request as RawHolder)[raw] ??= request[key]),
-				),
+				standard.validate(((request as RawHolder)[raw] ??= request[key])),
 		};
 	}
 
@@ -545,28 +498,21 @@ const bindSharedChain = (
 	shared: Shared,
 ): EndpointChain => {
 	const bound: EndpointChain = [];
-	const parsed = new Set<keyof ValidatorRequest>(
-		paramKeys.length === 0 ? [] : ["params"],
-	);
+	const parsed = new Set<keyof ValidatorRequest>(paramKeys.length === 0 ? [] : ["params"]);
 	const started = new Set<keyof ValidatorRequest>();
 
 	for (let i = 0; i < chain.length; i++) {
 		const link = chain[i]!;
 
 		bound.push(
-			link.type === "VALIDATOR"
-				? bindSharedValidator(link, parsed, shared, started)
-				: link,
+			link.type === "VALIDATOR" ? bindSharedValidator(link, parsed, shared, started) : link,
 		);
 	}
 
 	return bound;
 };
 
-const bindValidator = (
-	link: AnyValidator,
-	parsed: Set<keyof ValidatorRequest>,
-): AnyValidator => {
+const bindValidator = (link: AnyValidator, parsed: Set<keyof ValidatorRequest>): AnyValidator => {
 	const { standards } = link;
 	const slots: ValidatorSlot[] = [];
 
@@ -616,9 +562,7 @@ export const bindChain = (
 	bodiless: string | undefined,
 ): EndpointChain => {
 	const bound: EndpointChain = [];
-	const parsed = new Set<keyof ValidatorRequest>(
-		paramKeys.length === 0 ? [] : ["params"],
-	);
+	const parsed = new Set<keyof ValidatorRequest>(paramKeys.length === 0 ? [] : ["params"]);
 
 	let declared = paramKeys.length === 0 ? 0 : 1;
 
@@ -643,9 +587,7 @@ export const bindChain = (
 
 	const shared = findShared(chain);
 
-	return shared === undefined
-		? bound
-		: bindSharedChain(chain, paramKeys, shared);
+	return shared === undefined ? bound : bindSharedChain(chain, paramKeys, shared);
 };
 
 const collect = (
@@ -662,8 +604,7 @@ const collect = (
 
 	const collected = errors ?? {};
 
-	collected[key] =
-		result === MALFORMED ? MALFORMED : normalizeIssues(result.issues);
+	collected[key] = result === MALFORMED ? MALFORMED : normalizeIssues(result.issues);
 
 	return collected;
 };
@@ -683,12 +624,7 @@ const resume = (
 					slots,
 					next,
 					index + 1,
-					collect(
-						context.request as ContextRequest,
-						slots[index]!.key,
-						settled,
-						errors,
-					),
+					collect(context.request as ContextRequest, slots[index]!.key, settled, errors),
 				)
 			: undefined,
 	);
@@ -765,9 +701,7 @@ export const createValidator = (
 			const standard = readStandard(value);
 
 			if (standard === undefined) {
-				throw new Error(
-					`validator "${name}" must be a Standard Schema`,
-				);
+				throw new Error(`validator "${name}" must be a Standard Schema`);
 			}
 
 			keys.push(name as keyof ValidatorRequest);
@@ -815,9 +749,6 @@ export const validate = (
 
 	context.response.content =
 		errors.body === MALFORMED
-			? fail(
-					{ body: [{ message: "malformed request body", path: [] }] },
-					{ status: 400 },
-				)
+			? fail({ body: [{ message: "malformed request body", path: [] }] }, { status: 400 })
 			: fail(errors, { status: 422 });
 };

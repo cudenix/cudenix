@@ -6,9 +6,7 @@ import { serializeBody } from "@/utils/bodies/serialize-body";
 const BYTES = [137, 80, 78, 71, 0, 255];
 const PROTO = "__proto__";
 
-const serialize = (
-	body: unknown,
-): { headers: Headers; result: Bun.BodyInit | undefined } => {
+const serialize = (body: unknown): { headers: Headers; result: Bun.BodyInit | undefined } => {
 	const headers = new Headers({ "x-a": "v1" });
 
 	return { headers, result: serializeBody(body, headers) };
@@ -18,18 +16,11 @@ const expectUntouched = (headers: Headers): void => {
 	expect([...headers]).toEqual([["x-a", "v1"]]);
 };
 
-const roundTrip = async (
-	body: unknown,
-	init?: Record<string, string>,
-): Promise<unknown> => {
+const roundTrip = async (body: unknown, init?: Record<string, string>): Promise<unknown> => {
 	const headers = new Headers(init);
 
 	return parseBody(
-		new Request("http://x/", {
-			body: serializeBody(body, headers),
-			headers,
-			method: "POST",
-		}),
+		new Request("http://x/", { body: serializeBody(body, headers), headers, method: "POST" }),
 	);
 };
 
@@ -50,9 +41,7 @@ describe("serializeBody", () => {
 				const { headers, result } = serialize(body);
 
 				expect(result).toBe(body);
-				expect(headers.get("content-type")).toBe(
-					"text/plain;charset=utf-8",
-				);
+				expect(headers.get("content-type")).toBe("text/plain;charset=utf-8");
 				expect(headers.get("x-a")).toBe("v1");
 			},
 		);
@@ -127,17 +116,13 @@ describe("serializeBody", () => {
 			expect(result).toBeInstanceOf(FormData);
 			expect((result as FormData).get("b")).toBe("v2");
 			expect(
-				new Uint8Array(
-					await ((result as FormData).get("a") as Blob).arrayBuffer(),
-				),
+				new Uint8Array(await ((result as FormData).get("a") as Blob).arrayBuffer()),
 			).toEqual(new Uint8Array(await blob.arrayBuffer()));
 			expectUntouched(headers);
 		});
 
 		it("should keep the name and type of a File", async () => {
-			const { result } = serialize({
-				a: new File(["v1"], "a.txt", { type: "text/plain" }),
-			});
+			const { result } = serialize({ a: new File(["v1"], "a.txt", { type: "text/plain" }) });
 			const file = (result as FormData).get("a") as File;
 
 			expect(file).toBeInstanceOf(File);
@@ -148,16 +133,11 @@ describe("serializeBody", () => {
 		it.each<[name: string, body: () => unknown]>([
 			["a FormData", () => new FormData()],
 			["an object with a Blob", () => ({ a: new Blob(["v1"]) })],
-			[
-				"an object with a Blob in an array",
-				() => ({ a: [new Blob(["v1"])] }),
-			],
+			["an object with a Blob in an array", () => ({ a: [new Blob(["v1"])] })],
 		])(
 			"should drop a content-type of the caller for %s, which needs its own boundary",
 			(_, body) => {
-				const headers = new Headers({
-					"content-type": "application/json",
-				});
+				const headers = new Headers({ "content-type": "application/json" });
 
 				serializeBody(body(), headers);
 
@@ -224,19 +204,13 @@ describe("serializeBody", () => {
 
 		it("should throw on an empty array beside a file", () => {
 			expect(() => serialize({ a: new Blob(["v1"]), b: [] })).toThrow(
-				new TypeError(
-					'multipart field "b" cannot be an empty array; leave it undefined',
-				),
+				new TypeError('multipart field "b" cannot be an empty array; leave it undefined'),
 			);
 		});
 
 		it("should throw on a field name that ends with []", () => {
-			expect(() =>
-				serialize({ a: new Blob(["v1"]), "b[]": "v2" }),
-			).toThrow(
-				new TypeError(
-					'multipart field "b[]" cannot end with "[]"; it marks an array',
-				),
+			expect(() => serialize({ a: new Blob(["v1"]), "b[]": "v2" })).toThrow(
+				new TypeError('multipart field "b[]" cannot end with "[]"; it marks an array'),
 			);
 		});
 
@@ -256,19 +230,13 @@ describe("serializeBody", () => {
 			expect(await roundTrip(body)).toEqual(body);
 		});
 
-		it.each([null, 0, false])(
-			"should round-trip %p as JSON",
-			async (body) => {
-				expect(await roundTrip(body)).toBe(body);
-			},
-		);
+		it.each([null, 0, false])("should round-trip %p as JSON", async (body) => {
+			expect(await roundTrip(body)).toBe(body);
+		});
 
 		it("should round-trip JSON with a +json content-type of the caller", async () => {
 			expect(
-				await roundTrip(
-					{ a: "v1" },
-					{ "content-type": "application/merge-patch+json" },
-				),
+				await roundTrip({ a: "v1" }, { "content-type": "application/merge-patch+json" }),
 			).toEqual({ a: "v1" });
 		});
 
@@ -278,8 +246,7 @@ describe("serializeBody", () => {
 
 		it("should round-trip text over the network", async () => {
 			const server = Bun.serve({
-				fetch: async (request) =>
-					Response.json({ body: await parseBody(request) }),
+				fetch: async (request) => Response.json({ body: await parseBody(request) }),
 				hostname: "127.0.0.1",
 				port: 0,
 			});
@@ -299,17 +266,16 @@ describe("serializeBody", () => {
 		});
 
 		it("should round-trip text with the content-type of the caller", async () => {
-			expect(
-				await roundTrip("v1 é", {
-					"content-type": "text/plain;charset=utf-8",
-				}),
-			).toBe("v1 é");
+			expect(await roundTrip("v1 é", { "content-type": "text/plain;charset=utf-8" })).toBe(
+				"v1 é",
+			);
 		});
 
 		it("should round-trip URLSearchParams", async () => {
-			expect(
-				await roundTrip(new URLSearchParams("a=v1&a=v2&b=%20")),
-			).toEqual({ a: ["v1", "v2"], b: " " });
+			expect(await roundTrip(new URLSearchParams("a=v1&a=v2&b=%20"))).toEqual({
+				a: ["v1", "v2"],
+				b: " ",
+			});
 		});
 
 		it("should round-trip multipart with arrays of any length", async () => {
@@ -362,34 +328,24 @@ describe("serializeBody", () => {
 			const parsed = (await roundTrip(body)) as Record<string, unknown>;
 
 			expect(Object.getPrototypeOf(parsed)).toBeNull();
-			expect(Object.getOwnPropertyDescriptor(parsed, PROTO)?.value).toBe(
-				"v1",
-			);
-			expect(
-				Object.getOwnPropertyDescriptor(parsed, "constructor")?.value,
-			).toEqual([expect.any(File)]);
+			expect(Object.getOwnPropertyDescriptor(parsed, PROTO)?.value).toBe("v1");
+			expect(Object.getOwnPropertyDescriptor(parsed, "constructor")?.value).toEqual([
+				expect.any(File),
+			]);
 			expect(({} as Record<string, unknown>).v1).toBeUndefined();
 		});
 
 		it("should round-trip an empty file list as JSON when no other field is a Blob", async () => {
-			expect(await roundTrip({ a: [], b: "v1" })).toEqual({
-				a: [],
-				b: "v1",
-			});
+			expect(await roundTrip({ a: [], b: "v1" })).toEqual({ a: [], b: "v1" });
 		});
 
 		it.each([
 			["a Uint8Array", new Uint8Array(BYTES)],
-			[
-				"a Blob",
-				new Blob([new Uint8Array(BYTES)], {
-					type: "application/octet-stream",
-				}),
-			],
+			["a Blob", new Blob([new Uint8Array(BYTES)], { type: "application/octet-stream" })],
 		])("should round-trip %s as bytes", async (_, body) => {
-			expect(
-				new Uint8Array((await roundTrip(body)) as ArrayBuffer),
-			).toEqual(new Uint8Array(BYTES));
+			expect(new Uint8Array((await roundTrip(body)) as ArrayBuffer)).toEqual(
+				new Uint8Array(BYTES),
+			);
 		});
 	});
 });

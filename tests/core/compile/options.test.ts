@@ -27,9 +27,7 @@ const PREFIX_SHAPES: [string, AnyModule][] = [
 		new Module()
 			.route("GET", "/a", ok("a"))
 			.group((group) =>
-				group
-					.validator({ request: { query: schema() } })
-					.route("POST", "/b", ok("b")),
+				group.validator({ request: { query: schema() } }).route("POST", "/b", ok("b")),
 			),
 	],
 	[
@@ -37,9 +35,7 @@ const PREFIX_SHAPES: [string, AnyModule][] = [
 		new Module()
 			.route("GET", "/a", ok("a"))
 			.group((group) =>
-				group
-					.middleware((_context, next) => next())
-					.route("POST", "/b", ok("b")),
+				group.middleware((_context, next) => next()).route("POST", "/b", ok("b")),
 			),
 	],
 ];
@@ -78,17 +74,12 @@ const preflights = async (
 	}
 };
 
-const headerReads = async (
-	module: AnyModule,
-	path: `/${string}`,
-): Promise<number> => {
+const headerReads = async (module: AnyModule, path: `/${string}`): Promise<number> => {
 	const app = new Cudenix(module);
 	const reads = { count: 0 };
 
 	for (let i = 0; i < 2; i++) {
-		const request = new Request(`http://localhost${path}`, {
-			method: "OPTIONS",
-		});
+		const request = new Request(`http://localhost${path}`, { method: "OPTIONS" });
 		const { headers } = request;
 
 		Object.defineProperty(request, "headers", {
@@ -109,9 +100,7 @@ const headerReads = async (
 
 const scoped = (path: `/${string}`) =>
 	new Module().group((group) =>
-		group
-			.middleware((_context, next) => next())
-			.route("GET", path, ok("get")),
+		group.middleware((_context, next) => next()).route("GET", path, ok("get")),
 	);
 
 const chained = () =>
@@ -144,20 +133,14 @@ describe("core/compile/options", () => {
 
 			await using server = serveApp(module);
 
-			expect(
-				appState(server.app).routes["/items/:id"]?.OPTIONS,
-			).toBeDefined();
+			expect(appState(server.app).routes["/items/:id"]?.OPTIONS).toBeDefined();
 
 			for (const result of [
 				await server.fetch("/items/1", { method: "OPTIONS" }),
-				await server.app.fetch(
-					new Request(server.url("/items/1"), { method: "OPTIONS" }),
-				),
+				await server.app.fetch(new Request(server.url("/items/1"), { method: "OPTIONS" })),
 			]) {
 				expect(result.status).toBe(204);
-				expect(result.headers.get("allow")).toBe(
-					"GET, HEAD, POST, OPTIONS",
-				);
+				expect(result.headers.get("allow")).toBe("GET, HEAD, POST, OPTIONS");
 				expect(result.headers.get("x-outer")).toBe("v1");
 				expect(await result.text()).toBe("");
 			}
@@ -184,11 +167,7 @@ describe("core/compile/options", () => {
 				new Module()
 					.use(shared)
 					.route("DELETE", "/a/:other", () => ok("delete"))
-					.group((group) =>
-						group
-							.use(own)
-							.route("DELETE", "/b/:id", () => ok("delete")),
-					)
+					.group((group) => group.use(own).route("DELETE", "/b/:id", () => ok("delete")))
 					.route("GET", "/b/:other", () => ok("get"))
 					.use(own)
 					.route("GET", "/a/:id", () => ok("get")),
@@ -200,9 +179,7 @@ describe("core/compile/options", () => {
 				);
 
 				expect(result.status).toBe(204);
-				expect(result.headers.get("allow")).toBe(
-					"DELETE, GET, HEAD, OPTIONS",
-				);
+				expect(result.headers.get("allow")).toBe("DELETE, GET, HEAD, OPTIONS");
 			}
 
 			expect(calls).toEqual(["shared", "shared"]);
@@ -220,9 +197,7 @@ describe("core/compile/options", () => {
 				new Request(server.url("/a"), { method: "OPTIONS" }),
 			);
 
-			expect(
-				appState(server.app).methods.OPTIONS!.endpoints,
-			).toHaveLength(1);
+			expect(appState(server.app).methods.OPTIONS!.endpoints).toHaveLength(1);
 			expect(await live.text()).toBe("declared");
 			expect(await direct.text()).toBe("declared");
 		});
@@ -231,18 +206,14 @@ describe("core/compile/options", () => {
 			await using server = serveApp(
 				new Module()
 					.middleware((context, next) =>
-						context.request.raw.method === "OPTIONS"
-							? ok("preflight")
-							: next(),
+						context.request.raw.method === "OPTIONS" ? ok("preflight") : next(),
 					)
 					.route("GET", "/a", () => ok("a")),
 			);
 
 			for (const result of [
 				await server.fetch("/a", { method: "OPTIONS" }),
-				await server.app.fetch(
-					new Request(server.url("/a"), { method: "OPTIONS" }),
-				),
+				await server.app.fetch(new Request(server.url("/a"), { method: "OPTIONS" })),
 			]) {
 				expect(result.status).toBe(200);
 				expect(result.headers.get("allow")).toBeNull();
@@ -264,15 +235,11 @@ describe("core/compile/options", () => {
 
 			for (const result of [
 				await server.fetch("/u/1", { method: "OPTIONS" }),
-				await server.app.fetch(
-					new Request(server.url("/u/1"), { method: "OPTIONS" }),
-				),
+				await server.app.fetch(new Request(server.url("/u/1"), { method: "OPTIONS" })),
 			]) {
 				expect(result.status).toBe(204);
 				expect(result.headers.get("x-route")).toBe("/u/:id");
-				expect(result.headers.get("allow")).toBe(
-					"GET, HEAD, POST, OPTIONS",
-				);
+				expect(result.headers.get("allow")).toBe("GET, HEAD, POST, OPTIONS");
 			}
 		});
 
@@ -342,9 +309,7 @@ describe("core/compile/options", () => {
 		});
 
 		it("should answer an unmatched OPTIONS with 404", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("a")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("a")));
 
 			const live = await server.fetch("/b", { method: "OPTIONS" });
 			const direct = await server.app.fetch(
@@ -385,19 +350,16 @@ describe("core/compile/options", () => {
 				] as const) {
 					const response = await app.fetch(
 						new Request(`http://localhost${path}`, {
-							headers: {
-								"access-control-request-method": "GET",
-								origin: A,
-							},
+							headers: { "access-control-request-method": "GET", origin: A },
 							method: "OPTIONS",
 						}),
 					);
 
-					expect([
+					expect([path, response.status, response.headers.get("allow")]).toEqual([
 						path,
-						response.status,
-						response.headers.get("allow"),
-					]).toEqual([path, 204, allow]);
+						204,
+						allow,
+					]);
 				}
 			},
 		);
@@ -427,14 +389,10 @@ describe("core/compile/options", () => {
 			await preflights(
 				new Module()
 					.group((group) =>
-						group
-							.middleware(cors({ origin: A }))
-							.route("POST", "/same", ok("a")),
+						group.middleware(cors({ origin: A })).route("POST", "/same", ok("a")),
 					)
 					.group((group) =>
-						group
-							.middleware(cors({ origin: B }))
-							.route("PUT", "/same", ok("b")),
+						group.middleware(cors({ origin: B })).route("PUT", "/same", ok("b")),
 					),
 				[
 					["/same", "POST", A, A],
@@ -449,9 +407,7 @@ describe("core/compile/options", () => {
 			await preflights(
 				new Module()
 					.group((group) =>
-						group
-							.middleware(cors({ origin: A }))
-							.route("GET", "/tags/:id", ok("tag")),
+						group.middleware(cors({ origin: A })).route("GET", "/tags/:id", ok("tag")),
 					)
 					.group((group) =>
 						group
@@ -489,14 +445,12 @@ describe("core/compile/options", () => {
 
 		it("should fall back to the shared prefix for a method that no route of the url answers", async () => {
 			await preflights(
-				new Module()
-					.route("GET", "/plain", ok("plain"))
-					.group((group) =>
-						group
-							.middleware(cors({ origin: A }))
-							.route("GET", "/a", ok("a"))
-							.route("POST", "/b/:id", ok("b")),
-					),
+				new Module().route("GET", "/plain", ok("plain")).group((group) =>
+					group
+						.middleware(cors({ origin: A }))
+						.route("GET", "/a", ok("a"))
+						.route("POST", "/b/:id", ok("b")),
+				),
 				[
 					["/a", "PATCH", A, A],
 					["/a", "POST", A, A],
@@ -541,9 +495,7 @@ describe("core/compile/options", () => {
 			).toBe(2);
 			expect(
 				await headerReads(
-					new Module()
-						.route("POST", "/b", ok("b"))
-						.use(scoped("/a/:id")),
+					new Module().route("POST", "/b", ok("b")).use(scoped("/a/:id")),
 					"/a/1",
 				),
 			).toBe(2);
@@ -560,9 +512,7 @@ describe("core/compile/options", () => {
 
 							return next();
 						})
-						.validator({
-							request: { body: schema<{ name: string }>() },
-						})
+						.validator({ request: { body: schema<{ name: string }>() } })
 						.middleware((_context, next) => {
 							calls.push("after validator");
 
@@ -583,9 +533,7 @@ describe("core/compile/options", () => {
 	describe("websocket fallbacks", () => {
 		it("should answer OPTIONS of a ws path with the GET of its fallback and without the ws chain", async () => {
 			const app = new Cudenix(
-				new Module()
-					.route("GET", "/w", () => ok("page"))
-					.use(chained().ws("/w", {})),
+				new Module().route("GET", "/w", () => ok("page")).use(chained().ws("/w", {})),
 			);
 
 			const response = await app.fetch(
@@ -614,9 +562,7 @@ describe("core/compile/options", () => {
 			);
 
 			expect(response.status).toBe(204);
-			expect(response.headers.get("allow")).toBe(
-				"GET, HEAD, POST, OPTIONS",
-			);
+			expect(response.headers.get("allow")).toBe("GET, HEAD, POST, OPTIONS");
 			expect(response.headers.get("x-chain")).toBeNull();
 		});
 	});

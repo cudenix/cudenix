@@ -10,23 +10,11 @@ describe("decodeRestParam", () => {
 		["return one empty segment for an empty value", "", [""]],
 		["decode a value without separators", "a%20b", ["a b"]],
 		["split a value without escapes", "a/b/c", ["a", "b", "c"]],
-		[
-			"preserve empty segments without escapes",
-			"/a//b/",
-			["", "a", "", "b", ""],
-		],
+		["preserve empty segments without escapes", "/a//b/", ["", "a", "", "b", ""]],
 		["decode an escape in the first segment", "a%20b/c", ["a b", "c"]],
-		[
-			"decode an escape in a middle segment",
-			"a/b%20c/d",
-			["a", "b c", "d"],
-		],
+		["decode an escape in a middle segment", "a/b%20c/d", ["a", "b c", "d"]],
 		["decode an escape in the last segment", "a/b/c%21", ["a", "b", "c!"]],
-		[
-			"preserve empty segments next to an encoded one",
-			"/a%20b//c/",
-			["", "a b", "", "c", ""],
-		],
+		["preserve empty segments next to an encoded one", "/a%20b//c/", ["", "a b", "", "c", ""]],
 		["keep dots that are not a whole segment", "a%20./..b", ["a .", "..b"]],
 		[
 			"keep raw dots that are not a whole segment",
@@ -81,9 +69,7 @@ const reference = (value: string): string[] | undefined => {
 
 	const decoded = segments.map((segment) => percentDecode(segment));
 
-	return decoded.some((segment) => segment === "." || segment === "..")
-		? undefined
-		: decoded;
+	return decoded.some((segment) => segment === "." || segment === "..") ? undefined : decoded;
 };
 
 describe("decodeRestParam against a reference", () => {

@@ -37,10 +37,7 @@ export const buildPatched = async (
 			stdout: "ignore",
 		});
 
-		return await Promise.all([
-			new Response(build.stderr).text(),
-			build.exited,
-		]);
+		return await Promise.all([new Response(build.stderr).text(), build.exited]);
 	} finally {
 		await rm(directory, { force: true, recursive: true });
 	}

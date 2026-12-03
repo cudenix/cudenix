@@ -51,9 +51,7 @@ const prepare = (): void => {
 
 	ENCODER = new TextEncoder();
 	KEEP_ALIVE = ENCODER.encode(":\n\n");
-	FAILED = ENCODER.encode(
-		'event: return\ndata: {"status":500,"success":false}\n\n',
-	);
+	FAILED = ENCODER.encode('event: return\ndata: {"status":500,"success":false}\n\n');
 	tickers = new Map([[KEEP_ALIVE_INTERVAL, keepAlive]]);
 	serverTickers = new WeakMap();
 	OPENING = new Set();
@@ -87,11 +85,7 @@ export const keepAliveFor = (server: Bun.Server<unknown>): Ticker => {
 	if (ticker === undefined) {
 		ticker =
 			server.port === undefined
-				? tickerFor(
-						unixKeepAliveInterval(
-							LISTEN_SERVERS.get(server) ?? BUN_IDLE_TIMEOUT,
-						),
-					)
+				? tickerFor(unixKeepAliveInterval(LISTEN_SERVERS.get(server) ?? BUN_IDLE_TIMEOUT))
 				: keepAlive;
 		serverTickers.set(server, ticker);
 	}
@@ -179,9 +173,7 @@ export const encodeFirst = (
 	}
 };
 
-export const endedStream = (
-	reply: AnyFail | AnyOk | undefined,
-): ReadableStream<Uint8Array> => {
+export const endedStream = (reply: AnyFail | AnyOk | undefined): ReadableStream<Uint8Array> => {
 	prepare();
 
 	const chunk = ENCODER.encode(serializeReturn(reply));
@@ -261,9 +253,7 @@ export const stream = (
 			if (result.done === true) {
 				const settled = settle(result.value);
 
-				return settled instanceof Promise
-					? settled.then(end).catch(fail)
-					: end(settled);
+				return settled instanceof Promise ? settled.then(end).catch(fail) : end(settled);
 			}
 
 			controller.enqueue(ENCODER.encode(serializeFrame(result.value)));
@@ -379,16 +369,11 @@ export const serveStream = (
 	prepare();
 
 	const window = Promise.withResolvers<void>();
-	asyncStorage ??=
-		process.getBuiltinModule("node:async_hooks").AsyncLocalStorage;
+	asyncStorage ??= process.getBuiltinModule("node:async_hooks").AsyncLocalStorage;
 
 	const restore = asyncStorage.snapshot();
 
-	const beat: DirectBeat = {
-		controller: undefined,
-		window: undefined,
-		wrote: true,
-	};
+	const beat: DirectBeat = { controller: undefined, window: undefined, wrote: true };
 	const tick = weakTick(ticker, beat, directBeat);
 
 	let controller: ReadableStreamDirectController | undefined;
@@ -459,9 +444,7 @@ export const serveStream = (
 			if (result.done === true) {
 				const settled = settle(result.value);
 
-				return settled instanceof Promise
-					? settled.then(end).catch(fail)
-					: end(settled);
+				return settled instanceof Promise ? settled.then(end).catch(fail) : end(settled);
 			}
 
 			written = controller!.write(serializeFrame(result.value));
@@ -495,10 +478,7 @@ export const serveStream = (
 					release();
 					done?.();
 
-					return iterator
-						.return(undefined)
-						.then(ignore)
-						.catch(logError);
+					return iterator.return(undefined).then(ignore).catch(logError);
 				},
 				pull(created): Promise<void> {
 					const pending = Promise.withResolvers<void>();
@@ -535,11 +515,7 @@ export const serveStream = (
 		if (ticks < WINDOW_TICKS) {
 			shut();
 			rejected(error);
-		} else if (
-			finished &&
-			controller === undefined &&
-			!isAbort(error, request)
-		) {
+		} else if (finished && controller === undefined && !isAbort(error, request)) {
 			logError(error);
 		}
 	};

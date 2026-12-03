@@ -89,10 +89,7 @@ const minify = (name: string, value: string): Build => ({
 });
 
 const SPLIT: readonly Replacement[] = [
-	[
-		LAYOUTS,
-		`${LAYOUTS} { entrypoints, splitting: true }];\nconst unsplit = [`,
-	],
+	[LAYOUTS, `${LAYOUTS} { entrypoints, splitting: true }];\nconst unsplit = [`],
 	[SURFACE_GUARD, "if (mismatches.length < 0) {"],
 	[UNUSED_PIN_GUARD, "false"],
 ];
@@ -106,9 +103,7 @@ const importFsStatically = (stage: string): readonly Replacement[] => {
 	);
 
 	if (files.length === 0) {
-		throw new Error(
-			`no ${LAZY_FS} outside the client to import statically`,
-		);
+		throw new Error(`no ${LAZY_FS} outside the client to import statically`);
 	}
 
 	const pins: Replacement[] = [];
@@ -141,25 +136,14 @@ const BUILDS: readonly Build[] = [
 	{ ...minify("unminified", "false"), decided: true },
 	{ ...minify("minify whitespace", "{ whitespace: true }"), decided: true },
 	{ ...minify("minify syntax", "{ syntax: true }"), decided: true },
-	{
-		...minify(
-			"minify whitespace+syntax",
-			"{ syntax: true, whitespace: true }",
-		),
-		decided: true,
-	},
+	{ ...minify("minify whitespace+syntax", "{ syntax: true, whitespace: true }"), decided: true },
 	{
 		decided: true,
 		name: "split unminified",
 		replacements: [...minify("", "false").replacements, ...SPLIT],
 	},
 	{ decided: true, name: "split + minify all", replacements: SPLIT },
-	{
-		decided: true,
-		name: "static node:fs",
-		replacements: [],
-		rewrite: importFsStatically,
-	},
+	{ decided: true, name: "static node:fs", replacements: [], rewrite: importFsStatically },
 ];
 
 const requested = argument("variants")?.split(",");
@@ -170,11 +154,7 @@ const isSelected = (build: Build): boolean =>
 		: requested.includes("all") || requested.includes(build.name);
 
 const run = (command: readonly string[], cwd: string): void => {
-	const result = Bun.spawnSync([...command], {
-		cwd,
-		stderr: "pipe",
-		stdout: "pipe",
-	});
+	const result = Bun.spawnSync([...command], { cwd, stderr: "pipe", stdout: "pipe" });
 
 	if (result.exitCode !== 0) {
 		throw new Error(
@@ -183,12 +163,7 @@ const run = (command: readonly string[], cwd: string): void => {
 	}
 };
 
-const pack = (
-	workspace: string,
-	label: string,
-	root: string,
-	build?: Build,
-): string => {
+const pack = (workspace: string, label: string, root: string, build?: Build): string => {
 	const stage = path.join(workspace, `stage-${label}`);
 
 	mkdirSync(stage);
@@ -199,15 +174,10 @@ const pack = (
 		"package.json",
 		...new Bun.Glob("tsconfig*.json").scanSync(root),
 	]) {
-		cpSync(path.join(root, file), path.join(stage, file), {
-			recursive: true,
-		});
+		cpSync(path.join(root, file), path.join(stage, file), { recursive: true });
 	}
 
-	symlinkSync(
-		path.join(root, "node_modules"),
-		path.join(stage, "node_modules"),
-	);
+	symlinkSync(path.join(root, "node_modules"), path.join(stage, "node_modules"));
 
 	const script = path.join(stage, "scripts/build.ts");
 
@@ -223,15 +193,7 @@ const pack = (
 	const tarball = path.join(workspace, `${label}.tgz`);
 
 	run(
-		[
-			process.execPath,
-			"pm",
-			"pack",
-			"--ignore-scripts",
-			"--quiet",
-			"--filename",
-			tarball,
-		],
+		[process.execPath, "pm", "pack", "--ignore-scripts", "--quiet", "--filename", tarball],
 		stage,
 	);
 
@@ -258,10 +220,7 @@ const prepare = (): Record<string, string> => {
 	const current = pack(workspace, "current", currentRoot);
 
 	for (const [index, name] of SAME_TYPE.entries()) {
-		installs[name] = install(
-			current,
-			path.join(workspace, `install-${String(index)}`),
-		);
+		installs[name] = install(current, path.join(workspace, `install-${String(index)}`));
 	}
 
 	const base = argument("base");
@@ -273,9 +232,7 @@ const prepare = (): Record<string, string> => {
 		);
 	}
 
-	for (const [index, build] of BUILDS.filter((candidate) =>
-		isSelected(candidate),
-	).entries()) {
+	for (const [index, build] of BUILDS.filter((candidate) => isSelected(candidate)).entries()) {
 		installs[build.name] = install(
 			pack(workspace, `variant-${String(index)}`, currentRoot, build),
 			path.join(workspace, `install-variant-${String(index)}`),
@@ -290,9 +247,7 @@ const prepare = (): Record<string, string> => {
 const installs = ((): Readonly<Record<string, string>> => {
 	const existing = process.env[INSTALLS];
 
-	return existing === undefined
-		? prepare()
-		: (JSON.parse(existing) as Record<string, string>);
+	return existing === undefined ? prepare() : (JSON.parse(existing) as Record<string, string>);
 })();
 
 const resolveEntries = (name: string): Entries => {
@@ -303,10 +258,7 @@ const resolveEntries = (name: string): Entries => {
 		const of = (specifier: string): string => {
 			const target = manifest.exports[specifier];
 
-			return path.join(
-				currentRoot,
-				typeof target === "string" ? target : target!.default,
-			);
+			return path.join(currentRoot, typeof target === "string" ? target : target!.default);
 		};
 
 		return {
@@ -318,8 +270,7 @@ const resolveEntries = (name: string): Entries => {
 	}
 
 	const directory = installs[name] ?? installs.current!;
-	const of = (specifier: string): string =>
-		Bun.resolveSync(specifier, directory);
+	const of = (specifier: string): string => Bun.resolveSync(specifier, directory);
 
 	return {
 		client: of(`${PACKAGE}/client`),
@@ -383,10 +334,9 @@ console.log(JSON.stringify({ "import ./client": performance.now() - started }));
 
 const duplicable = new Set(
 	Array.from(
-		readFileSync(
-			path.join(currentRoot, "scripts/build.ts"),
-			"utf8",
-		).matchAll(/^\t\["(?<module>src\/[^"]+)", "[0-9a-f]+"\],$/gmu),
+		readFileSync(path.join(currentRoot, "scripts/build.ts"), "utf8").matchAll(
+			/^\t\["(?<module>src\/[^"]+)", "[0-9a-f]+"\],$/gmu,
+		),
 		(match) => match.groups?.module,
 	),
 );
@@ -396,9 +346,9 @@ const owners = (directory: string): Map<string, Set<string>> => {
 	const found = new Map<string, Set<string>>();
 
 	for (const map of new Bun.Glob("**/*.js.map").scanSync(root)) {
-		const { sources } = JSON.parse(
-			readFileSync(path.join(root, map), "utf8"),
-		) as { sources: string[] };
+		const { sources } = JSON.parse(readFileSync(path.join(root, map), "utf8")) as {
+			sources: string[];
+		};
 
 		for (const source of sources) {
 			const module = SOURCE.exec(source)?.groups?.module ?? source;
@@ -424,17 +374,12 @@ const behave = async (entries: Entries): Promise<unknown> => {
 	);
 	const refused = await app.fetch(
 		new Request(`${ORIGIN}/text`, {
-			headers: {
-				"access-control-request-method": "GET",
-				origin: "https://evil.example",
-			},
+			headers: { "access-control-request-method": "GET", origin: "https://evil.example" },
 			method: "OPTIONS",
 		}),
 	);
 	const compressed = await app.fetch(
-		new Request(`${ORIGIN}/text`, {
-			headers: { "accept-encoding": "gzip", origin: ALLOWED },
-		}),
+		new Request(`${ORIGIN}/text`, { headers: { "accept-encoding": "gzip", origin: ALLOWED } }),
 	);
 	const reply = await client(app).bytes.get();
 	const body = await compressed.arrayBuffer();
@@ -444,10 +389,7 @@ const behave = async (entries: Entries): Promise<unknown> => {
 	)!;
 
 	return {
-		bytes: [
-			native.headers.get("content-type"),
-			reply.content instanceof Blob,
-		],
+		bytes: [native.headers.get("content-type"), reply.content instanceof Blob],
 		compressed: [
 			compressed.status,
 			compressed.headers.get("content-encoding"),
@@ -479,9 +421,7 @@ const verifyPackages = async (): Promise<void> => {
 		const actual = await behave(resolveEntries(name));
 
 		if (!Bun.deepEquals(actual, expected)) {
-			problems.push(
-				`${name}: ${Bun.inspect(actual)} ≠ ${Bun.inspect(expected)}`,
-			);
+			problems.push(`${name}: ${Bun.inspect(actual)} ≠ ${Bun.inspect(expected)}`);
 		}
 	}
 
@@ -550,8 +490,7 @@ const SCENARIOS: readonly Scenario[] = [
 		expected: "v1",
 		method: "GET",
 		path: "/plain",
-		routes: ({ Module, ok }) =>
-			new Module().route("GET", "/plain", () => ok("v1")),
+		routes: ({ Module, ok }) => new Module().route("GET", "/plain", () => ok("v1")),
 		status: 200,
 	}),
 	defineScenario("params", {
@@ -602,12 +541,9 @@ const SCENARIOS: readonly Scenario[] = [
 		method: "POST",
 		path: "/body",
 		routes: ({ Module, ok }) =>
-			new Module().route(
-				"POST",
-				"/body",
-				({ request }) => ok(request.body.name),
-				{ validator: { request: { body: named } } },
-			),
+			new Module().route("POST", "/body", ({ request }) => ok(request.body.name), {
+				validator: { request: { body: named } },
+			}),
 		status: 200,
 	}),
 	defineScenario("raw response", {
@@ -622,16 +558,14 @@ const SCENARIOS: readonly Scenario[] = [
 		expected: "",
 		method: "GET",
 		path: "/missing",
-		routes: ({ Module, ok }) =>
-			new Module().route("GET", "/plain", () => ok("v1")),
+		routes: ({ Module, ok }) => new Module().route("GET", "/plain", () => ok("v1")),
 		status: 404,
 	}),
 	defineScenario("static head", {
 		expected: "",
 		method: "HEAD",
 		path: "/static",
-		routes: ({ Module, ok }) =>
-			new Module().route("GET", "/static", ok("s1")),
+		routes: ({ Module, ok }) => new Module().route("GET", "/static", ok("s1")),
 		status: 200,
 	}),
 ];
@@ -639,10 +573,7 @@ const SCENARIOS: readonly Scenario[] = [
 await runBench<Loaded, Request>({
 	async: true,
 	check: (output, scenario) => {
-		const { body, status } = output as {
-			readonly body: string;
-			readonly status: number;
-		};
+		const { body, status } = output as { readonly body: string; readonly status: number };
 		const expected = scenario as Scenario;
 
 		return status === expected.status && body === expected.expected
@@ -654,18 +585,11 @@ await runBench<Loaded, Request>({
 
 		return entry === "client"
 			? runClean(CLIENT_SCRIPT, [entries.client])
-			: runClean(SERVER_SCRIPT, [
-					entries.root,
-					entries.cors,
-					entries.compress,
-				]);
+			: runClean(SERVER_SCRIPT, [entries.root, entries.cors, entries.compress]);
 	},
 	coldFingerprint: behave,
 	// the dispatch rows run on demand (--modes=fetch) and in bench:verify, so the cold verdict stays a short run
-	modes:
-		argument("modes") === undefined && !flag("verify-variants")
-			? ["cold"]
-			: ["cold", HOT],
+	modes: argument("modes") === undefined && !flag("verify-variants") ? ["cold"] : ["cold", HOT],
 	normalize: async (output) => {
 		const response = output as Response;
 
@@ -677,8 +601,7 @@ await runBench<Loaded, Request>({
 	},
 	scenarios: SCENARIOS,
 	target: (subject, scenario) =>
-		new subject.api.Cudenix((scenario as Scenario).routes(subject.api))
-			.fetch,
+		new subject.api.Cudenix((scenario as Scenario).routes(subject.api)).fetch,
 	title: `dist: cold import and dispatch of the packed package (${entry} entries)`,
 	variants: [
 		{ load: async (_root, name) => loadPackage(name), name: "current" },

@@ -15,9 +15,9 @@ describe("SchemaInput", () => {
 	});
 
 	it("should distribute over a union of schemas", () => {
-		expectTypeOf<
-			SchemaInput<Coerced | StandardSchemaV1<boolean>>
-		>().toEqualTypeOf<boolean | string>();
+		expectTypeOf<SchemaInput<Coerced | StandardSchemaV1<boolean>>>().toEqualTypeOf<
+			boolean | string
+		>();
 	});
 });
 
@@ -31,8 +31,8 @@ describe("SchemaOutput", () => {
 	});
 
 	it("should distribute over a union of schemas", () => {
-		expectTypeOf<
-			SchemaOutput<Coerced | StandardSchemaV1<boolean>>
-		>().toEqualTypeOf<boolean | number>();
+		expectTypeOf<SchemaOutput<Coerced | StandardSchemaV1<boolean>>>().toEqualTypeOf<
+			boolean | number
+		>();
 	});
 });

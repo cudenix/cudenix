@@ -11,26 +11,15 @@ import { cors } from "@/ecosystem/plugins/cors/cors";
 import type { StagedHeaders } from "@/utils/headers/staged-headers";
 import { IN_MEMORY_REQUESTS } from "@/utils/requests/in-memory-requests";
 
-import {
-	CHROME_ACCEPT_ENCODING,
-	SAFARI_ACCEPT_ENCODING,
-} from "../../../helpers/accept-encoding";
+import { CHROME_ACCEPT_ENCODING, SAFARI_ACCEPT_ENCODING } from "../../../helpers/accept-encoding";
 import { HANDSHAKE, rawRequest } from "../../../helpers/raw-request";
 import { serveApp } from "../../../helpers/serve-app";
 
-const BIG = {
-	items: Array.from({ length: 100 }, (_, i) => ({
-		id: i,
-		name: `item-${i}`,
-	})),
-};
+const BIG = { items: Array.from({ length: 100 }, (_, i) => ({ id: i, name: `item-${i}` })) };
 const BIG_JSON = JSON.stringify(BIG);
 const HTML = `<!doctype html><p>${"hello ".repeat(400)}</p>`;
 
-const decode = (
-	encoding: null | string,
-	bytes: Uint8Array<ArrayBuffer>,
-): Uint8Array => {
+const decode = (encoding: null | string, bytes: Uint8Array<ArrayBuffer>): Uint8Array => {
 	if (encoding === "zstd") {
 		return Bun.zstdDecompressSync(bytes);
 	}
@@ -46,9 +35,7 @@ const read = async (response: Response) => {
 	const bytes = new Uint8Array(await response.arrayBuffer());
 
 	return {
-		body: new TextDecoder().decode(
-			decode(response.headers.get("content-encoding"), bytes),
-		),
+		body: new TextDecoder().decode(decode(response.headers.get("content-encoding"), bytes)),
 		headers: response.headers,
 		size: bytes.byteLength,
 		status: response.status,
@@ -87,19 +74,12 @@ const liveStream = (gate: Promise<void>): ReadableStream<Uint8Array> => {
 
 const LIVE_BODIES: readonly [
 	string,
-	(
-		headers: StagedHeaders,
-		gate: Promise<void>,
-	) => Reply<unknown, number, boolean>,
+	(headers: StagedHeaders, gate: Promise<void>) => Reply<unknown, number, boolean>,
 ][] = [
 	[
 		"a streamed Response",
 		(_, gate) =>
-			ok(
-				new Response(liveStream(gate), {
-					headers: { "content-type": "text/plain" },
-				}),
-			),
+			ok(new Response(liveStream(gate), { headers: { "content-type": "text/plain" } })),
 	],
 	[
 		"a typed ReadableStream",
@@ -135,10 +115,7 @@ const app = new Cudenix(
 			const { content } = context.response;
 
 			if (content !== undefined && !(content instanceof ReadableStream)) {
-				outer.push({
-					status: content.status,
-					success: content.success,
-				});
+				outer.push({ status: content.status, success: content.success });
 			}
 
 			return done;
@@ -152,10 +129,7 @@ const app = new Cudenix(
 		})
 		.route("GET", "/small", () => ok({ a: 1 }))
 		.route("GET", "/html", (context) => {
-			context.response.headers.set(
-				"content-type",
-				"text/html; charset=utf-8",
-			);
+			context.response.headers.set("content-type", "text/html; charset=utf-8");
 
 			return ok(HTML);
 		})
@@ -168,12 +142,8 @@ const app = new Cudenix(
 
 			return ok(new TextEncoder().encode(HTML));
 		})
-		.route("GET", "/untyped-bytes", () =>
-			ok(new TextEncoder().encode(HTML)),
-		)
-		.route("GET", "/search-params", () =>
-			ok(new URLSearchParams({ data: HTML })),
-		)
+		.route("GET", "/untyped-bytes", () => ok(new TextEncoder().encode(HTML)))
+		.route("GET", "/search-params", () => ok(new URLSearchParams({ data: HTML })))
 		.route("GET", "/png", (context) => {
 			context.response.headers.set("content-type", "image/png");
 
@@ -192,10 +162,7 @@ const app = new Cudenix(
 			return ok(BIG);
 		})
 		.route("GET", "/no-transform", (context) => {
-			context.response.headers.set(
-				"cache-control",
-				"public, no-transform",
-			);
+			context.response.headers.set("cache-control", "public, no-transform");
 
 			return ok(BIG);
 		})
@@ -249,20 +216,12 @@ const app = new Cudenix(
 		.route("GET", "/pre-encoded", () =>
 			ok(
 				new Response(Bun.gzipSync(BIG_JSON), {
-					headers: {
-						"content-encoding": "gzip",
-						"content-type": "application/json",
-					},
+					headers: { "content-encoding": "gzip", "content-type": "application/json" },
 				}),
 			),
 		)
 		.route("GET", "/inner-partial", () =>
-			ok(
-				new Response(HTML, {
-					headers: { "content-type": "text/html" },
-					status: 206,
-				}),
-			),
+			ok(new Response(HTML, { headers: { "content-type": "text/html" }, status: 206 })),
 		)
 		.route("GET", "/inner-no-content", () =>
 			ok(
@@ -281,11 +240,7 @@ const app = new Cudenix(
 			),
 		)
 		.route("GET", "/inner-empty", () =>
-			ok(
-				new Response(null, {
-					headers: { "content-type": "application/json" },
-				}),
-			),
+			ok(new Response(null, { headers: { "content-type": "application/json" } })),
 		)
 		.route("GET", "/inner-untyped", () => ok(new Response(HTML)))
 		.route("GET", "/inner-staged", (context) => {
@@ -307,15 +262,9 @@ const app = new Cudenix(
 		})
 		.route("GET", "/untyped-stream", () => ok(streamOf(BIG_JSON)))
 		.route("GET", "/raw-json", () =>
-			ok(
-				new Response(BIG_JSON, {
-					headers: { "content-type": "application/json" },
-				}),
-			),
+			ok(new Response(BIG_JSON, { headers: { "content-type": "application/json" } })),
 		)
-		.route("GET", "/wasm", () =>
-			ok(new Blob([HTML], { type: "application/wasm" })),
-		)
+		.route("GET", "/wasm", () => ok(new Blob([HTML], { type: "application/wasm" })))
 		.route("GET", "/json-as-font", (context) => {
 			context.response.headers.set("content-type", "font/ttf");
 
@@ -327,15 +276,9 @@ const app = new Cudenix(
 			return ok(new TextEncoder().encode(HTML));
 		})
 		.route("GET", "/file", () => ok(Bun.file(import.meta.path)))
-		.route("GET", "/blob", () =>
-			ok(new Blob([BIG_JSON], { type: "application/json" })),
-		)
-		.route("GET", "/image-blob", () =>
-			ok(new Blob([BIG_JSON], { type: "image/png" })),
-		)
-		.route("GET", "/small-blob", () =>
-			ok(new Blob(["tiny"], { type: "text/plain" })),
-		)
+		.route("GET", "/blob", () => ok(new Blob([BIG_JSON], { type: "application/json" })))
+		.route("GET", "/image-blob", () => ok(new Blob([BIG_JSON], { type: "image/png" })))
+		.route("GET", "/small-blob", () => ok(new Blob(["tiny"], { type: "text/plain" })))
 		.route("GET", "/form", () => {
 			const form = new FormData();
 
@@ -370,9 +313,7 @@ const fetchEncoded = (
 			...init,
 			headers: {
 				...(init.headers as Record<string, string> | undefined),
-				...(encoding === undefined
-					? {}
-					: { "accept-encoding": encoding }),
+				...(encoding === undefined ? {} : { "accept-encoding": encoding }),
 			},
 		}),
 	);
@@ -389,14 +330,9 @@ const createSmall = (plugin: boolean) => {
 
 			return ok({ a: 1, text: "é" });
 		})
-		.route("GET", "/missing", () =>
-			fail({ reason: "missing" }, { status: 404 }),
-		)
+		.route("GET", "/missing", () => fail({ reason: "missing" }, { status: 404 }))
 		.route("GET", "/problem", (context) => {
-			context.response.headers.set(
-				"content-type",
-				"application/problem+json",
-			);
+			context.response.headers.set("content-type", "application/problem+json");
 
 			return fail({ title: "bad" }, { status: 422 });
 		});
@@ -433,10 +369,7 @@ const createCyclic = (): unknown => {
 
 const UNSERIALIZABLE: readonly [string, () => unknown][] = [
 	["a bigint", () => ({ id: 1n })],
-	[
-		"a bigint over the threshold",
-		() => ({ id: 1n, padding: "x".repeat(4096) }),
-	],
+	["a bigint over the threshold", () => ({ id: 1n, padding: "x".repeat(4096) })],
 	["a cycle", createCyclic],
 	[
 		"a throwing toJSON",
@@ -459,36 +392,22 @@ const createLimited = (threshold?: number) =>
 			.route("GET", "/bytes/:size", (context) => {
 				context.response.headers.set("content-type", "text/plain");
 
-				return ok(
-					new Uint8Array(Number(context.request.params.size)).fill(
-						120,
-					),
-				);
+				return ok(new Uint8Array(Number(context.request.params.size)).fill(120));
 			})
 			.route("GET", "/utf8/:size", (context) => {
 				const size = Number(context.request.params.size);
 
-				return ok(
-					"€".repeat(Math.floor(size / 3)) + "x".repeat(size % 3),
-				);
+				return ok("€".repeat(Math.floor(size / 3)) + "x".repeat(size % 3));
 			})
 			.route("GET", "/blob/:size", (context) =>
 				ok(
-					new Blob(
-						[
-							new Uint8Array(
-								Number(context.request.params.size),
-							).fill(120),
-						],
-						{ type: "text/plain" },
-					),
+					new Blob([new Uint8Array(Number(context.request.params.size)).fill(120)], {
+						type: "text/plain",
+					}),
 				),
 			)
 			.route("GET", "/declared/:length", (context) => {
-				context.response.headers.set(
-					"content-length",
-					context.request.params.length,
-				);
+				context.response.headers.set("content-length", context.request.params.length);
 
 				return ok(BIG);
 			})
@@ -501,11 +420,7 @@ const createLimited = (threshold?: number) =>
 				return ok(HTML);
 			})
 			.route("GET", "/event-stream", () =>
-				ok(
-					new Response(HTML, {
-						headers: { "content-type": "text/event-stream" },
-					}),
-				),
+				ok(new Response(HTML, { headers: { "content-type": "text/event-stream" } })),
 			),
 	);
 const encodingOf = async (
@@ -513,9 +428,7 @@ const encodingOf = async (
 	path: string,
 ): Promise<null | string> => {
 	const response = await limited.fetch(
-		new Request(`http://localhost${path}`, {
-			headers: { "accept-encoding": "gzip" },
-		}),
+		new Request(`http://localhost${path}`, { headers: { "accept-encoding": "gzip" } }),
 	);
 
 	await response.arrayBuffer();
@@ -548,16 +461,12 @@ describe("ecosystem/plugins/compress/compress", () => {
 			["gzip;q=1, zstd;q=0.5", "gzip"],
 			["*", "zstd"],
 		])("should negotiate %p as %p", async (header, encoding) => {
-			const { body, headers } = await read(
-				await fetchEncoded("/big", header),
-			);
+			const { body, headers } = await read(await fetchEncoded("/big", header));
 
 			expect(headers.get("content-encoding")).toBe(encoding);
 			expect(headers.get("vary")).toBe("Accept-Encoding");
 			expect(headers.get("content-length")).toBeNull();
-			expect(headers.get("content-type")).toBe(
-				"application/json;charset=utf-8",
-			);
+			expect(headers.get("content-type")).toBe("application/json;charset=utf-8");
 			expect(body).toBe(BIG_JSON);
 		});
 
@@ -566,38 +475,23 @@ describe("ecosystem/plugins/compress/compress", () => {
 			["identity only", "identity"],
 			["deflate only", "deflate"],
 			["every encoding refused", "zstd;q=0, br;q=0, gzip;q=0"],
-		])(
-			"should not compress with %s but still vary on accept-encoding",
-			async (_, header) => {
-				const response = await fetchEncoded("/big", header);
+		])("should not compress with %s but still vary on accept-encoding", async (_, header) => {
+			const response = await fetchEncoded("/big", header);
 
-				expect(response.headers.get("content-encoding")).toBeNull();
-				expect(response.headers.get("vary")).toBe("Accept-Encoding");
-				expect(response.headers.get("content-type")).toBe(
-					"application/json;charset=utf-8",
-				);
-				expect(await response.text()).toBe(BIG_JSON);
-			},
-		);
+			expect(response.headers.get("content-encoding")).toBeNull();
+			expect(response.headers.get("vary")).toBe("Accept-Encoding");
+			expect(response.headers.get("content-type")).toBe("application/json;charset=utf-8");
+			expect(await response.text()).toBe(BIG_JSON);
+		});
 
-		it.each([
-			"/text",
-			"/bytes",
-			"/search-params",
-			"/html",
-			"/blob",
-			"/file",
-			"/wasm",
-		])(
+		it.each(["/text", "/bytes", "/search-params", "/html", "/blob", "/file", "/wasm"])(
 			"should vary on accept-encoding for %s that it would compress",
 			async (path) => {
 				for (const header of [undefined, "identity", "gzip;q=0"]) {
 					const response = await fetchEncoded(path, header);
 
 					expect(response.headers.get("content-encoding")).toBeNull();
-					expect(response.headers.get("vary")).toBe(
-						"Accept-Encoding",
-					);
+					expect(response.headers.get("vary")).toBe("Accept-Encoding");
 
 					await response.arrayBuffer();
 				}
@@ -631,10 +525,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				.route("GET", "/raw", () =>
 					ok(
 						new Response(BIG_JSON, {
-							headers: {
-								"content-type": "application/json",
-								vary: "Origin",
-							},
+							headers: { "content-type": "application/json", vary: "Origin" },
 						}),
 					),
 				)
@@ -678,9 +569,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 			].map(
 				(plugin) =>
 					new Cudenix(
-						new Module()
-							.middleware(plugin)
-							.route("GET", "/big", () => ok(BIG)),
+						new Module().middleware(plugin).route("GET", "/big", () => ok(BIG)),
 					),
 			);
 			const seen: (null | string)[][] = [];
@@ -714,9 +603,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 		it("should refuse an empty list of encodings", () => {
 			// @ts-expect-error - encodings must name at least one coding
 			expect(() => compress({ encodings: [] })).toThrow(
-				new TypeError(
-					"compress: encodings must name at least one coding",
-				),
+				new TypeError("compress: encodings must name at least one coding"),
 			);
 		});
 
@@ -741,14 +628,10 @@ describe("ecosystem/plugins/compress/compress", () => {
 			async (path) => {
 				for (const header of ["gzip", undefined]) {
 					const get = await fetchEncoded(path, header);
-					const head = await fetchEncoded(path, header, {
-						method: "HEAD",
-					});
+					const head = await fetchEncoded(path, header, { method: "HEAD" });
 
 					for (const name of ["content-encoding", "etag", "vary"]) {
-						expect(head.headers.get(name)).toBe(
-							get.headers.get(name),
-						);
+						expect(head.headers.get(name)).toBe(get.headers.get(name));
 					}
 
 					expect(head.status).toBe(get.status);
@@ -766,30 +649,20 @@ describe("ecosystem/plugins/compress/compress", () => {
 			async (encoding) => {
 				const json = await read(await fetchEncoded("/big", encoding));
 				const text = await read(await fetchEncoded("/text", encoding));
-				const bytes = await read(
-					await fetchEncoded("/bytes", encoding),
-				);
-				const search = await read(
-					await fetchEncoded("/search-params", encoding),
-				);
+				const bytes = await read(await fetchEncoded("/bytes", encoding));
+				const search = await read(await fetchEncoded("/search-params", encoding));
 
 				for (const result of [json, text, bytes, search]) {
-					expect(result.headers.get("content-encoding")).toBe(
-						encoding,
-					);
+					expect(result.headers.get("content-encoding")).toBe(encoding);
 					expect(result.size).toBeLessThan(result.body.length);
 				}
 
 				expect(json.body).toBe(BIG_JSON);
 				expect(text.body).toBe(HTML);
-				expect(text.headers.get("content-type")).toBe(
-					"text/plain;charset=utf-8",
-				);
+				expect(text.headers.get("content-type")).toBe("text/plain;charset=utf-8");
 				expect(bytes.body).toBe(HTML);
 				expect(bytes.headers.get("content-type")).toBe("text/plain");
-				expect(search.body).toBe(
-					new URLSearchParams({ data: HTML }).toString(),
-				);
+				expect(search.body).toBe(new URLSearchParams({ data: HTML }).toString());
 				expect(search.headers.get("content-type")).toBe(
 					"application/x-www-form-urlencoded;charset=UTF-8",
 				);
@@ -797,30 +670,22 @@ describe("ecosystem/plugins/compress/compress", () => {
 		);
 
 		it("should count the UTF-8 bytes of a string against the threshold", async () => {
-			const { body, headers } = await read(
-				await fetchEncoded("/multibyte", "gzip"),
-			);
+			const { body, headers } = await read(await fetchEncoded("/multibyte", "gzip"));
 
 			expect(headers.get("content-encoding")).toBe("gzip");
 			expect(body).toBe("€".repeat(400));
 		});
 
 		it("should compress a string with a staged type", async () => {
-			const { body, headers } = await read(
-				await fetchEncoded("/html", "br"),
-			);
+			const { body, headers } = await read(await fetchEncoded("/html", "br"));
 
 			expect(headers.get("content-encoding")).toBe("br");
-			expect(headers.get("content-type")).toBe(
-				"text/html; charset=utf-8",
-			);
+			expect(headers.get("content-type")).toBe("text/html; charset=utf-8");
 			expect(body).toBe(HTML);
 		});
 
 		it("should compress an async handler", async () => {
-			const { body, headers } = await read(
-				await fetchEncoded("/async", "gzip"),
-			);
+			const { body, headers } = await read(await fetchEncoded("/async", "gzip"));
 
 			expect(headers.get("content-encoding")).toBe("gzip");
 			expect(body).toBe(BIG_JSON);
@@ -828,9 +693,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 
 		it("should compress a body whose staged headers allow it", async () => {
 			for (const path of ["/cacheable", "/declared-large"]) {
-				const { body, headers } = await read(
-					await fetchEncoded(path, "gzip"),
-				);
+				const { body, headers } = await read(await fetchEncoded(path, "gzip"));
 
 				expect(headers.get("content-encoding")).toBe("gzip");
 				expect(body).toBe(BIG_JSON);
@@ -840,9 +703,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 
 	describe("streams", () => {
 		it("should stream-compress a Blob", async () => {
-			const { body, headers } = await read(
-				await fetchEncoded("/blob", "gzip"),
-			);
+			const { body, headers } = await read(await fetchEncoded("/blob", "gzip"));
 
 			expect(headers.get("content-encoding")).toBe("gzip");
 			expect(headers.get("content-length")).toBeNull();
@@ -853,9 +714,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 			["application/wasm", "/wasm"],
 			["a staged font/ttf", "/font-bytes"],
 		])("should compress %s", async (_, path) => {
-			const { body, headers } = await read(
-				await fetchEncoded(path, CHROME_ACCEPT_ENCODING),
-			);
+			const { body, headers } = await read(await fetchEncoded(path, CHROME_ACCEPT_ENCODING));
 
 			expect(headers.get("content-encoding")).toBe("zstd");
 			expect(headers.get("vary")).toBe("Accept-Encoding");
@@ -863,35 +722,26 @@ describe("ecosystem/plugins/compress/compress", () => {
 		});
 
 		it("should stream-compress a file", async () => {
-			const { body, headers } = await read(
-				await fetchEncoded("/file", "zstd"),
-			);
+			const { body, headers } = await read(await fetchEncoded("/file", "zstd"));
 
 			expect(headers.get("content-encoding")).toBe("zstd");
-			expect(headers.get("content-type")).toBe(
-				"text/javascript;charset=utf-8",
-			);
+			expect(headers.get("content-type")).toBe("text/javascript;charset=utf-8");
 			expect(body).toBe(await Bun.file(import.meta.path).text());
 		});
 
 		it("should pass an async iterable body through without losing chunks", async () => {
-			const { body, headers } = await read(
-				await fetchEncoded("/iterable", "gzip"),
-			);
+			const { body, headers } = await read(await fetchEncoded("/iterable", "gzip"));
 
 			expect(headers.get("content-encoding")).toBeNull();
 			expect(headers.get("vary")).toBeNull();
-			expect(body).toBe(
-				`${"a".repeat(800)}${"b".repeat(800)}${"c".repeat(800)}`,
-			);
+			expect(body).toBe(`${"a".repeat(800)}${"b".repeat(800)}${"c".repeat(800)}`);
 		});
 
 		it.each(LIVE_BODIES)(
 			"should hand over the first chunk of %s before the second exists",
 			async (_, create) => {
 				for (const header of ["gzip", CHROME_ACCEPT_ENCODING]) {
-					const { promise: gate, resolve: release } =
-						Promise.withResolvers<void>();
+					const { promise: gate, resolve: release } = Promise.withResolvers<void>();
 					const local = new Cudenix(
 						new Module()
 							.middleware(compress())
@@ -908,9 +758,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					expect(response.headers.get("content-encoding")).toBeNull();
 					expect(response.headers.get("vary")).toBeNull();
 
-					const reader = (
-						response.body as ReadableStream<Uint8Array>
-					).getReader();
+					const reader = (response.body as ReadableStream<Uint8Array>).getReader();
 					const decoder = new TextDecoder();
 
 					let first = "";
@@ -944,17 +792,12 @@ describe("ecosystem/plugins/compress/compress", () => {
 			[SAFARI_ACCEPT_ENCODING, "br"],
 			["br, zstd", "zstd"],
 			["br", "br"],
-		])(
-			"should stream the coding negotiated for %p",
-			async (header, encoding) => {
-				const { body, headers } = await read(
-					await fetchEncoded("/blob", header),
-				);
+		])("should stream the coding negotiated for %p", async (header, encoding) => {
+			const { body, headers } = await read(await fetchEncoded("/blob", header));
 
-				expect(headers.get("content-encoding")).toBe(encoding);
-				expect(body).toBe(BIG_JSON);
-			},
-		);
+			expect(headers.get("content-encoding")).toBe(encoding);
+			expect(body).toBe(BIG_JSON);
+		});
 
 		it("should leave a file body alone when the request has a Range", async () => {
 			const response = await fetchEncoded("/file", "gzip", {
@@ -986,10 +829,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 			["an inner 304 Response", "/inner-not-modified"],
 			["an inner Response without a body", "/inner-empty"],
 			["an inner Response without a type", "/inner-untyped"],
-			[
-				"an inner Response under a staged compressible type",
-				"/inner-staged",
-			],
+			["an inner Response under a staged compressible type", "/inner-staged"],
 			["an untyped ReadableStream", "/untyped-stream"],
 			["a streamed Response", "/stream"],
 			["a ReadableStream with a staged type", "/raw-stream"],
@@ -1005,9 +845,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 			for (const header of ["gzip", undefined]) {
 				const response = await fetchEncoded(path, header);
 
-				expect(response.headers.get("content-encoding")).not.toBe(
-					"gzip",
-				);
+				expect(response.headers.get("content-encoding")).not.toBe("gzip");
 				expect(response.headers.get("vary")).toBeNull();
 				expect(response.status).not.toBe(500);
 
@@ -1019,9 +857,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 			const response = await fetchEncoded("/sse", "br, gzip, zstd");
 
 			expect(response.headers.get("content-encoding")).toBeNull();
-			expect(response.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
+			expect(response.headers.get("content-type")).toBe("text/event-stream");
 			expect(await response.text()).toBe(
 				`data: "${"x".repeat(4000)}"\n\nevent: return\ndata: null\n\n`,
 			);
@@ -1032,16 +868,13 @@ describe("ecosystem/plugins/compress/compress", () => {
 			const bytes = new Uint8Array(await response.arrayBuffer());
 
 			expect(response.headers.get("content-encoding")).toBe("gzip");
-			expect(new TextDecoder().decode(Bun.gunzipSync(bytes))).toBe(
-				BIG_JSON,
-			);
+			expect(new TextDecoder().decode(Bun.gunzipSync(bytes))).toBe(BIG_JSON);
 		});
 
 		it.each(["gzip", CHROME_ACCEPT_ENCODING, SAFARI_ACCEPT_ENCODING])(
 			"should keep the reply and the staged headers of what it does not compress for %p",
 			async (encoding) => {
-				const seen: { same: boolean; staged: [string, string][] }[] =
-					[];
+				const seen: { same: boolean; staged: [string, string][] }[] = [];
 				const replies = new Map<string, AnyFail | AnyOk>();
 				const module = new Module()
 					.middleware(async (context, next) => {
@@ -1050,9 +883,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 						const staged = context.response as StagedResponse;
 
 						seen.push({
-							same:
-								context.response.content ===
-								replies.get(context.route),
+							same: context.response.content === replies.get(context.route),
 							staged: [...(staged.stagedHeaders ?? [])],
 						});
 
@@ -1061,10 +892,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					.middleware(compress())
 					.route("GET", "/png", (context) => {
 						context.response.headers.append("vary", "Origin");
-						context.response.headers.set(
-							"content-type",
-							"image/png",
-						);
+						context.response.headers.set("content-type", "image/png");
 
 						const reply = ok(BIG);
 
@@ -1120,17 +948,13 @@ describe("ecosystem/plugins/compress/compress", () => {
 					return ok(raw);
 				});
 			const response = await new Cudenix(module).fetch(
-				new Request("http://localhost/png", {
-					headers: { "accept-encoding": "gzip" },
-				}),
+				new Request("http://localhost/png", { headers: { "accept-encoding": "gzip" } }),
 			);
 
 			expect(response).toBe(raw);
 			expect(response.headers.get("vary")).toBe("Origin");
 			expect(response.headers.get("content-encoding")).toBeNull();
-			expect(response.headers.getSetCookie()).toEqual([
-				"a=1; Path=/; SameSite=Lax",
-			]);
+			expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/; SameSite=Lax"]);
 		});
 	});
 
@@ -1138,9 +962,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 		it("should keep the status and success of a failure", async () => {
 			outer.length = 0;
 
-			const { body, headers, status } = await read(
-				await fetchEncoded("/fail", "gzip"),
-			);
+			const { body, headers, status } = await read(await fetchEncoded("/fail", "gzip"));
 
 			expect(status).toBe(404);
 			expect(headers.get("content-encoding")).toBe("gzip");
@@ -1162,12 +984,8 @@ describe("ecosystem/plugins/compress/compress", () => {
 		it("should keep staged vary values and cookies once", async () => {
 			const response = await fetchEncoded("/vary-cookie", "gzip");
 
-			expect(response.headers.get("vary")).toBe(
-				"Origin, Accept-Encoding",
-			);
-			expect(response.headers.getSetCookie()).toEqual([
-				"session=abc; Path=/; SameSite=Lax",
-			]);
+			expect(response.headers.get("vary")).toBe("Origin, Accept-Encoding");
+			expect(response.headers.getSetCookie()).toEqual(["session=abc; Path=/; SameSite=Lax"]);
 
 			await response.arrayBuffer();
 		});
@@ -1197,18 +1015,14 @@ describe("ecosystem/plugins/compress/compress", () => {
 					);
 				});
 			const response = await new Cudenix(module).fetch(
-				new Request("http://localhost/json", {
-					headers: { "accept-encoding": "gzip" },
-				}),
+				new Request("http://localhost/json", { headers: { "accept-encoding": "gzip" } }),
 			);
 			const { body, headers } = await read(response);
 
 			expect(headers.get("content-encoding")).toBeNull();
 			expect(headers.get("vary")).toBe("Origin");
 			expect(headers.get("x-id")).toBe("1");
-			expect(headers.getSetCookie()).toEqual([
-				"a=1; Path=/; SameSite=Lax",
-			]);
+			expect(headers.getSetCookie()).toEqual(["a=1; Path=/; SameSite=Lax"]);
 			expect(response.statusText).toBe("Fine");
 			expect(body).toBe(BIG_JSON);
 		});
@@ -1219,11 +1033,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				() => new URLSearchParams({ data: HTML }),
 				"application/x-www-form-urlencoded;charset=UTF-8",
 			],
-			[
-				"Blob",
-				() => new Blob([HTML], { type: "text/html" }),
-				"text/html",
-			],
+			["Blob", () => new Blob([HTML], { type: "text/html" }), "text/html"],
 			[
 				"FormData",
 				() => {
@@ -1242,9 +1052,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					.middleware(compress({ threshold: 1 }))
 					.route("GET", "/raw", () => ok(new Response(create())));
 				const response = await new Cudenix(module).fetch(
-					new Request("http://localhost/raw", {
-						headers: { "accept-encoding": "gzip" },
-					}),
+					new Request("http://localhost/raw", { headers: { "accept-encoding": "gzip" } }),
 				);
 
 				expect(response.headers.get("content-type")).toStartWith(type);
@@ -1258,31 +1066,30 @@ describe("ecosystem/plugins/compress/compress", () => {
 	describe("links outside compress", () => {
 		const ORIGIN = "https://app.example";
 
-		const BODIES: readonly [string, (headers: StagedHeaders) => unknown][] =
+		const BODIES: readonly [string, (headers: StagedHeaders) => unknown][] = [
+			["JSON", () => BIG],
+			["text", () => HTML],
 			[
-				["JSON", () => BIG],
-				["text", () => HTML],
-				[
-					"typed bytes",
-					(headers) => {
-						headers.set("content-type", "text/plain");
+				"typed bytes",
+				(headers) => {
+					headers.set("content-type", "text/plain");
 
-						return new TextEncoder().encode(HTML);
-					},
-				],
-				["URLSearchParams", () => new URLSearchParams({ data: HTML })],
-				["a Blob", () => new Blob([HTML], { type: "text/html" })],
-				["a file", () => Bun.file(import.meta.path)],
-				[
-					"JSON with an ETag and a length",
-					(headers) => {
-						headers.set("etag", '"v1"');
-						headers.set("content-length", "999999");
+					return new TextEncoder().encode(HTML);
+				},
+			],
+			["URLSearchParams", () => new URLSearchParams({ data: HTML })],
+			["a Blob", () => new Blob([HTML], { type: "text/html" })],
+			["a file", () => Bun.file(import.meta.path)],
+			[
+				"JSON with an ETag and a length",
+				(headers) => {
+					headers.set("etag", '"v1"');
+					headers.set("content-length", "999999");
 
-						return BIG;
-					},
-				],
-			];
+					return BIG;
+				},
+			],
+		];
 
 		const ENCODINGS = [
 			undefined,
@@ -1304,9 +1111,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 
 						seen.push(
 							[...headers.keys()].filter(
-								(name) =>
-									name !== "etag" &&
-									name !== "content-length",
+								(name) => name !== "etag" && name !== "content-length",
 							),
 						);
 						headers.delete("x-internal");
@@ -1319,10 +1124,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					})
 					.middleware(compress())
 					.route("GET", "/a", (context) => {
-						context.response.headers.set(
-							"cache-control",
-							"no-store",
-						);
+						context.response.headers.set("cache-control", "no-store");
 						context.response.headers.set("x-internal", "secret");
 
 						return ok(create(context.response.headers));
@@ -1331,10 +1133,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				for (const encoding of ENCODINGS) {
 					const response = await new Cudenix(module).fetch(
 						new Request("http://localhost/a", {
-							headers:
-								encoding === undefined
-									? {}
-									: { "accept-encoding": encoding },
+							headers: encoding === undefined ? {} : { "accept-encoding": encoding },
 						}),
 					);
 
@@ -1347,9 +1146,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					await response.arrayBuffer();
 				}
 
-				expect(new Set(seen.map((names) => names.join(","))).size).toBe(
-					1,
-				);
+				expect(new Set(seen.map((names) => names.join(","))).size).toBe(1);
 				expect(results).toEqual(
 					ENCODINGS.map(() => ({
 						cacheControl: "no-store",
@@ -1371,10 +1168,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				for (const encoding of ENCODINGS) {
 					const response = await new Cudenix(module).fetch(
 						new Request("http://localhost/a", {
-							headers:
-								encoding === undefined
-									? {}
-									: { "accept-encoding": encoding },
+							headers: encoding === undefined ? {} : { "accept-encoding": encoding },
 						}),
 					);
 
@@ -1384,11 +1178,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				}
 
 				expect(new Set(types)).toEqual(
-					new Set([
-						new Response(new Blob([], { type })).headers.get(
-							"content-type",
-						),
-					]),
+					new Set([new Response(new Blob([], { type })).headers.get("content-type")]),
 				);
 			},
 		);
@@ -1409,50 +1199,38 @@ describe("ecosystem/plugins/compress/compress", () => {
 					new Request("http://localhost/a", {
 						headers: {
 							origin: ORIGIN,
-							...(encoding === undefined
-								? {}
-								: { "accept-encoding": encoding }),
+							...(encoding === undefined ? {} : { "accept-encoding": encoding }),
 						},
 					}),
 				);
 
 				expect(response.status).toBe(429);
 				expect(response.headers.get("content-encoding")).toBeNull();
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(ORIGIN);
+				expect(response.headers.get("access-control-allow-origin")).toBe(ORIGIN);
 				expect(await response.text()).toBe("quota");
 			},
 		);
 
 		it("should revalidate its weak ETag with a weak comparison and answer 304 with the ETag and Vary of the 200", async () => {
-			const module = new Module()
-				.middleware(compress())
-				.route("GET", "/a", (context) => {
-					context.response.headers.set("etag", '"v1"');
+			const module = new Module().middleware(compress()).route("GET", "/a", (context) => {
+				context.response.headers.set("etag", '"v1"');
 
-					const condition =
-						context.request.raw.headers.get("if-none-match");
+				const condition = context.request.raw.headers.get("if-none-match");
 
-					return condition !== null &&
-						condition
-							.split(",")
-							.some(
-								(tag) =>
-									tag.trim() === "*" ||
-									tag.trim().replace(/^W\//u, "") === '"v1"',
-							)
-						? ok(null, { status: 304 })
-						: ok(BIG);
-				});
+				return condition !== null &&
+					condition
+						.split(",")
+						.some(
+							(tag) =>
+								tag.trim() === "*" || tag.trim().replace(/^W\//u, "") === '"v1"',
+						)
+					? ok(null, { status: 304 })
+					: ok(BIG);
+			});
 			const revalidated = new Cudenix(module);
 			const fetchWith = (headers: Record<string, string>) =>
-				revalidated.fetch(
-					new Request("http://localhost/a", { headers }),
-				);
-			const fresh = await fetchWith({
-				"accept-encoding": CHROME_ACCEPT_ENCODING,
-			});
+				revalidated.fetch(new Request("http://localhost/a", { headers }));
+			const fresh = await fetchWith({ "accept-encoding": CHROME_ACCEPT_ENCODING });
 
 			await fresh.arrayBuffer();
 
@@ -1483,37 +1261,27 @@ describe("ecosystem/plugins/compress/compress", () => {
 		)(
 			"should answer a 304 to %s with the ETag and Vary of its 200 for %p",
 			async (body, encoding, type) => {
-				const module = new Module()
-					.middleware(compress())
-					.route("GET", "/a", (context) => {
-						const { headers } = context.response;
+				const module = new Module().middleware(compress()).route("GET", "/a", (context) => {
+					const { headers } = context.response;
 
-						headers.set("etag", '"v1"');
+					headers.set("etag", '"v1"');
 
-						if (type !== undefined) {
-							headers.set("content-type", type);
-						}
+					if (type !== undefined) {
+						headers.set("content-type", type);
+					}
 
-						if (body === "no-transform JSON") {
-							headers.set("cache-control", "no-transform");
-						}
+					if (body === "no-transform JSON") {
+						headers.set("cache-control", "no-transform");
+					}
 
-						return context.request.raw.headers.has("if-none-match")
-							? ok(null, { status: 304 })
-							: ok(
-									body === "PNG bytes"
-										? new Uint8Array(4096)
-										: BIG,
-								);
-					});
+					return context.request.raw.headers.has("if-none-match")
+						? ok(null, { status: 304 })
+						: ok(body === "PNG bytes" ? new Uint8Array(4096) : BIG);
+				});
 				const local = new Cudenix(module);
 				const headers: Record<string, string> =
-					encoding === undefined
-						? {}
-						: { "accept-encoding": encoding };
-				const full = await local.fetch(
-					new Request("http://localhost/a", { headers }),
-				);
+					encoding === undefined ? {} : { "accept-encoding": encoding };
+				const full = await local.fetch(new Request("http://localhost/a", { headers }));
 				const revalidated = await local.fetch(
 					new Request("http://localhost/a", {
 						headers: { ...headers, "if-none-match": '"v1"' },
@@ -1523,10 +1291,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				await full.arrayBuffer();
 
 				expect(revalidated.status).toBe(304);
-				expect([
-					revalidated.headers.get("etag"),
-					revalidated.headers.get("vary"),
-				]).toEqual([
+				expect([revalidated.headers.get("etag"), revalidated.headers.get("vary")]).toEqual([
 					full.headers.get("etag"),
 					full.headers.get("vary"),
 				]);
@@ -1541,57 +1306,37 @@ describe("ecosystem/plugins/compress/compress", () => {
 			["/problem", CHROME_ACCEPT_ENCODING],
 			["/small", undefined],
 			["/missing", undefined],
-		])(
-			"should answer %s with %p exactly as without compress",
-			async (path, header) => {
-				const init: RequestInit = {
-					headers:
-						header === undefined
-							? {}
-							: { "accept-encoding": header },
-				};
-				const compressed = new Cudenix(createSmall(true));
-				const plain = new Cudenix(createSmall(false));
-				const memory = await snapshot(
-					await compressed.fetch(
-						new Request(`http://localhost${path}`, init),
-					),
-				);
+		])("should answer %s with %p exactly as without compress", async (path, header) => {
+			const init: RequestInit = {
+				headers: header === undefined ? {} : { "accept-encoding": header },
+			};
+			const compressed = new Cudenix(createSmall(true));
+			const plain = new Cudenix(createSmall(false));
+			const memory = await snapshot(
+				await compressed.fetch(new Request(`http://localhost${path}`, init)),
+			);
 
-				expect(memory).toEqual(
-					await snapshot(
-						await plain.fetch(
-							new Request(`http://localhost${path}`, init),
-						),
-					),
-				);
-				expect(
-					memory.headers.filter(
-						([name]) => name === "vary" || name === "set-cookie",
-					),
-				).toEqual(
-					path === "/small"
-						? [
-								["vary", "Origin"],
-								["set-cookie", "a=1; Path=/; SameSite=Lax"],
-							]
-						: [],
-				);
+			expect(memory).toEqual(
+				await snapshot(await plain.fetch(new Request(`http://localhost${path}`, init))),
+			);
+			expect(
+				memory.headers.filter(([name]) => name === "vary" || name === "set-cookie"),
+			).toEqual(
+				path === "/small"
+					? [
+							["vary", "Origin"],
+							["set-cookie", "a=1; Path=/; SameSite=Lax"],
+						]
+					: [],
+			);
 
-				await using served = serveApp(createSmall(true));
-				await using reference = serveApp(createSmall(false));
+			await using served = serveApp(createSmall(true));
+			await using reference = serveApp(createSmall(false));
 
-				expect(
-					await snapshot(
-						await served.fetch(path as `/${string}`, init),
-					),
-				).toEqual(
-					await snapshot(
-						await reference.fetch(path as `/${string}`, init),
-					),
-				);
-			},
-		);
+			expect(await snapshot(await served.fetch(path as `/${string}`, init))).toEqual(
+				await snapshot(await reference.fetch(path as `/${string}`, init)),
+			);
+		});
 
 		it.each(["gzip", CHROME_ACCEPT_ENCODING, SAFARI_ACCEPT_ENCODING])(
 			"should hand an outer middleware the serialized JSON with its status and success for %p",
@@ -1602,16 +1347,13 @@ describe("ecosystem/plugins/compress/compress", () => {
 						.middleware(async (context, next) => {
 							const done = await next();
 
-							const content = context.response.content as
-								| AnyFail
-								| AnyOk;
+							const content = context.response.content as AnyFail | AnyOk;
 							const inner = content.content as Response;
 
 							seen.push({
 								inner: inner instanceof Response,
 								staged: [
-									...((context.response as StagedResponse)
-										.stagedHeaders ?? []),
+									...((context.response as StagedResponse).stagedHeaders ?? []),
 								],
 								status: content.status as number,
 								success: content.success,
@@ -1654,8 +1396,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					.middleware(async (context, next) => {
 						const done = await next();
 
-						const inner = (context.response.content as AnyOk)
-							.content as Response;
+						const inner = (context.response.content as AnyOk).content as Response;
 
 						seen.push(
 							inner instanceof Response,
@@ -1668,15 +1409,9 @@ describe("ecosystem/plugins/compress/compress", () => {
 					.middleware(compress())
 					.route("GET", "/small", () => ok({ a: 1 })),
 			);
-			const response = await local.fetch(
-				new Request("http://localhost/small"),
-			);
+			const response = await local.fetch(new Request("http://localhost/small"));
 
-			expect(seen).toEqual([
-				true,
-				"application/json;charset=utf-8",
-				'{"a":1}',
-			]);
+			expect(seen).toEqual([true, "application/json;charset=utf-8", '{"a":1}']);
 			expect(await response.json()).toEqual({ a: 1 });
 		});
 	});
@@ -1687,11 +1422,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 				new Module()
 					.middleware(compress())
 					.route("GET", "/text/:size", (context) =>
-						ok(
-							"a1b2".repeat(
-								Number(context.request.params.size) / 4,
-							),
-						),
+						ok("a1b2".repeat(Number(context.request.params.size) / 4)),
 					),
 			).compile();
 
@@ -1706,9 +1437,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 
 				expect(response.headers.get("content-encoding")).toBe("gzip");
 				expect([bytes[0], bytes[1]]).toEqual([0x1f, 0x8b]);
-				expect(new TextDecoder().decode(Bun.gunzipSync(bytes))).toBe(
-					text,
-				);
+				expect(new TextDecoder().decode(Bun.gunzipSync(bytes))).toBe(text);
 				expect(gunzipSync(bytes).toString()).toBe(text);
 			}
 		});
@@ -1800,21 +1529,14 @@ describe("ecosystem/plugins/compress/compress", () => {
 			["application/zip+msgpack.v2", null],
 			["msgpack", null],
 		])("should treat %s as compressible: %p", async (type, encoding) => {
-			expect(
-				await encodingOf(
-					createLimited(),
-					`/typed/${encodeURIComponent(type)}`,
-				),
-			).toBe(encoding);
+			expect(await encodingOf(createLimited(), `/typed/${encodeURIComponent(type)}`)).toBe(
+				encoding,
+			);
 		});
 
 		it.each([
 			["several slashes", `${"a/".repeat(131_072)}a`, null],
-			[
-				"several slashes and a suffix",
-				`${"a/".repeat(131_072)}a+json`,
-				null,
-			],
+			["several slashes and a suffix", `${"a/".repeat(131_072)}a+json`, null],
 			["several plus signs", `a/${"b+".repeat(131_072)}json`, "gzip"],
 			["a long subtype", `text/${"a".repeat(262_144)}`, "gzip"],
 		])(
@@ -1842,13 +1564,11 @@ describe("ecosystem/plugins/compress/compress", () => {
 			"should compress a JSON reply staged as %s, like the other compressible types",
 			async (type) => {
 				const typed = new Cudenix(
-					new Module()
-						.middleware(compress())
-						.route("GET", "/typed-json", (context) => {
-							context.response.headers.set("content-type", type);
+					new Module().middleware(compress()).route("GET", "/typed-json", (context) => {
+						context.response.headers.set("content-type", type);
 
-							return ok(BIG);
-						}),
+						return ok(BIG);
+					}),
 				);
 				const response = await typed.fetch(
 					new Request("http://localhost/typed-json", {
@@ -1865,36 +1585,29 @@ describe("ecosystem/plugins/compress/compress", () => {
 		it.each([
 			["plus signs", `a/${"+".repeat(200_000)}`],
 			["slashes", "a/".repeat(20_000)],
-		])(
-			"should judge a long content-type of %s in linear time",
-			async (_, type) => {
-				const adversarial = new Cudenix(
-					new Module()
-						.middleware(compress())
-						.route("GET", "/adversarial", (context) => {
-							context.response.headers.set("content-type", type);
+		])("should judge a long content-type of %s in linear time", async (_, type) => {
+			const adversarial = new Cudenix(
+				new Module().middleware(compress()).route("GET", "/adversarial", (context) => {
+					context.response.headers.set("content-type", type);
 
-							return ok(HTML);
-						}),
-				);
-				const started = performance.now();
-				const response = await adversarial.fetch(
-					new Request("http://localhost/adversarial", {
-						headers: { "accept-encoding": "gzip" },
-					}),
-				);
+					return ok(HTML);
+				}),
+			);
+			const started = performance.now();
+			const response = await adversarial.fetch(
+				new Request("http://localhost/adversarial", {
+					headers: { "accept-encoding": "gzip" },
+				}),
+			);
 
-				await response.arrayBuffer();
+			await response.arrayBuffer();
 
-				expect(response.headers.get("content-encoding")).toBeNull();
-				expect(performance.now() - started).toBeLessThan(250);
-			},
-		);
+			expect(response.headers.get("content-encoding")).toBeNull();
+			expect(performance.now() - started).toBeLessThan(250);
+		});
 
 		it("should not compress a raw Response of an event stream", async () => {
-			expect(
-				await encodingOf(createLimited(), "/event-stream"),
-			).toBeNull();
+			expect(await encodingOf(createLimited(), "/event-stream")).toBeNull();
 		});
 
 		it("should leave a raw Response without a body intact", async () => {
@@ -1929,18 +1642,14 @@ describe("ecosystem/plugins/compress/compress", () => {
 		it.each(UNSERIALIZABLE)(
 			"should send JSON with %s where it goes without compress",
 			async (_, create) => {
-				const errors = spyOn(console, "error").mockImplementation(
-					() => undefined,
-				);
+				const errors = spyOn(console, "error").mockImplementation(() => undefined);
 
 				try {
 					const results = [];
 
 					for (const plugin of [true, false]) {
 						const local = new Cudenix(
-							withGuard(plugin).route("GET", "/json", () =>
-								ok(create()),
-							),
+							withGuard(plugin).route("GET", "/json", () => ok(create())),
 						);
 
 						for (const header of ["gzip", undefined]) {
@@ -1949,9 +1658,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 							const response = await local.fetch(
 								new Request("http://localhost/json", {
 									headers:
-										header === undefined
-											? {}
-											: { "accept-encoding": header },
+										header === undefined ? {} : { "accept-encoding": header },
 								}),
 							);
 
@@ -1976,37 +1683,34 @@ describe("ecosystem/plugins/compress/compress", () => {
 		);
 
 		it("should leave a missing file to the core with a threshold of 0", async () => {
-			const errors = spyOn(console, "error").mockImplementation(
-				() => undefined,
-			);
+			const errors = spyOn(console, "error").mockImplementation(() => undefined);
 
 			try {
 				for (const plugin of [true, false]) {
 					const base = new Module().middleware(guarded);
 					const module = (
-						plugin
-							? base.middleware(compress({ threshold: 0 }))
-							: base
+						plugin ? base.middleware(compress({ threshold: 0 })) : base
 					).route("GET", "/missing", () =>
 						ok(Bun.file(`${import.meta.path}.missing.json`)),
 					);
 					const init = { headers: { "accept-encoding": "gzip" } };
-					const request = new Request(
-						"http://localhost/missing",
-						init,
-					);
+					const request = new Request("http://localhost/missing", init);
 
 					IN_MEMORY_REQUESTS.add(request);
 
-					expect(
-						await outcome(await new Cudenix(module).fetch(request)),
-					).toEqual({ body: "", encoding: null, status: 500 });
+					expect(await outcome(await new Cudenix(module).fetch(request))).toEqual({
+						body: "",
+						encoding: null,
+						status: 500,
+					});
 
 					await using served = serveApp(module);
 
-					expect(
-						await outcome(await served.fetch("/missing", init)),
-					).toEqual({ body: "", encoding: null, status: 500 });
+					expect(await outcome(await served.fetch("/missing", init))).toEqual({
+						body: "",
+						encoding: null,
+						status: 500,
+					});
 				}
 			} finally {
 				errors.mockRestore();
@@ -2048,32 +1752,19 @@ describe("ecosystem/plugins/compress/compress", () => {
 	describe("served", () => {
 		it("should answer HEAD with the metadata of GET", async () => {
 			await using server = serveApp(
-				new Module()
-					.middleware(compress())
-					.route("GET", "/big", (context) => {
-						context.response.headers.set("etag", '"v1"');
+				new Module().middleware(compress()).route("GET", "/big", (context) => {
+					context.response.headers.set("etag", '"v1"');
 
-						return ok(BIG);
-					}),
+					return ok(BIG);
+				}),
 			);
 
 			for (const header of ["gzip", "identity"]) {
-				const init = {
-					decompress: false,
-					headers: { "accept-encoding": header },
-				};
+				const init = { decompress: false, headers: { "accept-encoding": header } };
 				const get = await server.fetch("/big", init);
-				const head = await server.fetch("/big", {
-					...init,
-					method: "HEAD",
-				});
+				const head = await server.fetch("/big", { ...init, method: "HEAD" });
 
-				for (const name of [
-					"content-encoding",
-					"content-length",
-					"etag",
-					"vary",
-				]) {
+				for (const name of ["content-encoding", "content-length", "etag", "vary"]) {
 					expect(head.headers.get(name)).toBe(get.headers.get(name));
 				}
 
@@ -2084,32 +1775,25 @@ describe("ecosystem/plugins/compress/compress", () => {
 			}
 		});
 
-		it.each(["gzip", "br", "zstd"])(
-			"should be decoded by fetch with %s",
-			async (encoding) => {
-				await using server = serveApp(
-					new Module()
-						.middleware(compress())
-						.route("GET", "/big", () => ok(BIG)),
-				);
+		it.each(["gzip", "br", "zstd"])("should be decoded by fetch with %s", async (encoding) => {
+			await using server = serveApp(
+				new Module().middleware(compress()).route("GET", "/big", () => ok(BIG)),
+			);
 
-				const response = await server.fetch("/big", {
-					headers: { "accept-encoding": encoding },
-				});
+			const response = await server.fetch("/big", {
+				headers: { "accept-encoding": encoding },
+			});
 
-				expect(response.headers.get("content-encoding")).toBe(encoding);
-				expect(response.headers.get("vary")).toBe("Accept-Encoding");
-				expect(await response.text()).toBe(BIG_JSON);
-			},
-		);
+			expect(response.headers.get("content-encoding")).toBe(encoding);
+			expect(response.headers.get("vary")).toBe("Accept-Encoding");
+			expect(await response.text()).toBe(BIG_JSON);
+		});
 
 		it("should answer a Range on a file with a 206 when served", async () => {
 			await using server = serveApp(
 				new Module()
 					.middleware(compress())
-					.route("GET", "/file", () =>
-						ok(Bun.file(import.meta.path)),
-					),
+					.route("GET", "/file", () => ok(Bun.file(import.meta.path))),
 			);
 
 			const response = await server.fetch("/file", {
@@ -2152,19 +1836,14 @@ describe("ecosystem/plugins/compress/compress", () => {
 			expect(response.status).toBe(401);
 			expect(encoding).toBe("zstd");
 			expect(response.headers.get("vary")).toBe("Accept-Encoding");
-			expect(
-				new TextDecoder().decode(decode(encoding, response.body)),
-			).toBe(BIG_JSON);
+			expect(new TextDecoder().decode(decode(encoding, response.body))).toBe(BIG_JSON);
 		});
 
 		it("should compress a refused handshake in memory", async () => {
 			const response = await read(
 				await new Cudenix(createSocketModule()).fetch(
 					new Request("http://localhost/socket", {
-						headers: {
-							...HANDSHAKE,
-							"accept-encoding": "br, gzip, zstd",
-						},
+						headers: { ...HANDSHAKE, "accept-encoding": "br, gzip, zstd" },
 					}),
 				),
 			);

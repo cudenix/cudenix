@@ -23,21 +23,13 @@ describe("XOR", () => {
 
 	it("should accept each side alone, with the keys they share", () => {
 		expectTypeOf<{ port: 0 }>().toExtend<XOR<Port, Socket>>();
-		expectTypeOf<{ hostname: "h"; port: 0; shared: true }>().toExtend<
-			XOR<Port, Socket>
-		>();
-		expectTypeOf<{ shared: true; unix: "/a" }>().toExtend<
-			XOR<Port, Socket>
-		>();
+		expectTypeOf<{ hostname: "h"; port: 0; shared: true }>().toExtend<XOR<Port, Socket>>();
+		expectTypeOf<{ shared: true; unix: "/a" }>().toExtend<XOR<Port, Socket>>();
 	});
 
 	it("should reject both sides at once and neither side", () => {
-		expectTypeOf<{ port: 0; unix: "/a" }>().not.toExtend<
-			XOR<Port, Socket>
-		>();
-		expectTypeOf<{ hostname: "h"; unix: "/a" }>().not.toExtend<
-			XOR<Port, Socket>
-		>();
+		expectTypeOf<{ port: 0; unix: "/a" }>().not.toExtend<XOR<Port, Socket>>();
+		expectTypeOf<{ hostname: "h"; unix: "/a" }>().not.toExtend<XOR<Port, Socket>>();
 		expectTypeOf<{ shared: true }>().not.toExtend<XOR<Port, Socket>>();
 	});
 });

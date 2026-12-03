@@ -39,23 +39,18 @@ describe("core/reply", () => {
 			[400, false],
 			[404, false],
 			[503, false],
-		])(
-			"should take status %d and its success from a Response",
-			(status, success) => {
-				const response = new Response(null, { status });
-				const reply = ok(response);
+		])("should take status %d and its success from a Response", (status, success) => {
+			const response = new Response(null, { status });
+			const reply = ok(response);
 
-				expect(reply.content).toBe(response);
-				expect(reply.status).toBe(status);
-				expect(reply.success).toBe(success);
-			},
-		);
+			expect(reply.content).toBe(response);
+			expect(reply.status).toBe(status);
+			expect(reply.success).toBe(success);
+		});
 
 		it("should throw for a network error Response, which has no status", () => {
 			expect(() => ok(Response.error())).toThrow(
-				new TypeError(
-					"a route returned Response.error(), which has no status",
-				),
+				new TypeError("a route returned Response.error(), which has no status"),
 			);
 		});
 
@@ -68,9 +63,7 @@ describe("core/reply", () => {
 			);
 			const handled = await app.fetch(request("/a"));
 			const deferred = await app.fetch(request("/b"));
-			const error = new TypeError(
-				"a route returned Response.error(), which has no status",
-			);
+			const error = new TypeError("a route returned Response.error(), which has no status");
 
 			expect([handled.status, deferred.status]).toEqual([500, 500]);
 			expect(caught).toEqual([error, error]);
@@ -111,11 +104,7 @@ describe("core/reply", () => {
 		it("should store the content, status, and success it receives", () => {
 			const reply = withContent(ok("b", { status: 202 }), "a");
 
-			expect(reply).toMatchObject({
-				content: "a",
-				status: 202,
-				success: true,
-			});
+			expect(reply).toMatchObject({ content: "a", status: 202, success: true });
 		});
 	});
 });

@@ -15,9 +15,7 @@ const urls = (() => {
 	let level: string[][] = [[]];
 
 	for (let length = 1; length <= MAX_SEGMENTS; length++) {
-		level = level.flatMap((prefix) =>
-			SEGMENTS.map((segment) => [...prefix, segment]),
-		);
+		level = level.flatMap((prefix) => SEGMENTS.map((segment) => [...prefix, segment]));
 
 		for (const segments of level) {
 			all.push(`/${segments.join("/")}`);
@@ -27,22 +25,14 @@ const urls = (() => {
 	return all;
 })();
 
-const isCoveredByReference = (
-	path: string,
-	earlier: readonly string[],
-): boolean => {
+const isCoveredByReference = (path: string, earlier: readonly string[]): boolean => {
 	const own = pathMatcher(path);
 	const others = earlier.map((other) => pathMatcher(other));
 
-	return urls.every(
-		(url) => !own.test(url) || others.some((other) => other.test(url)),
-	);
+	return urls.every((url) => !own.test(url) || others.some((other) => other.test(url)));
 };
 
-const findCoveringPaths = (
-	path: string,
-	earlier: readonly string[],
-): string[] | undefined => {
+const findCoveringPaths = (path: string, earlier: readonly string[]): string[] | undefined => {
 	const cover = createPathCover();
 
 	for (const other of earlier) {
@@ -89,11 +79,7 @@ describe("utils/paths/create-path-cover", () => {
 	it.each<[string, string[], string[] | undefined]>([
 		["/a/:id?", ["/a", "/a/:id"], ["/a", "/a/:id"]],
 		["/a/:id?", ["/a/:id"], undefined],
-		[
-			"/a/...rest",
-			["/a/:id", "/a/:id/...more"],
-			["/a/:id", "/a/:id/...more"],
-		],
+		["/a/...rest", ["/a/:id", "/a/:id/...more"], ["/a/:id", "/a/:id/...more"]],
 		["/a/...rest?", ["/a", "/a/...rest"], undefined],
 		["/a/...rest?", ["/a", "/a/...rest", "/a/:a/"], undefined],
 		["/b/...r", ["/b/:a/...s?"], ["/b/:a/...s?"]],
@@ -110,16 +96,10 @@ describe("utils/paths/create-path-cover", () => {
 		["/...p?", ["/:a?/...r?"], undefined],
 		["/a/", ["/a/...r?"], ["/a/...r?"]],
 		["/a/b/:x?", ["/a", "/a/...r"], ["/a/...r"]],
-		[
-			"/:p/...r",
-			["/b/...s", "/:q?/b/:w", "/...s/:q?/:w"],
-			["/...s/:q?/:w"],
-		],
+		["/:p/...r", ["/b/...s", "/:q?/b/:w", "/...s/:q?/:w"], ["/...s/:q?/:w"]],
 	])("should cover %j with %j as %j", (path, earlier, covering) => {
 		expect(findCoveringPaths(path, earlier)).toEqual(covering);
-		expect(isCoveredByReference(path, earlier)).toBe(
-			covering !== undefined,
-		);
+		expect(isCoveredByReference(path, earlier)).toBe(covering !== undefined);
 	});
 
 	it("should agree with the compiled patterns on random routes", () => {
@@ -131,10 +111,8 @@ describe("utils/paths/create-path-cover", () => {
 			const covering = findCoveringPaths(path, earlier);
 
 			if (
-				(covering !== undefined) !==
-					isCoveredByReference(path, earlier) ||
-				(covering !== undefined &&
-					!isCoveredByReference(path, covering))
+				(covering !== undefined) !== isCoveredByReference(path, earlier) ||
+				(covering !== undefined && !isCoveredByReference(path, covering))
 			) {
 				mismatches.push(`${path} <- ${earlier.join(" ")}`);
 			}

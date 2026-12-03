@@ -1,10 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-	isKeyableSegment,
-	isStaticSegment,
-	PLAIN_SEGMENT,
-} from "@/utils/paths/segment-kind";
+import { isKeyableSegment, isStaticSegment, PLAIN_SEGMENT } from "@/utils/paths/segment-kind";
 
 describe("utils/paths/segment-kind", () => {
 	it("should tell a static segment from a param or a rest", () => {

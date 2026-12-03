@@ -44,23 +44,16 @@ const users = new Module({ prefix: "/users" })
 			: ok({ id: request.params.id, name: "a" }),
 	)
 	.route("POST", "/", ({ request }) => ok(request.body, { status: 201 }), {
-		validator: {
-			request: { body: schema<{ age: number; name: string }>() },
-		},
+		validator: { request: { body: schema<{ age: number; name: string }>() } },
 	})
-	.route(
-		"PATCH",
-		"/:id",
-		({ request }) => ok({ ...request.body, id: request.params.id }),
-		{
-			validator: {
-				request: {
-					body: schema<{ name?: string }>(),
-					query: schema<{ dry?: boolean }, { dry?: string }>(),
-				},
+	.route("PATCH", "/:id", ({ request }) => ok({ ...request.body, id: request.params.id }), {
+		validator: {
+			request: {
+				body: schema<{ name?: string }>(),
+				query: schema<{ dry?: boolean }, { dry?: string }>(),
 			},
 		},
-	)
+	})
 	.route("DELETE", "/:id", () => ok(undefined, { status: 204 }))
 	.group(
 		(posts) =>
@@ -69,14 +62,9 @@ const users = new Module({ prefix: "/users" })
 					ok([{ author: store.user.id, user: request.params.id }]),
 				)
 				.route("GET", "/:postId", ({ request }) =>
-					ok({
-						post: request.params.postId,
-						user: request.params.id,
-					}),
+					ok({ post: request.params.postId, user: request.params.id }),
 				)
-				.route("GET", "/files/...path", ({ request }) =>
-					ok(request.params.path),
-				),
+				.route("GET", "/files/...path", ({ request }) => ok(request.params.path)),
 		{ prefix: "/:id/posts" },
 	);
 
@@ -85,9 +73,7 @@ const health = new Module()
 	.route("GET", "/optional/:a?", ({ request }) => ok(request.params.a))
 	.route("QUERY", "/search", () => ok("found"));
 
-export const root = new Module()
-	.group((module) => module.use(users))
-	.use(health);
+export const root = new Module().group((module) => module.use(users)).use(health);
 
 export const app = new Cudenix(root);
 
@@ -110,27 +96,17 @@ export const probes = new Module({ prefix: "/probe" })
 		{
 			validator: {
 				request: {
-					body: schema<{
-						a: number;
-						b?: string;
-						c: string | undefined;
-					}>(),
+					body: schema<{ a: number; b?: string; c: string | undefined }>(),
 					query: schema<{ page: number }, { page: string }>(),
 				},
 			},
 		},
 	)
-	.route(
-		"GET",
-		"/static",
-		ok({ value: [1, 2, 3] as const }, { status: 201 }),
-	);
+	.route("GET", "/static", ok({ value: [1, 2, 3] as const }, { status: 201 }));
 
 export const extras = new Module({ prefix: "/extras" })
 	.middleware(({ request }, next) =>
-		request.raw.method === "TRACE"
-			? fail("blocked" as const, { status: 405 })
-			: next(),
+		request.raw.method === "TRACE" ? fail("blocked" as const, { status: 405 }) : next(),
 	)
 	.middleware((_context, next) => next())
 	.middleware(async ({ request }, next) => {
@@ -141,20 +117,10 @@ export const extras = new Module({ prefix: "/extras" })
 		return next();
 	})
 	.validator({ request: { headers: schema<{ "x-tenant": string }>() } })
-	.store(async ({ request }) => ({
-		startedAt: 0,
-		tenant: request.headers["x-tenant"],
-	}))
-	.route(
-		"GET",
-		"/same-slot",
-		({ request, store }) => ok({ headers: request.headers, store }),
-		{
-			validator: {
-				request: { headers: schema<{ "x-trace"?: string }>() },
-			},
-		},
-	)
+	.store(async ({ request }) => ({ startedAt: 0, tenant: request.headers["x-tenant"] }))
+	.route("GET", "/same-slot", ({ request, store }) => ok({ headers: request.headers, store }), {
+		validator: { request: { headers: schema<{ "x-trace"?: string }>() } },
+	})
 	.route("GET", "/cookie", ({ request }) => ok(request.cookies), {
 		validator: { request: { cookies: schema<{ session: string }>() } },
 	})
@@ -162,13 +128,8 @@ export const extras = new Module({ prefix: "/extras" })
 	.route(
 		"POST",
 		"/upload",
-		({ request }) =>
-			ok({ note: request.body.note, size: request.body.file.size }),
-		{
-			validator: {
-				request: { body: schema<{ file: File; note?: string }>() },
-			},
-		},
+		({ request }) => ok({ note: request.body.note, size: request.body.file.size }),
+		{ validator: { request: { body: schema<{ file: File; note?: string }>() } } },
 	);
 
 export interface Usages {

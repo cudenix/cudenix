@@ -14,13 +14,9 @@ describe("isPathFile", () => {
 		["a Bun.file of an existing path", () => Bun.file(EXISTING)],
 		[
 			"a Bun.file of a missing path",
-			() =>
-				Bun.file(`${tmpdir()}/cudenix-missing-${crypto.randomUUID()}`),
+			() => Bun.file(`${tmpdir()}/cudenix-missing-${crypto.randomUUID()}`),
 		],
-		[
-			"a Bun.file of a file URL",
-			() => Bun.file(new URL(`file://${EXISTING}`)),
-		],
+		["a Bun.file of a file URL", () => Bun.file(new URL(`file://${EXISTING}`))],
 		["a slice of a Bun.file", () => Bun.file(EXISTING).slice(0, 1)],
 		[
 			"the Blob of a Response of a Bun.file",

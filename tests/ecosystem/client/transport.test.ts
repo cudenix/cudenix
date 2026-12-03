@@ -31,20 +31,10 @@ const watchRedirectedFeed = () => {
 	const app = new Cudenix(
 		new Module()
 			.route("GET", "/found", () =>
-				ok(
-					new Response(undefined, {
-						headers: { location: "/feed" },
-						status: 302,
-					}),
-				),
+				ok(new Response(undefined, { headers: { location: "/feed" }, status: 302 })),
 			)
 			.route("GET", "/temporary", () =>
-				ok(
-					new Response(undefined, {
-						headers: { location: "/feed" },
-						status: 307,
-					}),
-				),
+				ok(new Response(undefined, { headers: { location: "/feed" }, status: 307 })),
 			)
 			.sse("GET", "/feed", async function* ({ request }) {
 				const { signal } = request.raw;
@@ -69,9 +59,7 @@ describe("appTransport", () => {
 		const response = new Response("x");
 		const transport = appTransport(fakeApp(() => response));
 
-		expect(
-			transport(new Request(`${APP_ORIGIN}/a`), { method: "GET" }),
-		).toBe(response);
+		expect(transport(new Request(`${APP_ORIGIN}/a`), { method: "GET" })).toBe(response);
 	});
 
 	it("should resolve a pending response and follow a redirect it carries", async () => {
@@ -81,18 +69,12 @@ describe("appTransport", () => {
 					await Bun.sleep(0);
 
 					return ok(
-						new Response(undefined, {
-							headers: { location: "/b" },
-							status: 302,
-						}),
+						new Response(undefined, { headers: { location: "/b" }, status: 302 }),
 					);
 				})
 				.route("GET", "/b", () => ok("b")),
 		);
-		const response = await appTransport(app)(
-			new Request(`${APP_ORIGIN}/a`),
-			{},
-		);
+		const response = await appTransport(app)(new Request(`${APP_ORIGIN}/a`), {});
 
 		expect(await response.text()).toBe("b");
 	});
@@ -101,27 +83,17 @@ describe("appTransport", () => {
 		const app = new Cudenix(
 			new Module()
 				.route("GET", "/a", () =>
-					ok(
-						new Response(undefined, {
-							headers: { location: "/b" },
-							status: 301,
-						}),
-					),
+					ok(new Response(undefined, { headers: { location: "/b" }, status: 301 })),
 				)
 				.route("GET", "/b", () => ok("b")),
 		);
-		const response = await appTransport(app)(
-			new Request(`${APP_ORIGIN}/a`),
-			{},
-		);
+		const response = await appTransport(app)(new Request(`${APP_ORIGIN}/a`), {});
 
 		expect(await response.text()).toBe("b");
 	});
 
 	it("should hand back a redirect without a location", async () => {
-		const transport = appTransport(
-			fakeApp(() => new Response(undefined, { status: 302 })),
-		);
+		const transport = appTransport(fakeApp(() => new Response(undefined, { status: 302 })));
 		const response = await transport(new Request(`${APP_ORIGIN}/a`), {});
 
 		expect(response.status).toBe(302);
@@ -204,11 +176,7 @@ describe("appTransport parity with fetch", () => {
 			.route("GET", "/to", ({ request }) =>
 				ok(
 					new Response(undefined, {
-						headers: {
-							location: new URL(request.raw.url).searchParams.get(
-								"next",
-							)!,
-						},
+						headers: { location: new URL(request.raw.url).searchParams.get("next")! },
 						status: 302,
 					}),
 				),
@@ -227,9 +195,7 @@ describe("appTransport parity with fetch", () => {
 	])("should reject a redirect to %p", async (next) => {
 		const error = await rejection(
 			appTransport(redirecting)(
-				new Request(
-					`${APP_ORIGIN}/to?next=${encodeURIComponent(next)}`,
-				),
+				new Request(`${APP_ORIGIN}/to?next=${encodeURIComponent(next)}`),
 				{ method: "GET" },
 			),
 		);
@@ -242,37 +208,30 @@ describe("appTransport parity with fetch", () => {
 	});
 
 	it("should mark a followed response as redirected with its final url", async () => {
-		const response = await appTransport(redirecting)(
-			new Request(`${APP_ORIGIN}/to?next=/b`),
-			{ method: "GET" },
-		);
-		const direct = await appTransport(redirecting)(
-			new Request(`${APP_ORIGIN}/b`),
-			{ method: "GET" },
-		);
+		const response = await appTransport(redirecting)(new Request(`${APP_ORIGIN}/to?next=/b`), {
+			method: "GET",
+		});
+		const direct = await appTransport(redirecting)(new Request(`${APP_ORIGIN}/b`), {
+			method: "GET",
+		});
 
-		expect([response.redirected, response.url]).toEqual([
-			true,
-			`${APP_ORIGIN}/b`,
-		]);
+		expect([response.redirected, response.url]).toEqual([true, `${APP_ORIGIN}/b`]);
 		expect(await response.text()).toBe("b");
 		expect(direct.redirected).toBe(false);
 	});
 
 	it("should keep the redirect marks and an empty body under a signal", async () => {
 		const { signal } = new AbortController();
-		const followed = await appTransport(redirecting)(
-			new Request(`${APP_ORIGIN}/to?next=/b`),
+		const followed = await appTransport(redirecting)(new Request(`${APP_ORIGIN}/to?next=/b`), {
+			method: "GET",
+			signal,
+		});
+		const empty = await appTransport(fakeApp(() => new Response(undefined, { status: 204 })))(
+			new Request(`${APP_ORIGIN}/a`),
 			{ method: "GET", signal },
 		);
-		const empty = await appTransport(
-			fakeApp(() => new Response(undefined, { status: 204 })),
-		)(new Request(`${APP_ORIGIN}/a`), { method: "GET", signal });
 
-		expect([followed.redirected, followed.url]).toEqual([
-			true,
-			`${APP_ORIGIN}/b`,
-		]);
+		expect([followed.redirected, followed.url]).toEqual([true, `${APP_ORIGIN}/b`]);
 		expect(await followed.text()).toBe("b");
 		expect([empty.status, empty.body]).toEqual([204, null]);
 	});
@@ -288,9 +247,7 @@ describe("appTransport parity with fetch", () => {
 			{ method: "GET", signal },
 		);
 
-		expect(response.headers.get("content-type")).toStartWith(
-			"multipart/form-data",
-		);
+		expect(response.headers.get("content-type")).toStartWith("multipart/form-data");
 		const read = await response.formData();
 
 		expect(read.get("a")).toBe("1");
@@ -302,16 +259,13 @@ describe("appTransport parity with fetch", () => {
 		const app = fakeApp(
 			() =>
 				new Response(
-					new ReadableStream({
-						cancel: resolve,
-						pull: async () => Bun.sleep(1000),
-					}),
+					new ReadableStream({ cancel: resolve, pull: async () => Bun.sleep(1000) }),
 				),
 		);
-		const response = await appTransport(app)(
-			new Request(`${APP_ORIGIN}/a`),
-			{ method: "GET", signal: controller.signal },
-		);
+		const response = await appTransport(app)(new Request(`${APP_ORIGIN}/a`), {
+			method: "GET",
+			signal: controller.signal,
+		});
 		const reading = rejection(response.text());
 
 		controller.abort();
@@ -331,10 +285,7 @@ describe("appTransport parity with fetch", () => {
 	});
 
 	it("should drop accept-encoding, which only the network transport negotiates", async () => {
-		const init = {
-			headers: new Headers({ "accept-encoding": "gzip" }),
-			method: "GET",
-		};
+		const init = { headers: new Headers({ "accept-encoding": "gzip" }), method: "GET" };
 		const response = await appTransport(redirecting)(
 			new Request(`${APP_ORIGIN}/encoding`, init),
 			init,
@@ -375,43 +326,23 @@ describe("appTransport parity with fetch", () => {
 							);
 				})
 				.route("POST", "/see-other", () =>
-					ok(
-						new Response(undefined, {
-							headers: { location: "/target" },
-							status: 303,
-						}),
-					),
+					ok(new Response(undefined, { headers: { location: "/target" }, status: 303 })),
 				)
 				.route("HEAD", "/see-other", () =>
-					ok(
-						new Response(undefined, {
-							headers: { location: "/target" },
-							status: 303,
-						}),
-					),
+					ok(new Response(undefined, { headers: { location: "/target" }, status: 303 })),
 				)
 				.route("GET", "/target", ({ request }) =>
 					ok(
-						new Response(
-							String(request.raw.headers.get("content-type")),
-							{ headers: { "x-method": "GET" } },
-						),
+						new Response(String(request.raw.headers.get("content-type")), {
+							headers: { "x-method": "GET" },
+						}),
 					),
 				)
 				.route("HEAD", "/target", () =>
-					ok(
-						new Response(undefined, {
-							headers: { "x-method": "HEAD" },
-						}),
-					),
+					ok(new Response(undefined, { headers: { "x-method": "HEAD" } })),
 				)
 				.route("GET", "/start", () =>
-					ok(
-						new Response(undefined, {
-							headers: { location: "/slow" },
-							status: 302,
-						}),
-					),
+					ok(new Response(undefined, { headers: { location: "/slow" }, status: 302 })),
 				)
 				.route("GET", "/slow", async ({ request }) => {
 					await Bun.sleep(100);
@@ -437,12 +368,7 @@ describe("appTransport parity with fetch", () => {
 
 		it("should reject a redirect with redirect error", async () => {
 			expect(
-				await rejection(
-					api.hops[":n"].get({
-						params: { n: "1" },
-						redirect: "error",
-					}),
-				),
+				await rejection(api.hops[":n"].get({ params: { n: "1" }, redirect: "error" })),
 			).toBeInstanceOf(TypeError);
 		});
 
@@ -451,9 +377,7 @@ describe("appTransport parity with fetch", () => {
 
 			expect([landed.status, landed.content]).toEqual([200, "landed"]);
 			expect(landed.raw.redirected).toBe(true);
-			expect(
-				await rejection(api.hops[":n"].get({ params: { n: "127" } })),
-			).toMatchObject({
+			expect(await rejection(api.hops[":n"].get({ params: { n: "127" } }))).toMatchObject({
 				code: "TooManyRedirects",
 				path: `${APP_ORIGIN}/hops/127`,
 			});
@@ -466,9 +390,7 @@ describe("appTransport parity with fetch", () => {
 		});
 
 		it("should turn a POST into a GET without content-type through a 303", async () => {
-			const reply = await api["see-other"].post({
-				body: { a: 1 },
-			} as never);
+			const reply = await api["see-other"].post({ body: { a: 1 } } as never);
 
 			expect([reply.status, reply.content]).toEqual([200, "null"]);
 			expect(reply.raw.headers.get("x-method")).toBe("GET");
@@ -481,10 +403,7 @@ describe("appTransport parity with fetch", () => {
 
 				form.set("name", "a");
 
-				const reply = await api.moved[":status"].post({
-					body: form,
-					params: { status },
-				});
+				const reply = await api.moved[":status"].post({ body: form, params: { status } });
 
 				expect([reply.status, reply.content]).toEqual([200, "a"]);
 			},
@@ -523,11 +442,7 @@ describe("appTransport parity with fetch", () => {
 				expect(reply.raw.redirected).toBe(true);
 
 				for await (const frame of reply.content as AsyncIterable<unknown>) {
-					expect(frame).toEqual({
-						data: 1,
-						event: "message",
-						id: "",
-					});
+					expect(frame).toEqual({ data: 1, event: "message", id: "" });
 
 					break;
 				}
@@ -542,9 +457,7 @@ describe("appTransport parity with fetch", () => {
 			const controller = new AbortController();
 			const reason = new Error("stop");
 			const reply = await api.found.get({ signal: controller.signal });
-			const iterator = (reply.content as AsyncIterable<unknown>)[
-				Symbol.asyncIterator
-			]();
+			const iterator = (reply.content as AsyncIterable<unknown>)[Symbol.asyncIterator]();
 
 			await iterator.next();
 
@@ -582,10 +495,7 @@ describe("appTransport parity with fetch", () => {
 			);
 
 			expect(await response.text()).toBe("/there");
-			expect([response.redirected, response.url]).toEqual([
-				true,
-				"http://other.test/there",
-			]);
+			expect([response.redirected, response.url]).toEqual([true, "http://other.test/there"]);
 		} finally {
 			await other.stop(true);
 			await rm(unix, { force: true });
@@ -627,10 +537,7 @@ describe("appTransport parity with fetch", () => {
 			const controller = new AbortController();
 			const reason = new Error("stop");
 			const init = { method: "GET", signal: controller.signal, unix };
-			const pending = appTransport(away)(
-				new Request(`${APP_ORIGIN}/away`, init),
-				init,
-			);
+			const pending = appTransport(away)(new Request(`${APP_ORIGIN}/away`, init), init);
 
 			await started.promise;
 			controller.abort(reason);
@@ -663,8 +570,7 @@ describe("urlTransport", () => {
 					return Response.redirect("/b", 307);
 				}
 
-				const form =
-					request.method === "POST" ? await request.formData() : null;
+				const form = request.method === "POST" ? await request.formData() : null;
 
 				return new Response(
 					`${request.method} ${request.headers.get("authorization")} ${(form?.get("name") as null | string) ?? ""}`,
@@ -679,31 +585,18 @@ describe("urlTransport", () => {
 
 			form.set("name", "a");
 
-			const got = await urlTransport(
-				new Request("http://localhost/a", init),
-				init,
-			);
+			const got = await urlTransport(new Request("http://localhost/a", init), init);
 			const posted = await urlTransport(
-				new Request("http://localhost/p", {
-					...init,
-					body: form,
-					method: "POST",
-				}),
+				new Request("http://localhost/p", { ...init, body: form, method: "POST" }),
 				{ ...init, body: form, method: "POST" },
 			);
 
 			expect(await got.text()).toBe("GET secret ");
-			expect([got.redirected, got.url]).toEqual([
-				true,
-				"http://localhost/b",
-			]);
+			expect([got.redirected, got.url]).toEqual([true, "http://localhost/b"]);
 			expect(await posted.text()).toBe("POST secret a");
 
 			const manual = await urlTransport(
-				new Request("http://localhost/a", {
-					...init,
-					redirect: "manual",
-				}),
+				new Request("http://localhost/a", { ...init, redirect: "manual" }),
 				init,
 			);
 
@@ -717,10 +610,7 @@ describe("urlTransport", () => {
 	it("should leave a manual or error redirect over the unix socket to Bun's fetch", async () => {
 		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
 		const fetchSpy = spyOn(globalThis, "fetch");
-		const server = Bun.serve({
-			fetch: () => Response.redirect("/b", 302),
-			unix,
-		});
+		const server = Bun.serve({ fetch: () => Response.redirect("/b", 302), unix });
 
 		restores.push(fetchSpy);
 
@@ -731,24 +621,20 @@ describe("urlTransport", () => {
 				init,
 			);
 			const failed = await rejection(
-				urlTransport(
-					new Request("http://localhost/a", { redirect: "error" }),
-					init,
-				),
+				urlTransport(new Request("http://localhost/a", { redirect: "error" }), init),
 			);
 
-			expect([
-				manual.status,
-				manual.headers.get("location"),
-				manual.redirected,
-			]).toEqual([302, "/b", false]);
+			expect([manual.status, manual.headers.get("location"), manual.redirected]).toEqual([
+				302,
+				"/b",
+				false,
+			]);
 			expect(failed).toBeInstanceOf(TypeError);
-			expect((failed as { code?: string }).code).toBe(
-				"UnexpectedRedirect",
-			);
-			expect(
-				fetchSpy.mock.calls.map(([, options]): unknown => options),
-			).toEqual([init, init]);
+			expect((failed as { code?: string }).code).toBe("UnexpectedRedirect");
+			expect(fetchSpy.mock.calls.map(([, options]): unknown => options)).toEqual([
+				init,
+				init,
+			]);
 		} finally {
 			await server.stop(true);
 			await rm(unix, { force: true });
@@ -776,13 +662,8 @@ describe("urlTransport", () => {
 				manual.raw.redirected,
 			]).toEqual([302, "/b", false]);
 			expect(failed).toBeInstanceOf(TypeError);
-			expect((failed as { code?: string }).code).toBe(
-				"UnexpectedRedirect",
-			);
-			expect([followed.content, followed.raw.redirected]).toEqual([
-				"b",
-				true,
-			]);
+			expect((failed as { code?: string }).code).toBe("UnexpectedRedirect");
+			expect([followed.content, followed.raw.redirected]).toEqual(["b", true]);
 		} finally {
 			await server.stop(true);
 			await rm(unix, { force: true });
@@ -799,21 +680,15 @@ describe("urlTransport", () => {
 			unix,
 		});
 		const tcp = Bun.serve({
-			fetch: (request) =>
-				new Response(`tcp ${new URL(request.url).pathname}`),
+			fetch: (request) => new Response(`tcp ${new URL(request.url).pathname}`),
 			hostname: "127.0.0.1",
 			port: 0,
 		});
 
 		try {
-			const response = await fetch(`http://127.0.0.1:${tcp.port}/a`, {
-				unix,
-			});
+			const response = await fetch(`http://127.0.0.1:${tcp.port}/a`, { unix });
 
-			expect([response.redirected, await response.text()]).toEqual([
-				true,
-				"tcp /b",
-			]);
+			expect([response.redirected, await response.text()]).toEqual([true, "tcp /b"]);
 		} finally {
 			await Promise.all([server.stop(true), tcp.stop(true)]);
 			await rm(unix, { force: true });
@@ -830,9 +705,7 @@ describe("urlTransport", () => {
 
 		const request = new Request("http://example.test/a");
 
-		expect(await urlTransport(request, { credentials: "include" })).toBe(
-			response,
-		);
+		expect(await urlTransport(request, { credentials: "include" })).toBe(response);
 		expect(spy).toHaveBeenCalledWith(request, undefined);
 	});
 

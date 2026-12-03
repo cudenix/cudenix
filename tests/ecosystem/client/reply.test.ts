@@ -40,22 +40,10 @@ const cutStream = (text: string): Response =>
 
 describe("readReply", () => {
 	it("should leave a HEAD reply without content and its body unread", () => {
-		const response = new Response("x", {
-			headers: { "content-type": "application/json" },
-		});
-		const reply = readReply(
-			response,
-			URL_TARGET,
-			{ method: "HEAD" },
-			unused,
-		);
+		const response = new Response("x", { headers: { "content-type": "application/json" } });
+		const reply = readReply(response, URL_TARGET, { method: "HEAD" }, unused);
 
-		expect(reply).toEqual({
-			content: undefined,
-			raw: response,
-			status: 200,
-			success: true,
-		});
+		expect(reply).toEqual({ content: undefined, raw: response, status: 200, success: true });
 		expect(response.bodyUsed).toBe(false);
 	});
 
@@ -75,11 +63,7 @@ describe("readReply", () => {
 
 		expect(empty).not.toBeInstanceOf(Promise);
 		expect(json).toBeInstanceOf(Promise);
-		expect(await json).toMatchObject({
-			content: { a: 1 },
-			status: 404,
-			success: false,
-		});
+		expect(await json).toMatchObject({ content: { a: 1 }, status: 404, success: false });
 	});
 
 	it("should read a 200 event stream with parameters as frames", async () => {
@@ -221,24 +205,15 @@ describe("isEventStream", () => {
 	])("should read %p with status %p as %p", (type, status, expected) => {
 		expect(
 			isEventStream(
-				new Response("data: 1\n\n", {
-					headers: { "content-type": type },
-					status,
-				}),
+				new Response("data: 1\n\n", { headers: { "content-type": type }, status }),
 			),
 		).toBe(expected);
 	});
 
 	it("should reject a missing content-type and a null body", () => {
+		expect(isEventStream(new Response(new Uint8Array(1), { status: 200 }))).toBe(false);
 		expect(
-			isEventStream(new Response(new Uint8Array(1), { status: 200 })),
-		).toBe(false);
-		expect(
-			isEventStream(
-				new Response(null, {
-					headers: { "content-type": "text/event-stream" },
-				}),
-			),
+			isEventStream(new Response(null, { headers: { "content-type": "text/event-stream" } })),
 		).toBe(false);
 	});
 });

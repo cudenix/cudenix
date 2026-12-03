@@ -11,18 +11,12 @@ import type { ValidationIssue } from "@/utils/schemas/normalize-issues";
 
 import { schema } from "../../helpers/schema";
 
-type OptionsOf<Call> = Call extends (options: infer Options) => unknown
-	? Options
-	: never;
+type OptionsOf<Call> = Call extends (options: infer Options) => unknown ? Options : never;
 
-type ReplyOf<Call> = Call extends (...args: never) => infer Returned
-	? Awaited<Returned>
-	: never;
+type ReplyOf<Call> = Call extends (...args: never) => infer Returned ? Awaited<Returned> : never;
 
 type Success<Call> =
-	Extract<ReplyOf<Call>, { success: true }> extends { content: infer Content }
-		? Content
-		: never;
+	Extract<ReplyOf<Call>, { success: true }> extends { content: infer Content } ? Content : never;
 
 declare const text: string;
 
@@ -57,12 +51,7 @@ const users = new Module({ prefix: "/users" })
 				: ok({ id: request.params.id, secret: "s" }),
 		{
 			validator: {
-				response: {
-					200: schema<
-						{ id: string },
-						{ id: string; secret: string }
-					>(),
-				},
+				response: { 200: schema<{ id: string }, { id: string; secret: string }>() },
 			},
 		},
 	)
@@ -141,11 +130,9 @@ const chat = new Module({ prefix: "/chat" })
 
 const nested = new Module({ prefix: "/outer" })
 	.use(new Module({ prefix: "/inner" }).route("GET", "/x", () => ok(1)))
-	.group(
-		(group) =>
-			group.route("GET", "/y", ({ request }) => ok(request.params.org)),
-		{ prefix: "/:org" },
-	);
+	.group((group) => group.route("GET", "/y", ({ request }) => ok(request.params.org)), {
+		prefix: "/:org",
+	});
 
 const root = new Module()
 	.route("GET", "/", () => ok("root" as const))
@@ -207,24 +194,16 @@ describe("client types", () => {
 	describe("tree", () => {
 		it("should reach the root, /index, a leaf and its subtree", () => {
 			expectTypeOf<Success<Api["get"]>>().toEqualTypeOf<"root">();
-			expectTypeOf<
-				Success<Api["index"]["get"]>
-			>().toEqualTypeOf<"index">();
-			expectTypeOf<
-				Success<Api["users"]["get"]["get"]>
-			>().toEqualTypeOf<"leaf and tree">();
-			expectTypeOf<Success<Api["users"]["get"]>>().toEqualTypeOf<
-				[{ at: string; id: 1 }]
-			>();
+			expectTypeOf<Success<Api["index"]["get"]>>().toEqualTypeOf<"index">();
+			expectTypeOf<Success<Api["users"]["get"]["get"]>>().toEqualTypeOf<"leaf and tree">();
+			expectTypeOf<Success<Api["users"]["get"]>>().toEqualTypeOf<[{ at: string; id: 1 }]>();
 		});
 
 		it("should carry prefixes of use and group params into the tree", () => {
-			expectTypeOf<
-				Success<Api["outer"]["inner"]["x"]["get"]>
-			>().toEqualTypeOf<1>();
-			expectTypeOf<
-				OptionsOf<Api["outer"][":org"]["y"]["get"]>["params"]
-			>().toEqualTypeOf<{ org: string }>();
+			expectTypeOf<Success<Api["outer"]["inner"]["x"]["get"]>>().toEqualTypeOf<1>();
+			expectTypeOf<OptionsOf<Api["outer"][":org"]["y"]["get"]>["params"]>().toEqualTypeOf<{
+				org: string;
+			}>();
 		});
 
 		it("should keep then out of the tree", () => {
@@ -232,9 +211,7 @@ describe("client types", () => {
 		});
 
 		it("should infer the same tree from a url with the app type, and nothing without it", () => {
-			expectTypeOf(
-				client<typeof app>("https://api.example"),
-			).toEqualTypeOf<Api>();
+			expectTypeOf(client<typeof app>("https://api.example")).toEqualTypeOf<Api>();
 
 			const untyped = client("https://api.example");
 
@@ -253,58 +230,43 @@ describe("client types", () => {
 				readonly status: 200;
 				readonly success: true;
 			}>();
-			expectTypeOf<
-				Extract<Reply, { status: 404 }>["content"]
-			>().toEqualTypeOf<{ reason: "missing" }>();
-			expectTypeOf<
-				Extract<Reply, { status: 500 }>["content"]
-			>().toEqualTypeOf<"internal" | undefined>();
-			expectTypeOf<Reply["status"]>().toEqualTypeOf<
-				200 | 404 | 413 | 431 | 500
+			expectTypeOf<Extract<Reply, { status: 404 }>["content"]>().toEqualTypeOf<{
+				reason: "missing";
+			}>();
+			expectTypeOf<Extract<Reply, { status: 500 }>["content"]>().toEqualTypeOf<
+				"internal" | undefined
 			>();
+			expectTypeOf<Reply["status"]>().toEqualTypeOf<200 | 404 | 413 | 431 | 500>();
 		});
 
 		it("should type the 422 and the 400 of a validated body", () => {
 			type Reply = ReplyOf<Api["users"]["post"]>;
 
-			expectTypeOf<
-				Extract<Reply, { status: 422 }>["content"]
-			>().toEqualTypeOf<{
+			expectTypeOf<Extract<Reply, { status: 422 }>["content"]>().toEqualTypeOf<{
 				body?: ValidationIssue[];
 				cookies?: ValidationIssue[];
 				headers?: ValidationIssue[];
 				params?: ValidationIssue[];
 				query?: ValidationIssue[];
 			}>();
-			expectTypeOf<
-				Extract<Reply, { status: 400 }>["content"]
-			>().toEqualTypeOf<{ body: ValidationIssue[] }>();
-			expectTypeOf<Success<Api["users"]["post"]>>().toEqualTypeOf<{
-				name: string;
+			expectTypeOf<Extract<Reply, { status: 400 }>["content"]>().toEqualTypeOf<{
+				body: ValidationIssue[];
 			}>();
+			expectTypeOf<Success<Api["users"]["post"]>>().toEqualTypeOf<{ name: string }>();
 		});
 
 		it("should type the 422 of a module validator and of a route validator as one reply", () => {
 			const signedIn = client(
 				new Cudenix(
 					new Module()
-						.validator({
-							request: {
-								headers: schema<{ authorization: string }>(),
-							},
-						})
+						.validator({ request: { headers: schema<{ authorization: string }>() } })
 						.route("POST", "/posts", () => ok(1 as const), {
-							validator: {
-								request: { body: schema<{ title: string }>() },
-							},
+							validator: { request: { body: schema<{ title: string }>() } },
 						}),
 				),
 			);
 
-			type Invalid = Extract<
-				ReplyOf<(typeof signedIn)["posts"]["post"]>,
-				{ status: 422 }
-			>;
+			type Invalid = Extract<ReplyOf<(typeof signedIn)["posts"]["post"]>, { status: 422 }>;
 
 			expectTypeOf<Invalid["content"]>().toEqualTypeOf<{
 				body?: ValidationIssue[];
@@ -313,50 +275,34 @@ describe("client types", () => {
 				params?: ValidationIssue[];
 				query?: ValidationIssue[];
 			}>();
-			expectTypeOf<
-				NonNullable<Invalid["content"]["body"]>[number]["path"]
-			>().toEqualTypeOf<ValidationIssue["path"]>();
+			expectTypeOf<NonNullable<Invalid["content"]["body"]>[number]["path"]>().toEqualTypeOf<
+				ValidationIssue["path"]
+			>();
 
-			const readPath = (
-				reply: Invalid,
-			): undefined | ValidationIssue["path"] =>
+			const readPath = (reply: Invalid): undefined | ValidationIssue["path"] =>
 				reply.content.body?.[0]?.path;
 
 			expectTypeOf(readPath).toBeFunction();
 		});
 
 		it("should type each content as it arrives", () => {
-			expectTypeOf<
-				Success<Api["users"]["search"]["get"]>
-			>().toEqualTypeOf<["a", 1]>();
-			expectTypeOf<
-				Success<Api["users"]["optional"][":page?"]["get"]>
-			>().toEqualTypeOf<Record<string, never>>();
-			expectTypeOf<
-				Success<Api["users"]["probe"]["head"]>
-			>().toBeUndefined();
+			expectTypeOf<Success<Api["users"]["search"]["get"]>>().toEqualTypeOf<["a", 1]>();
+			expectTypeOf<Success<Api["users"]["optional"][":page?"]["get"]>>().toEqualTypeOf<
+				Record<string, never>
+			>();
+			expectTypeOf<Success<Api["users"]["probe"]["head"]>>().toBeUndefined();
 			expectTypeOf<Success<Api["users"]["text"]["get"]>>().toEqualTypeOf<
 				string | undefined
 			>();
-			expectTypeOf<
-				Success<Api["users"]["empty"]["get"]>
-			>().toBeUndefined();
-			expectTypeOf<
-				Success<Api["users"]["bytes"]["get"]>
-			>().toEqualTypeOf<Blob>();
-			expectTypeOf<
-				Success<Api["users"]["unknown"]["get"]>
-			>().toBeUnknown();
+			expectTypeOf<Success<Api["users"]["empty"]["get"]>>().toBeUndefined();
+			expectTypeOf<Success<Api["users"]["bytes"]["get"]>>().toEqualTypeOf<Blob>();
+			expectTypeOf<Success<Api["users"]["unknown"]["get"]>>().toBeUnknown();
 			expectTypeOf<Success<Api["users"]["raw"]["get"]>>().toBeUnknown();
-			expectTypeOf<
-				Success<Api["users"]["form"]["get"]>
-			>().toEqualTypeOf<FormData>();
+			expectTypeOf<Success<Api["users"]["form"]["get"]>>().toEqualTypeOf<FormData>();
 			expectTypeOf<
 				Success<Api["users"]["encoded"]["get"]>
 			>().toEqualTypeOf<URLSearchParams>();
-			expectTypeOf<
-				Success<Api["users"][":id"]["delete"]>
-			>().toBeUndefined();
+			expectTypeOf<Success<Api["users"][":id"]["delete"]>>().toBeUndefined();
 		});
 	});
 
@@ -371,17 +317,13 @@ describe("client types", () => {
 				new Module()
 					.use(signed)
 					.use(
-						new Module({ prefix: "/payment" }).route(
-							"GET",
-							"/method",
-							() => ok({ brand: "visa" as const }),
+						new Module({ prefix: "/payment" }).route("GET", "/method", () =>
+							ok({ brand: "visa" as const }),
 						),
 					)
 					.use(
-						new Module({ prefix: "/friend" }).route(
-							"GET",
-							"/request",
-							() => ok(1 as const),
+						new Module({ prefix: "/friend" }).route("GET", "/request", () =>
+							ok(1 as const),
 						),
 					)
 					.use(
@@ -401,30 +343,18 @@ describe("client types", () => {
 		);
 
 		it("should keep a path segment named method, request or response a node, behind a use and without one", () => {
-			expectTypeOf<
-				Success<(typeof leaves)["payment"]["method"]["get"]>
-			>().toEqualTypeOf<{ brand: "visa" }>();
+			expectTypeOf<Success<(typeof leaves)["payment"]["method"]["get"]>>().toEqualTypeOf<{
+				brand: "visa";
+			}>();
 			expectTypeOf<
 				ReplyOf<(typeof leaves)["payment"]["method"]["get"]>["status"]
 			>().toEqualTypeOf<200 | 401 | 413 | 431 | 500>();
-			expectTypeOf<
-				Success<(typeof leaves)["friend"]["request"]["get"]>
-			>().toEqualTypeOf<1>();
-			expectTypeOf<
-				Success<(typeof leaves)["x"]["method"]["get"]>
-			>().toEqualTypeOf<"m">();
-			expectTypeOf<
-				Success<(typeof leaves)["x"]["request"]["get"]>
-			>().toEqualTypeOf<"q">();
-			expectTypeOf<
-				Success<(typeof leaves)["x"]["response"]["get"]>
-			>().toEqualTypeOf<"r">();
-			expectTypeOf<
-				Success<(typeof open)["x"]["method"]["get"]>
-			>().toEqualTypeOf<"m">();
-			expectTypeOf<
-				Success<(typeof open)["x"]["response"]["get"]>
-			>().toEqualTypeOf<"r">();
+			expectTypeOf<Success<(typeof leaves)["friend"]["request"]["get"]>>().toEqualTypeOf<1>();
+			expectTypeOf<Success<(typeof leaves)["x"]["method"]["get"]>>().toEqualTypeOf<"m">();
+			expectTypeOf<Success<(typeof leaves)["x"]["request"]["get"]>>().toEqualTypeOf<"q">();
+			expectTypeOf<Success<(typeof leaves)["x"]["response"]["get"]>>().toEqualTypeOf<"r">();
+			expectTypeOf<Success<(typeof open)["x"]["method"]["get"]>>().toEqualTypeOf<"m">();
+			expectTypeOf<Success<(typeof open)["x"]["response"]["get"]>>().toEqualTypeOf<"r">();
 		});
 	});
 
@@ -453,9 +383,7 @@ describe("client types", () => {
 
 		type Loose = typeof looseApi;
 
-		type Untyped = ReplyOf<
-			ReturnType<typeof client<typeof untyped>>["x"]["get"]
-		>;
+		type Untyped = ReplyOf<ReturnType<typeof client<typeof untyped>>["x"]["get"]>;
 
 		interface Unhandled {
 			readonly content: undefined;
@@ -481,10 +409,7 @@ describe("client types", () => {
 		it("should type an any content as unknown with the declared status", () => {
 			expectTypeOf<Success<Loose["any"]["get"]>>().toBeUnknown();
 			expectTypeOf<
-				Extract<
-					ReplyOf<Loose["any"]["get"]>,
-					{ success: true }
-				>["status"]
+				Extract<ReplyOf<Loose["any"]["get"]>, { success: true }>["status"]
 			>().toEqualTypeOf<200 | 204>();
 		});
 
@@ -522,18 +447,10 @@ describe("client types", () => {
 			const redirects = client(
 				new Cudenix(
 					new Module()
-						.route("GET", "/r301", () =>
-							ok(undefined, { status: 301 }),
-						)
-						.route("GET", "/r303", () =>
-							ok(undefined, { status: 303 }),
-						)
-						.route("GET", "/r307", () =>
-							ok(undefined, { status: 307 }),
-						)
-						.route("GET", "/r308", () =>
-							ok(undefined, { status: 308 }),
-						),
+						.route("GET", "/r301", () => ok(undefined, { status: 301 }))
+						.route("GET", "/r303", () => ok(undefined, { status: 303 }))
+						.route("GET", "/r307", () => ok(undefined, { status: 307 }))
+						.route("GET", "/r308", () => ok(undefined, { status: 308 })),
 				),
 			);
 
@@ -550,29 +467,17 @@ describe("client types", () => {
 				| Unhandled
 				| Untracked;
 
-			expectTypeOf<ReplyOf<Redirects["r301"]["get"]>>().toEqualTypeOf<
-				Moved<301>
-			>();
-			expectTypeOf<ReplyOf<Redirects["r303"]["get"]>>().toEqualTypeOf<
-				Moved<303>
-			>();
-			expectTypeOf<ReplyOf<Redirects["r307"]["get"]>>().toEqualTypeOf<
-				Moved<307>
-			>();
-			expectTypeOf<ReplyOf<Redirects["r308"]["get"]>>().toEqualTypeOf<
-				Moved<308>
-			>();
+			expectTypeOf<ReplyOf<Redirects["r301"]["get"]>>().toEqualTypeOf<Moved<301>>();
+			expectTypeOf<ReplyOf<Redirects["r303"]["get"]>>().toEqualTypeOf<Moved<303>>();
+			expectTypeOf<ReplyOf<Redirects["r307"]["get"]>>().toEqualTypeOf<Moved<307>>();
+			expectTypeOf<ReplyOf<Redirects["r308"]["get"]>>().toEqualTypeOf<Moved<308>>();
 		});
 
 		it("should add the empty 500 of an unhandled error and the empty 413 and 431 of Bun's limits to every route", () => {
 			type Plain = ReplyOf<Loose["plain"]["get"]>;
 
-			expectTypeOf<Extract<Plain, { success: false }>>().toEqualTypeOf<
-				Limit | Unhandled
-			>();
-			expectTypeOf<Plain["status"]>().toEqualTypeOf<
-				200 | 413 | 431 | 500
-			>();
+			expectTypeOf<Extract<Plain, { success: false }>>().toEqualTypeOf<Limit | Unhandled>();
+			expectTypeOf<Plain["status"]>().toEqualTypeOf<200 | 413 | 431 | 500>();
 		});
 	});
 
@@ -590,14 +495,10 @@ describe("client types", () => {
 			expectTypeOf<NonNullable<unknown>>().not.toExtend<
 				OptionsOf<Api["users"][":id"]["get"]>
 			>();
-			expectTypeOf<
-				Parameters<Api["users"]["search"]["get"]>
-			>().toEqualTypeOf<
+			expectTypeOf<Parameters<Api["users"]["search"]["get"]>>().toEqualTypeOf<
 				[options?: OptionsOf<Api["users"]["search"]["get"]>]
 			>();
-			expectTypeOf<
-				Parameters<Api["users"]["optional"][":page?"]["get"]>
-			>().toEqualTypeOf<
+			expectTypeOf<Parameters<Api["users"]["optional"][":page?"]["get"]>>().toEqualTypeOf<
 				[options?: OptionsOf<Api["users"]["optional"][":page?"]["get"]>]
 			>();
 		});
@@ -605,21 +506,13 @@ describe("client types", () => {
 		it("should keep declared headers optional, since the client init can send them", () => {
 			const authed = new Cudenix(
 				new Module().route("GET", "/me", () => ok(1 as const), {
-					validator: {
-						request: {
-							headers: schema<{ authorization: string }>(),
-						},
-					},
+					validator: { request: { headers: schema<{ authorization: string }>() } },
 				}),
 			);
 			type Me = ReturnType<typeof client<typeof authed>>["me"]["get"];
 
-			expectTypeOf<Parameters<Me>>().toEqualTypeOf<
-				[options?: OptionsOf<Me>]
-			>();
-			expectTypeOf<{ headers: { authorization: number } }>().not.toExtend<
-				OptionsOf<Me>
-			>();
+			expectTypeOf<Parameters<Me>>().toEqualTypeOf<[options?: OptionsOf<Me>]>();
+			expectTypeOf<{ headers: { authorization: number } }>().not.toExtend<OptionsOf<Me>>();
 		});
 
 		it("should accept request init fields beside the slots", () => {
@@ -645,9 +538,7 @@ describe("client types", () => {
 			expectTypeOf<Options>().toExtend<Init>();
 			expectTypeOf<Options>().toExtend<Search>();
 			expectTypeOf<{ unix: 1 }>().not.toExtend<Init>();
-			expectTypeOf<{
-				tls: { rejectUnauthorized: "no" };
-			}>().not.toExtend<Search>();
+			expectTypeOf<{ tls: { rejectUnauthorized: "no" } }>().not.toExtend<Search>();
 			expectTypeOf<() => Promise<{ unix: string }>>().toExtend<Init>();
 		});
 
@@ -673,32 +564,20 @@ describe("client types", () => {
 					yield { data: 1 as const };
 				})
 				.route("POST", "/typed", () => ok(1 as const), {
-					validator: {
-						request: { body: schema<{ name: string }>() },
-					},
+					validator: { request: { body: schema<{ name: string }>() } },
 				}),
 		);
 		const rawApi = client(raw);
 
 		it("should accept a raw body for a route without a body schema that is not GET or HEAD", () => {
-			expectTypeOf(rawApi.upload.post).toBeCallableWith({
-				body: new Blob(["a"]),
-			});
+			expectTypeOf(rawApi.upload.post).toBeCallableWith({ body: new Blob(["a"]) });
 			expectTypeOf(rawApi.upload.post).toBeCallableWith({
 				body: new ReadableStream<Uint8Array>(),
 			});
-			expectTypeOf(rawApi.upload.post).toBeCallableWith({
-				body: new Uint8Array(1),
-			});
-			expectTypeOf(rawApi.upload.post).toBeCallableWith({
-				body: new ArrayBuffer(1),
-			});
-			expectTypeOf(rawApi.upload.post).toBeCallableWith({
-				body: new FormData(),
-			});
-			expectTypeOf(rawApi.upload.post).toBeCallableWith({
-				body: new URLSearchParams(),
-			});
+			expectTypeOf(rawApi.upload.post).toBeCallableWith({ body: new Uint8Array(1) });
+			expectTypeOf(rawApi.upload.post).toBeCallableWith({ body: new ArrayBuffer(1) });
+			expectTypeOf(rawApi.upload.post).toBeCallableWith({ body: new FormData() });
+			expectTypeOf(rawApi.upload.post).toBeCallableWith({ body: new URLSearchParams() });
 			expectTypeOf(rawApi.upload.post).toBeCallableWith({ body: "a" });
 			expectTypeOf(rawApi.upload.post).toBeCallableWith();
 			expectTypeOf(rawApi.feed.post).toBeCallableWith({ body: "a" });
@@ -707,31 +586,22 @@ describe("client types", () => {
 		it("should take a string, a file or an array of them for a multipart field the schema leaves unknown", () => {
 			const upload = client(
 				new Cudenix(
-					new Module().route(
-						"POST",
-						"/upload",
-						() => ok(1 as const),
-						{
-							validator: {
-								request: {
-									body: schema<
-										{ count: number; file: File },
-										{ count: unknown; file: File }
-									>(),
-								},
+					new Module().route("POST", "/upload", () => ok(1 as const), {
+						validator: {
+							request: {
+								body: schema<
+									{ count: number; file: File },
+									{ count: unknown; file: File }
+								>(),
 							},
 						},
-					),
+					}),
 				),
 			).upload.post;
 			const file = new File(["a"], "a.txt");
 
-			expectTypeOf(upload).toBeCallableWith({
-				body: { count: "3", file },
-			});
-			expectTypeOf(upload).toBeCallableWith({
-				body: { count: ["3", file], file },
-			});
+			expectTypeOf(upload).toBeCallableWith({ body: { count: "3", file } });
+			expectTypeOf(upload).toBeCallableWith({ body: { count: ["3", file], file } });
 
 			const misuse = (): void => {
 				// @ts-expect-error a number beside a file is not sent as multipart
@@ -756,9 +626,7 @@ describe("client types", () => {
 			};
 
 			expectTypeOf(misuse).toBeFunction();
-			expectTypeOf(rawApi.typed.post).toBeCallableWith({
-				body: { name: "a" },
-			});
+			expectTypeOf(rawApi.typed.post).toBeCallableWith({ body: { name: "a" } });
 		});
 	});
 
@@ -766,9 +634,7 @@ describe("client types", () => {
 		it("should accept an untyped query on every entry point of a route without a query schema", () => {
 			expectTypeOf(sendUntypedQuery).toBeFunction();
 			expectTypeOf(
-				routeUrl(untypedQueryApi.greeting.get, {
-					query: { lang: "es" },
-				}),
+				routeUrl(untypedQueryApi.greeting.get, { query: { lang: "es" } }),
 			).toEqualTypeOf<string>();
 			expectTypeOf(
 				routeUrl(untypedQueryApi.files[":id"].get, {
@@ -791,15 +657,11 @@ describe("client types", () => {
 			expectTypeOf(
 				routeUrl(api.users.search.get, { query: { term: "a" } }),
 			).toEqualTypeOf<string>();
-			expectTypeOf(
-				routeUrl(api.users.search.get),
-			).toEqualTypeOf<string>();
+			expectTypeOf(routeUrl(api.users.search.get)).toEqualTypeOf<string>();
 			expectTypeOf(
 				routeUrl(api.chat[":room"].ws, { params: { room: "a" } }),
 			).toEqualTypeOf<string>();
-			expectTypeOf(
-				routeUrl(api.users.optional[":page?"].get),
-			).toEqualTypeOf<string>();
+			expectTypeOf(routeUrl(api.users.optional[":page?"].get)).toEqualTypeOf<string>();
 		});
 
 		it("should require the params of the path and take only params and query", () => {
@@ -810,35 +672,25 @@ describe("client types", () => {
 	describe("event streams", () => {
 		it("should type the status of an opened stream", () => {
 			expectTypeOf<
-				Extract<
-					ReplyOf<Api["feeds"]["open"]["get"]>,
-					{ success: true }
-				>["status"]
+				Extract<ReplyOf<Api["feeds"]["open"]["get"]>, { success: true }>["status"]
 			>().toEqualTypeOf<200>();
 		});
 
 		it("should iterate frames narrowed by event, ending with the return frame", () => {
 			type Reply = ReplyOf<Api["feeds"][":room"]["get"]>;
 			type Frame =
-				Extract<
-					Reply,
-					{ success: true }
-				>["content"] extends AsyncIterable<infer Item>
+				Extract<Reply, { success: true }>["content"] extends AsyncIterable<infer Item>
 					? Item
 					: never;
 
-			expectTypeOf<
-				Extract<Reply, { success: false }>["content"]
-			>().toEqualTypeOf<"closed" | undefined>();
-			expectTypeOf<
-				Extract<Frame, { event: "tick" }>["data"]
-			>().toEqualTypeOf<{ at: string }>();
-			expectTypeOf<
-				Extract<Frame, { event: "message" }>["data"]
-			>().toEqualTypeOf<"plain">();
-			expectTypeOf<
-				Extract<Frame, { event: "return" }>["data"]
-			>().toEqualTypeOf<
+			expectTypeOf<Extract<Reply, { success: false }>["content"]>().toEqualTypeOf<
+				"closed" | undefined
+			>();
+			expectTypeOf<Extract<Frame, { event: "tick" }>["data"]>().toEqualTypeOf<{
+				at: string;
+			}>();
+			expectTypeOf<Extract<Frame, { event: "message" }>["data"]>().toEqualTypeOf<"plain">();
+			expectTypeOf<Extract<Frame, { event: "return" }>["data"]>().toEqualTypeOf<
 				| { content: "closed"; status: 403; success: false }
 				| { content: { total: 1 }; status: 200; success: true }
 				| {
@@ -866,10 +718,7 @@ describe("client types", () => {
 		it("should type a reconnection refused by a middleware or a validator as the reply in the return frame", () => {
 			type Reply = ReplyOf<Api["guarded"]["feed"]["get"]>;
 			type Data = Extract<
-				Extract<
-					Reply,
-					{ success: true }
-				>["content"] extends AsyncIterable<infer Item>
+				Extract<Reply, { success: true }>["content"] extends AsyncIterable<infer Item>
 					? Item
 					: never,
 				{ event: "return" }
@@ -881,12 +730,8 @@ describe("client types", () => {
 				readonly status: 401;
 				readonly success: false;
 			}>();
-			expectTypeOf<
-				Extract<Data, { status: 422 }>["raw"]
-			>().toEqualTypeOf<Response>();
-			expectTypeOf<
-				Extract<Data, { status: 422 }>["success"]
-			>().toEqualTypeOf<false>();
+			expectTypeOf<Extract<Data, { status: 422 }>["raw"]>().toEqualTypeOf<Response>();
+			expectTypeOf<Extract<Data, { status: 422 }>["success"]>().toEqualTypeOf<false>();
 			expectTypeOf<Extract<Data, { status: 500 }>>().toEqualTypeOf<{
 				readonly content: undefined;
 				readonly raw: Response;
@@ -910,36 +755,26 @@ describe("client types", () => {
 					? Exclude<Item, { event: "return" }>
 					: never;
 
-			expectTypeOf<
-				FrameOf<Api["named"]["optional"]["get"]>["event"]
-			>().toEqualTypeOf<"message" | "tick">();
-			expectTypeOf<
-				FrameOf<Api["named"]["maybe"]["get"]>["event"]
-			>().toEqualTypeOf<"message" | "tock">();
-			expectTypeOf<
-				FrameOf<Api["named"]["maybe"]["get"]>["data"]
-			>().toEqualTypeOf<2>();
+			expectTypeOf<FrameOf<Api["named"]["optional"]["get"]>["event"]>().toEqualTypeOf<
+				"message" | "tick"
+			>();
+			expectTypeOf<FrameOf<Api["named"]["maybe"]["get"]>["event"]>().toEqualTypeOf<
+				"message" | "tock"
+			>();
+			expectTypeOf<FrameOf<Api["named"]["maybe"]["get"]>["data"]>().toEqualTypeOf<2>();
 		});
 
 		it("should type the return frame as undefined when the generator ends without a value", () => {
 			type Reply = ReplyOf<Api["feeds"]["open"]["get"]>;
 			type Frame =
-				Extract<
-					Reply,
-					{ success: true }
-				>["content"] extends AsyncIterable<infer Item>
+				Extract<Reply, { success: true }>["content"] extends AsyncIterable<infer Item>
 					? Item
 					: never;
 
 			expectTypeOf<
-				Exclude<
-					Extract<Frame, { event: "return" }>["data"],
-					{ readonly raw: Response }
-				>
+				Exclude<Extract<Frame, { event: "return" }>["data"], { readonly raw: Response }>
 			>().toBeUndefined();
-			expectTypeOf<
-				Extract<Frame, { event: "message" }>["data"]
-			>().toEqualTypeOf<1>();
+			expectTypeOf<Extract<Frame, { event: "message" }>["data"]>().toEqualTypeOf<1>();
 		});
 	});
 
@@ -950,27 +785,21 @@ describe("client types", () => {
 			expectTypeOf<Socket>().toEqualTypeOf<
 				ClientSocket<{ text: string }, { at: string; text: string }>
 			>();
-			expectTypeOf<Parameters<Socket["send"]>>().toEqualTypeOf<
-				[message: { text: string }]
-			>();
-			expectTypeOf<
-				OptionsOf<Api["chat"][":room"]["ws"]>["params"]
-			>().toEqualTypeOf<{ room: string }>();
+			expectTypeOf<Parameters<Socket["send"]>>().toEqualTypeOf<[message: { text: string }]>();
+			expectTypeOf<OptionsOf<Api["chat"][":room"]["ws"]>["params"]>().toEqualTypeOf<{
+				room: string;
+			}>();
 		});
 
 		it("should receive bytes as Uint8Array and an undeclared output as unknown", () => {
 			expectTypeOf<
 				Parameters<
-					NonNullable<
-						ReturnType<Api["chat"]["bytes"]["ws"]>["onmessage"]
-					>
+					NonNullable<ReturnType<Api["chat"]["bytes"]["ws"]>["onmessage"]>
 				>[0]["data"]
 			>().toEqualTypeOf<Uint8Array<ArrayBuffer>>();
 			expectTypeOf<
 				Parameters<
-					NonNullable<
-						ReturnType<Api["chat"]["free"]["ws"]>["onmessage"]
-					>
+					NonNullable<ReturnType<Api["chat"]["free"]["ws"]>["onmessage"]>
 				>[0]["data"]
 			>().toBeUnknown();
 		});

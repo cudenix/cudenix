@@ -38,9 +38,6 @@ describe("parseQuery", () => {
 	});
 
 	it("should parse in query mode", () => {
-		expect(parseQuery('/a?=v1&b={"c":1}&d=[1,2]')).toEqual({
-			b: { c: 1 },
-			d: [1, 2],
-		});
+		expect(parseQuery('/a?=v1&b={"c":1}&d=[1,2]')).toEqual({ b: { c: 1 }, d: [1, 2] });
 	});
 });

@@ -36,11 +36,7 @@ const NAMES = [
 const perRequest = (create: string, combine: string): string =>
 	`(stores) => { const store = ${create}; for (let i = 0; i < stores.length; i++) { ${combine}(store, stores[i]); } return store; }`;
 
-const variant = (
-	name: string,
-	create: string,
-	combine: string,
-): BenchVariant<Subject> => ({
+const variant = (name: string, create: string, combine: string): BenchVariant<Subject> => ({
 	decided: name !== "current",
 	load: (root, copy) => {
 		const source = sourceOf(root, FILE, perRequest(create, combine));
@@ -50,8 +46,7 @@ const variant = (
 	name,
 });
 
-const factory = (body: string): Factory =>
-	new Function("i", `return ${body};`) as Factory;
+const factory = (body: string): Factory => new Function("i", `return ${body};`) as Factory;
 
 // each factory is its own literal site, like the object a store handler returns
 const FACTORIES = Array.from({ length: 12 }, (_, k) =>
@@ -77,18 +72,13 @@ const routes = (count: number): BenchScenario<Store[]>["inputs"] =>
 	batch((i) => {
 		const k = i % count;
 
-		return k % 4 === 1
-			? [FACTORIES[k]!(i), FACTORIES[(k + 5) % 12]!(i)]
-			: [FACTORIES[k]!(i)];
+		return k % 4 === 1 ? [FACTORIES[k]!(i), FACTORIES[(k + 5) % 12]!(i)] : [FACTORIES[k]!(i)];
 	});
 
 await runBench<Subject, Store[]>({
 	normalize: (output) => Object.entries(output as Store),
 	scenarios: [
-		{
-			inputs: batch((i) => [{ user: { id: i, role: "admin" } }]),
-			name: "mono 1 store 1 key",
-		},
+		{ inputs: batch((i) => [{ user: { id: i, role: "admin" } }]), name: "mono 1 store 1 key" },
 		{
 			inputs: batch((i) => [
 				{ session: "s", user: { id: i } },
@@ -99,21 +89,14 @@ await runBench<Subject, Store[]>({
 		},
 		{ inputs: routes(4), name: "poly 4 routes" },
 		{ inputs: routes(12), name: "mega 12 routes" },
-		{
-			inputs: batch((i) => [WIDE_FACTORIES[i % 4]!(i)]),
-			name: "wide 6 keys",
-		},
+		{ inputs: batch((i) => [WIDE_FACTORIES[i % 4]!(i)]), name: "wide 6 keys" },
 	],
 	target: (make, scenario) => make(scenario.name),
 	title: "merge",
 	variants: [
 		variant("current", "Object.create(null)", "merge"),
 		variant("{} + merge", "{}", "merge"),
-		variant(
-			"Object.create(null) + Object.assign",
-			"Object.create(null)",
-			"Object.assign",
-		),
+		variant("Object.create(null) + Object.assign", "Object.create(null)", "Object.assign"),
 		variant("{} + Object.assign", "{}", "Object.assign"),
 	],
 });

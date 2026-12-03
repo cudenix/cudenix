@@ -41,9 +41,7 @@ describe("ecosystem/plugins/cors/cors types", () => {
 			.middleware(
 				cors({
 					origin: (origin, context) => {
-						expectTypeOf(context.store.origins).toEqualTypeOf<
-							Set<string>
-						>();
+						expectTypeOf(context.store.origins).toEqualTypeOf<Set<string>>();
 
 						return context.store.origins.has(origin);
 					},
@@ -54,10 +52,7 @@ describe("ecosystem/plugins/cors/cors types", () => {
 
 	it("should accept every origin form", () => {
 		expectTypeOf<CorsOrigin>().toExtend<
-			| ((origin: string, context: never) => boolean)
-			| readonly string[]
-			| RegExp
-			| string
+			((origin: string, context: never) => boolean) | readonly string[] | RegExp | string
 		>();
 		expectTypeOf<readonly ["https://a.example"]>().toExtend<CorsOrigin>();
 		expectTypeOf<RegExp>().toExtend<CorsOrigin>();
@@ -83,10 +78,7 @@ describe("ecosystem/plugins/cors/cors types", () => {
 		cors({});
 		cors();
 		expectTypeOf<{ credentials: true }>().not.toExtend<CorsOptions>();
-		expectTypeOf<{
-			credentials: boolean;
-			origin: readonly string[];
-		}>().toExtend<CorsOptions>();
+		expectTypeOf<{ credentials: boolean; origin: readonly string[] }>().toExtend<CorsOptions>();
 	});
 
 	it("should refuse the wildcard origin with credentials", () => {
@@ -106,13 +98,8 @@ describe("ecosystem/plugins/cors/cors types", () => {
 		}).toThrow(TypeError);
 		cors(annotated);
 		cors({ credentials: true, origin: "https://a.example" });
-		expectTypeOf<{ credentials: true; origin: "*" }>().not.toExtend<
-			CorsOptions<"*">
-		>();
-		expectTypeOf<{
-			credentials: true;
-			origin: string;
-		}>().toExtend<CorsOptions>();
+		expectTypeOf<{ credentials: true; origin: "*" }>().not.toExtend<CorsOptions<"*">>();
+		expectTypeOf<{ credentials: true; origin: string }>().toExtend<CorsOptions>();
 	});
 
 	it("should reject loose option types", () => {

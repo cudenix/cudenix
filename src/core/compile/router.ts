@@ -24,11 +24,7 @@ export interface Endpoint {
 export interface MethodData extends RouterBucket {
 	readonly buckets: Map<string, RouterBucket> | undefined;
 	readonly depth: number;
-	miss: (
-		this: void,
-		request: Request,
-		server?: Bun.Server<unknown>,
-	) => MaybePromise<Response>;
+	miss: (this: void, request: Request, server?: Bun.Server<unknown>) => MaybePromise<Response>;
 }
 
 export type NotFound = (
@@ -40,9 +36,7 @@ export type NotFound = (
 
 export interface RouterEntry {
 	readonly chain: EndpointChain;
-	readonly createDispatch:
-		| ((endpoint: Endpoint) => Endpoint["dispatch"])
-		| undefined;
+	readonly createDispatch: ((endpoint: Endpoint) => Endpoint["dispatch"]) | undefined;
 	readonly notFound: NotFound;
 	readonly paramFlags: number[];
 	readonly paramKeys: string[];
@@ -69,15 +63,9 @@ const MIN_PARTITION_SOURCE = 65_536;
 const NEVER = /(?!)/uy;
 
 export const createAnchoredRegExp = (alternatives: string): RegExp =>
-	new RegExp(
-		`^(?:https?:\\/\\/[^\\s\\/]+)?(?:${alternatives})(?![^?#])`,
-		"u",
-	);
+	new RegExp(`^(?:https?:\\/\\/[^\\s\\/]+)?(?:${alternatives})(?![^?#])`, "u");
 
-export const createEndpoint = (
-	entry: RouterEntry,
-	matchOffset: number,
-): Endpoint => {
+export const createEndpoint = (entry: RouterEntry, matchOffset: number): Endpoint => {
 	const endpoint: Endpoint = {
 		chain: entry.chain,
 		dispatch: undefined as unknown as Endpoint["dispatch"],
@@ -153,16 +141,8 @@ const createBucket = (
 
 	// a partition leaves the RegExp of each bucket to its first request, so compile() never parses the ones no request reaches
 	return isSticky
-		? {
-				endpoints,
-				regexp: undefined,
-				source: `(?:${alternatives})(?![^?#])`,
-			}
-		: {
-				endpoints,
-				regexp: createAnchoredRegExp(alternatives),
-				source: undefined,
-			};
+		? { endpoints, regexp: undefined, source: `(?:${alternatives})(?![^?#])` }
+		: { endpoints, regexp: createAnchoredRegExp(alternatives), source: undefined };
 };
 
 const countCaptures = (entry: RouterEntry): number =>
@@ -171,9 +151,7 @@ const countCaptures = (entry: RouterEntry): number =>
 const isRequiredParam = (segment: string): boolean =>
 	segment.startsWith(":") && !segment.endsWith("?");
 
-export const findDepth = (
-	segmented: readonly (readonly string[])[],
-): number => {
+export const findDepth = (segmented: readonly (readonly string[])[]): number => {
 	let depth = segmented[0]!.length;
 
 	for (let i = 1; i < segmented.length; i++) {
@@ -298,9 +276,7 @@ const partition = (
 
 	if (
 		keyed.size === 0 ||
-		(!isLarge &&
-			largest * 2 > total &&
-			total - largest < MIN_PARTITION_CAPTURES)
+		(!isLarge && largest * 2 > total && total - largest < MIN_PARTITION_CAPTURES)
 	) {
 		return undefined;
 	}
@@ -308,10 +284,7 @@ const partition = (
 	const buckets = new Map<string, RouterBucket>();
 
 	for (const [key, group] of keyed) {
-		buckets.set(
-			key,
-			createBucket(method, entries, group.indexes, full, true),
-		);
+		buckets.set(key, createBucket(method, entries, group.indexes, full, true));
 	}
 
 	const fallback =
@@ -348,10 +321,7 @@ export const createMethodData = (
 	};
 };
 
-const selectBucket = (
-	methodData: MethodData,
-	url: string,
-): RouterBucket | undefined => {
+const selectBucket = (methodData: MethodData, url: string): RouterBucket | undefined => {
 	const start = pathStart(url);
 	const bucket =
 		methodData.buckets!.get(keyOf(url, start, methodData.depth)) ??
@@ -369,10 +339,7 @@ export const find = (
 	url: string,
 	matched?: RegExpExecArray[],
 ): Endpoint | undefined => {
-	const bucket =
-		methodData.buckets === undefined
-			? methodData
-			: selectBucket(methodData, url);
+	const bucket = methodData.buckets === undefined ? methodData : selectBucket(methodData, url);
 	const match = bucket?.regexp!.exec(url);
 
 	if (match !== undefined && match !== null) {
@@ -396,10 +363,7 @@ export const dispatch = (
 	server: Bun.Server<unknown> | undefined,
 ): MaybePromise<Response> => {
 	const { url } = request;
-	const bucket =
-		methodData.buckets === undefined
-			? methodData
-			: selectBucket(methodData, url);
+	const bucket = methodData.buckets === undefined ? methodData : selectBucket(methodData, url);
 
 	if (bucket === undefined) {
 		return methodData.miss(request, server);

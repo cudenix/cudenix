@@ -28,15 +28,12 @@ const declare = (
 
 const compiledOf = (module: AnyModule) => compileRoute(flatten(module, [])[0]!);
 
-const uppercase = () =>
-	schema<string, string>({ map: (value) => value.toUpperCase() });
+const uppercase = () => schema<string, string>({ map: (value) => value.toUpperCase() });
 
 describe("core/compile/compile", () => {
 	describe("paths", () => {
 		it("should serve a route registered at the root path", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/", () => ok("v1")));
 
 			const result = await server.fetch("/");
 
@@ -45,9 +42,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should 404 an unknown path when only the root is registered", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/", () => ok("v1")));
 
 			const hit = await server.fetch("/");
 			const miss = await server.fetch("/a");
@@ -57,9 +52,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should dispatch a deeply nested static path", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/b/c", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/b/c", () => ok("v1")));
 
 			const result = await server.fetch("/a/b/c");
 
@@ -68,9 +61,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should 404 a request with a trailing slash on a static route", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
 			const exact = await server.fetch("/a");
 			const trailing = await server.fetch("/a/");
@@ -80,9 +71,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should 404 a request whose casing differs from the route", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
 			const exact = await server.fetch("/a");
 			const upper = await server.fetch("/A");
@@ -92,9 +81,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should ignore the query string when matching a path", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
 			const result = await server.fetch("/a?b=c");
 
@@ -103,22 +90,16 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should ignore a URL fragment when matching a path", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
-			const result = await server.app.fetch(
-				new Request(`${server.url("/a")}#frag`),
-			);
+			const result = await server.app.fetch(new Request(`${server.url("/a")}#frag`));
 
 			expect(result.status).toBe(200);
 			expect(await result.text()).toBe("v1");
 		});
 
 		it("should 404 a request that extends past a registered path", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
 			const exact = await server.fetch("/a");
 			const extended = await server.fetch("/a/b");
@@ -128,9 +109,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should 404 a request that stops short of a registered path", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/b", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/b", () => ok("v1")));
 
 			const exact = await server.fetch("/a/b");
 			const partial = await server.fetch("/a");
@@ -143,9 +122,7 @@ describe("core/compile/compile", () => {
 	describe("methods", () => {
 		describe("dispatch", () => {
 			it("should dispatch a single GET route", async () => {
-				await using server = serveApp(
-					new Module().route("GET", "/a", () => ok("get")),
-				);
+				await using server = serveApp(new Module().route("GET", "/a", () => ok("get")));
 
 				const result = await server.fetch("/a");
 
@@ -154,9 +131,7 @@ describe("core/compile/compile", () => {
 			});
 
 			it("should dispatch a single POST route", async () => {
-				await using server = serveApp(
-					new Module().route("POST", "/a", () => ok("post")),
-				);
+				await using server = serveApp(new Module().route("POST", "/a", () => ok("post")));
 
 				const result = await server.fetch("/a", { method: "POST" });
 
@@ -198,9 +173,7 @@ describe("core/compile/compile", () => {
 			});
 
 			it("should answer 405 with allow for a known path requested with an unregistered method", async () => {
-				await using server = serveApp(
-					new Module().route("GET", "/a", () => ok("get")),
-				);
+				await using server = serveApp(new Module().route("GET", "/a", () => ok("get")));
 
 				const get = await server.fetch("/a");
 				const result = await server.fetch("/a", { method: "DELETE" });
@@ -226,9 +199,7 @@ describe("core/compile/compile", () => {
 			});
 
 			it("should answer HEAD from a GET route without content and OPTIONS automatically", async () => {
-				await using server = serveApp(
-					new Module().route("GET", "/a", () => ok("get")),
-				);
+				await using server = serveApp(new Module().route("GET", "/a", () => ok("get")));
 
 				const get = await server.fetch("/a");
 				const head = await server.fetch("/a", { method: "HEAD" });
@@ -249,12 +220,8 @@ describe("core/compile/compile", () => {
 						.route("GET", "/fallback/...rest", () => ok("v2")),
 				);
 
-				const native = await server.fetch("/native", {
-					method: "HEAD",
-				});
-				const fallback = await server.fetch("/fallback/a/b", {
-					method: "HEAD",
-				});
+				const native = await server.fetch("/native", { method: "HEAD" });
+				const fallback = await server.fetch("/fallback/a/b", { method: "HEAD" });
 
 				expect(native.status).toBe(200);
 				expect(fallback.status).toBe(200);
@@ -277,20 +244,13 @@ describe("core/compile/compile", () => {
 
 		describe("query", () => {
 			it("should serve a QUERY route through the regexp fallback", async () => {
-				await using server = serveApp(
-					new Module().route("QUERY", "/a", () => ok("query")),
-				);
+				await using server = serveApp(new Module().route("QUERY", "/a", () => ok("query")));
 
-				const result = await server.fetch("/a", {
-					body: "b1",
-					method: "QUERY",
-				});
+				const result = await server.fetch("/a", { body: "b1", method: "QUERY" });
 
 				expect(result.status).toBe(200);
 				expect(await result.text()).toBe("query");
-				expect(
-					appState(server.app).routes["/a"]?.QUERY,
-				).toBeUndefined();
+				expect(appState(server.app).routes["/a"]?.QUERY).toBeUndefined();
 			});
 
 			it("should expose the QUERY content to the handler", async () => {
@@ -300,10 +260,7 @@ describe("core/compile/compile", () => {
 					),
 				);
 
-				const result = await server.fetch("/a", {
-					body: "b1",
-					method: "QUERY",
-				});
+				const result = await server.fetch("/a", { body: "b1", method: "QUERY" });
 
 				expect(result.status).toBe(200);
 				expect(await result.text()).toBe("b1");
@@ -317,10 +274,7 @@ describe("core/compile/compile", () => {
 				);
 
 				const get = await server.fetch("/a");
-				const query = await server.fetch("/a", {
-					body: "b1",
-					method: "QUERY",
-				});
+				const query = await server.fetch("/a", { body: "b1", method: "QUERY" });
 
 				expect(await get.text()).toBe("get");
 				expect(await query.text()).toBe("query");
@@ -333,40 +287,28 @@ describe("core/compile/compile", () => {
 					),
 				);
 
-				const result = await server.fetch("/a/b", {
-					body: "b1",
-					method: "QUERY",
-				});
+				const result = await server.fetch("/a/b", { body: "b1", method: "QUERY" });
 
 				expect(result.status).toBe(200);
 				expect(await result.text()).toBe("b");
 			});
 
 			it("should not implicitly answer QUERY from a GET route", async () => {
-				await using server = serveApp(
-					new Module().route("GET", "/a", () => ok("get")),
-				);
+				await using server = serveApp(new Module().route("GET", "/a", () => ok("get")));
 
 				const get = await server.fetch("/a");
-				const query = await server.fetch("/a", {
-					body: "b1",
-					method: "QUERY",
-				});
+				const query = await server.fetch("/a", { body: "b1", method: "QUERY" });
 
 				expect(get.status).toBe(200);
 				expect(query.status).toBe(405);
 			});
 
 			it("should expose a QUERY route to clients under its lowercase key", () => {
-				const module = new Module().route("QUERY", "/a", () =>
-					ok("v1"),
-				);
+				const module = new Module().route("QUERY", "/a", () => ok("v1"));
 				const api = client(new Cudenix(module));
 
 				expectTypeOf<
-					NonNullable<
-						(typeof module)["~routes"]
-					>["a"]["query"]["method"]
+					NonNullable<(typeof module)["~routes"]>["a"]["query"]["method"]
 				>().toEqualTypeOf<"QUERY">();
 				expectTypeOf(api.a.query).toBeFunction();
 			});
@@ -388,26 +330,20 @@ describe("core/compile/compile", () => {
 			});
 
 			it("should serve a custom verb on a static path through the regexp fallback", async () => {
-				await using server = serveApp(
-					new Module().route("PURGE", "/a", () => ok("purge")),
-				);
+				await using server = serveApp(new Module().route("PURGE", "/a", () => ok("purge")));
 
 				const result = await server.fetch("/a", { method: "PURGE" });
 
 				expect(result.status).toBe(200);
 				expect(await result.text()).toBe("purge");
-				expect(
-					appState(server.app).routes["/a"]?.PURGE,
-				).toBeUndefined();
+				expect(appState(server.app).routes["/a"]?.PURGE).toBeUndefined();
 			});
 		});
 	});
 
 	describe("params", () => {
 		it("should match exactly one segment with a required param", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/:p1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/:p1", () => ok("v1")));
 
 			const result = await server.fetch("/a/1");
 
@@ -416,9 +352,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should 404 when the param segment is missing", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/:p1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/:p1", () => ok("v1")));
 
 			const hit = await server.fetch("/a/1");
 			const bare = await server.fetch("/a");
@@ -430,9 +364,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should not let a param span multiple segments", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/:p1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/:p1", () => ok("v1")));
 
 			const single = await server.fetch("/a/1");
 			const spanning = await server.fetch("/a/1/2");
@@ -455,9 +387,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should match URL-encoded characters inside a param segment", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/:p1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/:p1", () => ok("v1")));
 
 			const result = await server.fetch("/a/1%202");
 
@@ -465,9 +395,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should match an optional param with and without the segment", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/:p1?", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/:p1?", () => ok("v1")));
 
 			const without = await server.fetch("/a");
 			const withSegment = await server.fetch("/a/1");
@@ -479,17 +407,13 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should keep an all-optional param visible to handlers and optional to clients", () => {
-			const module = new Module().route(
-				"GET",
-				"/optional-only/:value?",
-				(context) => {
-					expectTypeOf(context.request.params).branded.toEqualTypeOf<{
-						value?: string | undefined;
-					}>();
+			const module = new Module().route("GET", "/optional-only/:value?", (context) => {
+				expectTypeOf(context.request.params).branded.toEqualTypeOf<{
+					value?: string | undefined;
+				}>();
 
-					return ok("v1");
-				},
-			);
+				return ok("v1");
+			});
 			const api = client(new Cudenix(module));
 
 			type Options = NonNullable<
@@ -499,36 +423,26 @@ describe("core/compile/compile", () => {
 			expectTypeOf<Options>().toHaveProperty("params");
 			expectTypeOf<NonNullable<unknown>>().toExtend<Options>();
 			expectTypeOf<{ params: undefined }>().toExtend<Options>();
-			expectTypeOf<{
-				params: NonNullable<unknown>;
-			}>().toExtend<Options>();
+			expectTypeOf<{ params: NonNullable<unknown> }>().toExtend<Options>();
 			expectTypeOf<{ params: { value: string } }>().toExtend<Options>();
 		});
 
 		it("should type optional params like their runtime shape for handlers and clients", () => {
-			const module = new Module().route(
-				"GET",
-				"/typed/:required/:optional?",
-				(context) => {
-					expectTypeOf(context.request.params).branded.toEqualTypeOf<{
-						optional?: string | undefined;
-						required: string;
-					}>();
+			const module = new Module().route("GET", "/typed/:required/:optional?", (context) => {
+				expectTypeOf(context.request.params).branded.toEqualTypeOf<{
+					optional?: string | undefined;
+					required: string;
+				}>();
 
-					return ok("v1");
-				},
-			);
+				return ok("v1");
+			});
 			const api = client(new Cudenix(module));
 
 			type Options = NonNullable<
-				Parameters<
-					(typeof api)["typed"][":required"][":optional?"]["get"]
-				>[0]
+				Parameters<(typeof api)["typed"][":required"][":optional?"]["get"]>[0]
 			>;
 
-			expectTypeOf<{
-				params: { required: string };
-			}>().toExtend<Options>();
+			expectTypeOf<{ params: { required: string } }>().toExtend<Options>();
 			expectTypeOf<{
 				params: { optional: undefined; required: string };
 			}>().toExtend<Options>();
@@ -536,9 +450,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should answer the root path when the only segment is an optional param", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/:p1?", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/:p1?", () => ok("v1")));
 
 			const root = await server.fetch("/");
 			const withSegment = await server.fetch("/1");
@@ -549,9 +461,7 @@ describe("core/compile/compile", () => {
 
 		it("should expose URL params on the context without a validator", async () => {
 			await using server = serveApp(
-				new Module().route("GET", "/a/:p1", (context) =>
-					ok(context.request.params),
-				),
+				new Module().route("GET", "/a/:p1", (context) => ok(context.request.params)),
 			);
 
 			const result = await server.fetch("/a/1");
@@ -562,9 +472,7 @@ describe("core/compile/compile", () => {
 
 	describe("rest", () => {
 		it("should match a single segment with a rest param", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/...r1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/...r1", () => ok("v1")));
 
 			const result = await server.fetch("/a/1");
 
@@ -573,9 +481,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should match multiple segments with a rest param", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/...r1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/...r1", () => ok("v1")));
 
 			const result = await server.fetch("/a/1/2/3");
 
@@ -584,9 +490,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should 404 the bare prefix of a rest param route", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/...r1", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/...r1", () => ok("v1")));
 
 			const hit = await server.fetch("/a/1");
 			const bare = await server.fetch("/a");
@@ -596,9 +500,7 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should match the bare prefix when the rest param is optional", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/...r1?", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/...r1?", () => ok("v1")));
 
 			const bare = await server.fetch("/a");
 			const deep = await server.fetch("/a/1/2");
@@ -627,19 +529,11 @@ describe("core/compile/compile", () => {
 				["/a/x%2Fy", 404, ""],
 			] as const) {
 				const served = await server.fetch(path);
-				const direct = await server.app.fetch(
-					new Request(server.url(path)),
-				);
+				const direct = await server.app.fetch(new Request(server.url(path)));
 
-				expect({ path, status: served.status }).toEqual({
-					path,
-					status,
-				});
+				expect({ path, status: served.status }).toEqual({ path, status });
 				expect(await served.text()).toBe(body);
-				expect({ path, status: direct.status }).toEqual({
-					path,
-					status,
-				});
+				expect({ path, status: direct.status }).toEqual({ path, status });
 				expect(await direct.text()).toBe(body);
 			}
 		});
@@ -681,21 +575,13 @@ describe("core/compile/compile", () => {
 					const direct = await server.app.fetch(
 						new Request(server.url("/") + path.slice(1)),
 					);
-					expect({ path, status: served.status }).toEqual({
-						path,
-						status: 200,
-					});
+					expect({ path, status: served.status }).toEqual({ path, status: 200 });
 					expect(await served.text()).toBe(body);
-					expect({ path, status: direct.status }).toEqual({
-						path,
-						status: 200,
-					});
+					expect({ path, status: direct.status }).toEqual({ path, status: 200 });
 					expect(await direct.text()).toBe(body);
 				}
 
-				const doubled = await server.app.fetch(
-					new Request(`${server.url("/")}/users/`),
-				);
+				const doubled = await server.app.fetch(new Request(`${server.url("/")}/users/`));
 
 				expect(await doubled.text()).toBe(
 					catchAll === "/...path?" ? '["","users",""]' : "",
@@ -706,53 +592,32 @@ describe("core/compile/compile", () => {
 
 	describe("syntax", () => {
 		it.each([
-			[
-				"/files/*",
-				'route path "/files/*" uses "*"; use ...name or ...name?',
-			],
-			[
-				"/files/*?",
-				'route path "/files/*?" uses "*"; use ...name or ...name?',
-			],
+			["/files/*", 'route path "/files/*" uses "*"; use ...name or ...name?'],
+			["/files/*?", 'route path "/files/*?" uses "*"; use ...name or ...name?'],
 			[
 				"/docs/:id/edit?",
 				'route path "/docs/:id/edit?" makes the static segment "edit" optional; only :name? and ...name? can be optional',
 			],
-			[
-				String.raw`/a\b`,
-				String.raw`route path "/a\b" cannot contain a backslash`,
-			],
-			[
-				"/x/:id.json",
-				'route path "/x/:id.json" has an invalid param name "id.json"',
-			],
+			[String.raw`/a\b`, String.raw`route path "/a\b" cannot contain a backslash`],
+			["/x/:id.json", 'route path "/x/:id.json" has an invalid param name "id.json"'],
 			["/x/:", 'route path "/x/:" has an invalid param name ""'],
 			["/x/...", 'route path "/x/..." has an invalid param name ""'],
 			["/p/:a:b", 'route path "/p/:a:b" has an invalid param name "a:b"'],
 			["/x/:a/:a", 'route path "/x/:a/:a" repeats the param name "a"'],
-			[
-				"/x/:a/...a?",
-				'route path "/x/:a/...a?" repeats the param name "a"',
-			],
+			["/x/:a/...a?", 'route path "/x/:a/...a?" repeats the param name "a"'],
 		] as const)(
 			"should throw the same error for %s from compile, listen and the first fetch",
 			(path, message) => {
-				const module = (): AnyModule =>
-					new Module().route("GET", path as "/x", ok("v1"));
+				const module = (): AnyModule => new Module().route("GET", path as "/x", ok("v1"));
 				const app = new Cudenix(module());
 
 				expect(() => app.compile()).toThrow(message);
 				expect(() => app.compile()).toThrow(message);
 				expect(() =>
-					new Cudenix(module()).listen({
-						hostname: "127.0.0.1",
-						port: 0,
-					}),
+					new Cudenix(module()).listen({ hostname: "127.0.0.1", port: 0 }),
 				).toThrow(message);
 				expect(() =>
-					new Cudenix(module()).fetch(
-						new Request("http://localhost/x"),
-					),
+					new Cudenix(module()).fetch(new Request("http://localhost/x")),
 				).toThrow(message);
 				expect(appState(app).methods).toEqual({});
 				expect(appState(app).routes).toEqual({});
@@ -761,11 +626,7 @@ describe("core/compile/compile", () => {
 
 		it("should reject a backslash inherited from a module prefix", () => {
 			const app = new Cudenix(
-				new Module({ prefix: String.raw`/v1\x` as "/v1" }).route(
-					"GET",
-					"/a",
-					ok("v1"),
-				),
+				new Module({ prefix: String.raw`/v1\x` as "/v1" }).route("GET", "/a", ok("v1")),
 			);
 
 			expect(() => app.compile()).toThrow(
@@ -776,9 +637,7 @@ describe("core/compile/compile", () => {
 
 	describe("mixed segments", () => {
 		it("should match a rest param followed by a trailing literal segment", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a/...r1/b", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a/...r1/b", () => ok("v1")));
 
 			const single = await server.fetch("/a/1/b");
 			const deep = await server.fetch("/a/1/2/b");
@@ -866,24 +725,9 @@ describe("core/compile/compile", () => {
 			[["/:id?", "/:x", "/b"], "/:id?", "/:id", '"GET /:x"'],
 			[["/a/:x?", "/a/:y/:z?"], "/a/:x?", "/a/:x", '"GET /a/:y/:z?"'],
 			[["/a/:x?", "/a/:x?/:y?"], "/a/:x?/:y?", "/a", '"GET /a/:x?"'],
-			[
-				["/:b?/x/y", "/:a/x/...r"],
-				"/:b?/x/y",
-				"/:b/x/y",
-				'"GET /:a/x/...r"',
-			],
-			[
-				["/:lang?", "/:lang?/about"],
-				"/:lang?/about",
-				"/about",
-				'"GET /:lang?"',
-			],
-			[
-				["/:slug", "/:lang?/docs"],
-				"/:lang?/docs",
-				"/docs",
-				'"GET /:slug"',
-			],
+			[["/:b?/x/y", "/:a/x/...r"], "/:b?/x/y", "/:b/x/y", '"GET /:a/x/...r"'],
+			[["/:lang?", "/:lang?/about"], "/:lang?/about", "/about", '"GET /:lang?"'],
+			[["/:slug", "/:lang?/docs"], "/:lang?/docs", "/docs", '"GET /:slug"'],
 		] as const)(
 			"should reject %j, where earlier routes hide a form of an optional",
 			(paths, dead, form, covering) => {
@@ -930,10 +774,7 @@ describe("core/compile/compile", () => {
 		);
 
 		it.each([
-			[
-				["/a/:id?", "/a", "/a/:id"],
-				'"GET /a" and "GET /a/:id" already match it',
-			],
+			[["/a/:id?", "/a", "/a/:id"], '"GET /a" and "GET /a/:id" already match it'],
 			[
 				["/f/...rest", "/f/:id", "/f/:id/...more"],
 				'"GET /f/:id" and "GET /f/:id/...more" already match it',
@@ -1010,9 +851,7 @@ describe("core/compile/compile", () => {
 					.route("GET", "/x/y", () => ok("optional"))
 					.route("GET", "/:a/x/...r", () => ok("rest")),
 			);
-			const overlap = await split.fetch(
-				new Request("http://localhost/q/x/y"),
-			);
+			const overlap = await split.fetch(new Request("http://localhost/q/x/y"));
 			const own = await split.fetch(new Request("http://localhost/x/y"));
 
 			expect(await overlap.text()).toBe("rest");
@@ -1085,9 +924,7 @@ describe("core/compile/compile", () => {
 			);
 
 			const served = await server.fetch("/a/b");
-			const fallback = await server.app.fetch(
-				new Request(server.url("/a/b")),
-			);
+			const fallback = await server.app.fetch(new Request(server.url("/a/b")));
 
 			expect(await served.text()).toBe("static");
 			expect(await fallback.text()).toBe("static");
@@ -1101,9 +938,7 @@ describe("core/compile/compile", () => {
 			);
 
 			const served = await server.fetch("/a/1");
-			const fallback = await server.app.fetch(
-				new Request(server.url("/a/1")),
-			);
+			const fallback = await server.app.fetch(new Request(server.url("/a/1")));
 
 			expect(await served.text()).toBe("param");
 			expect(await fallback.text()).toBe("param");
@@ -1117,15 +952,9 @@ describe("core/compile/compile", () => {
 					.route("GET", "/a/b", () => ok("static")),
 			);
 
-			const staticFallback = await server.app.fetch(
-				new Request(server.url("/a/b")),
-			);
-			const paramFallback = await server.app.fetch(
-				new Request(server.url("/a/1")),
-			);
-			const wildFallback = await server.app.fetch(
-				new Request(server.url("/a/1/2")),
-			);
+			const staticFallback = await server.app.fetch(new Request(server.url("/a/b")));
+			const paramFallback = await server.app.fetch(new Request(server.url("/a/1")));
+			const wildFallback = await server.app.fetch(new Request(server.url("/a/1/2")));
 
 			expect(await staticFallback.text()).toBe("static");
 			expect(await paramFallback.text()).toBe("param");
@@ -1136,9 +965,7 @@ describe("core/compile/compile", () => {
 	describe("prefixes", () => {
 		it("should serve routes under the module prefix", async () => {
 			await using server = serveApp(
-				new Module({ prefix: "/v1" }).route("GET", "/a", () =>
-					ok("v1"),
-				),
+				new Module({ prefix: "/v1" }).route("GET", "/a", () => ok("v1")),
 			);
 
 			const prefixed = await server.fetch("/v1/a");
@@ -1184,9 +1011,7 @@ describe("core/compile/compile", () => {
 
 				if (shape === 1) {
 					module = module.route("GET", `/p${i}/:a/:b`, (context) =>
-						ok(
-							`param-${i}-${context.request.params.a}-${context.request.params.b}`,
-						),
+						ok(`param-${i}-${context.request.params.a}-${context.request.params.b}`),
 					) as typeof module;
 
 					expected.push([`/p${i}/x/y`, `param-${i}-x-y`]);
@@ -1196,9 +1021,7 @@ describe("core/compile/compile", () => {
 
 				if (shape === 2) {
 					module = module.route("GET", `/r${i}/...rest`, (context) =>
-						ok(
-							`rest-${i}-${(context.request.params.rest as string[]).join("|")}`,
-						),
+						ok(`rest-${i}-${(context.request.params.rest as string[]).join("|")}`),
 					) as typeof module;
 
 					expected.push([`/r${i}/x/y/z`, `rest-${i}-x|y|z`]);
@@ -1210,10 +1033,7 @@ describe("core/compile/compile", () => {
 					ok(`optional-${i}-${context.request.params.a ?? "none"}`),
 				) as typeof module;
 
-				expected.push(
-					[`/o${i}/v`, `optional-${i}-v`],
-					[`/o${i}`, `optional-${i}-none`],
-				);
+				expected.push([`/o${i}/v`, `optional-${i}-v`], [`/o${i}`, `optional-${i}-none`]);
 			}
 
 			await using server = serveApp(module);
@@ -1234,9 +1054,7 @@ describe("core/compile/compile", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/native/:a/:b", (context) =>
-						ok(
-							`${context.request.params.a}|${context.request.params.b}`,
-						),
+						ok(`${context.request.params.a}|${context.request.params.b}`),
 					)
 					.route("GET", "/fallback/:a/...b", (context) =>
 						ok(
@@ -1255,9 +1073,7 @@ describe("core/compile/compile", () => {
 
 	describe("native eligibility", () => {
 		it("should serve a static segment with a spread through the fallback", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a...b", ok("spread")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a...b", ok("spread")));
 
 			expect(appState(server.app).routes["/a...b"]).toBeUndefined();
 			expect(await fetchText(server, "/a...b")).toBe("spread");
@@ -1289,9 +1105,7 @@ describe("core/compile/compile", () => {
 			"should reject a %s route behind a body validator",
 			(method) => {
 				expect(() =>
-					compileRoute(
-						declare(method, { body: schema<{ a: string }>() }),
-					),
+					compileRoute(declare(method, { body: schema<{ a: string }>() })),
 				).toThrow(
 					new Error(
 						`route "${method} /x" cannot follow a body validator: a ${method} request has no body`,
@@ -1311,29 +1125,20 @@ describe("core/compile/compile", () => {
 				"/a",
 				'route "GET /a" cannot follow a body validator: a GET request has no body',
 			],
-		])(
-			"should reject a GET route with a body validator for %s",
-			(_, path, message) => {
-				const module = new Module()
-					.validator({ request: { body: schema<{ a: string }>() } })
-					.route("GET" as "POST", path as "/a", ok("x"));
+		])("should reject a GET route with a body validator for %s", (_, path, message) => {
+			const module = new Module()
+				.validator({ request: { body: schema<{ a: string }>() } })
+				.route("GET" as "POST", path as "/a", ok("x"));
 
-				expect(() => new Cudenix(module).compile()).toThrow(
-					new Error(message),
-				);
-			},
-		);
+			expect(() => new Cudenix(module).compile()).toThrow(new Error(message));
+		});
 
 		it("should compile a GET route behind a query validator and a POST route behind a body validator", () => {
 			expect(() =>
-				compileRoute(
-					declare("GET", { query: schema<{ a: string }>() }),
-				),
+				compileRoute(declare("GET", { query: schema<{ a: string }>() })),
 			).not.toThrow();
 			expect(() =>
-				compileRoute(
-					declare("POST", { body: schema<{ a: string }>() }),
-				),
+				compileRoute(declare("POST", { body: schema<{ a: string }>() })),
 			).not.toThrow();
 		});
 	});
@@ -1384,9 +1189,7 @@ describe("core/compile/compile", () => {
 				new Request(`http://localhost/7/r${MAX_CAPTURES / 2}`),
 			);
 
-			expect(appState(app).methods.GET!.buckets?.size).toBe(
-				MAX_CAPTURES / 2 + 1,
-			);
+			expect(appState(app).methods.GET!.buckets?.size).toBe(MAX_CAPTURES / 2 + 1);
 			expect(await response.text()).toBe("v1");
 		});
 	});
@@ -1407,9 +1210,7 @@ describe("core/compile/compile", () => {
 
 			for (let i = 0; i < 2; i++) {
 				const served = await server.fetch("/raw");
-				const direct = await server.app.fetch(
-					new Request(server.url("/raw")),
-				);
+				const direct = await server.app.fetch(new Request(server.url("/raw")));
 
 				expect(await served.text()).toBe("raw");
 				expect(await direct.text()).toBe("raw");
@@ -1430,11 +1231,7 @@ describe("core/compile/compile", () => {
 					.route("GET", "/large", ok(large))
 					.route("POST", "/large", fail(large, { status: 409 }))
 					.route("GET", "/wide", ok(wide))
-					.route(
-						"GET",
-						"/bytes",
-						ok(new TextEncoder().encode(large.items)),
-					)
+					.route("GET", "/bytes", ok(new TextEncoder().encode(large.items)))
 					.route("GET", "/files/...rest", ok("file"))
 					.route("GET", "/accents/...rest", ok("ñandú")),
 			).compile();
@@ -1442,34 +1239,10 @@ describe("core/compile/compile", () => {
 				["GET", "/ascii", 200, "pong", null],
 				["POST", "/created", 201, "made", null],
 				["GET", "/accent", 200, "ñandú", null],
-				[
-					"GET",
-					"/small",
-					200,
-					'{"a":1}',
-					"application/json;charset=utf-8",
-				],
-				[
-					"GET",
-					"/large",
-					200,
-					JSON.stringify(large),
-					"application/json;charset=utf-8",
-				],
-				[
-					"POST",
-					"/large",
-					409,
-					JSON.stringify(large),
-					"application/json;charset=utf-8",
-				],
-				[
-					"GET",
-					"/wide",
-					200,
-					JSON.stringify(wide),
-					"application/json;charset=utf-8",
-				],
+				["GET", "/small", 200, '{"a":1}', "application/json;charset=utf-8"],
+				["GET", "/large", 200, JSON.stringify(large), "application/json;charset=utf-8"],
+				["POST", "/large", 409, JSON.stringify(large), "application/json;charset=utf-8"],
+				["GET", "/wide", 200, JSON.stringify(wide), "application/json;charset=utf-8"],
 				["GET", "/bytes", 200, large.items, "application/octet-stream"],
 				["GET", "/files/a/b", 200, "file", null],
 				["GET", "/accents/a/b", 200, "ñandú", null],
@@ -1488,14 +1261,10 @@ describe("core/compile/compile", () => {
 			}
 
 			for (const path of ["/files/%2e%2e", "/accents/%2e%2e"]) {
-				const traversal = await app.fetch(
-					new Request(`http://localhost${path}`),
-				);
+				const traversal = await app.fetch(new Request(`http://localhost${path}`));
 
 				expect(traversal.status).toBe(404);
-				expect(traversal).not.toBe(
-					await app.fetch(new Request(`http://localhost${path}`)),
-				);
+				expect(traversal).not.toBe(await app.fetch(new Request(`http://localhost${path}`)));
 			}
 		});
 
@@ -1516,9 +1285,7 @@ describe("core/compile/compile", () => {
 			for (let round = 0; round < 2; round++) {
 				const [largeBody, smallBody, textBody] = await Promise.all(
 					["/large", "/small", "/text/1"].map(async (path) => {
-						const response = await app.fetch(
-							new Request(`http://localhost${path}`),
-						);
+						const response = await app.fetch(new Request(`http://localhost${path}`));
 
 						return response.text();
 					}),
@@ -1590,11 +1357,7 @@ describe("core/compile/compile", () => {
 		it("should leave a pending static route to the request", () => {
 			const compiled = compiledOf(
 				new Module().route("GET", "/a", ok("v1"), {
-					validator: {
-						response: {
-							200: schema<string>({ async: "suspended" }),
-						},
-					},
+					validator: { response: { 200: schema<string>({ async: "suspended" }) } },
 				}),
 			);
 
@@ -1608,9 +1371,7 @@ describe("core/compile/compile", () => {
 				new Module().route("GET", "/a", () => ok("v1"), {
 					validator: { response: { 700: schema() } as never },
 				}),
-			).toThrow(
-				'response schema status "700" must be between 200 and 599',
-			);
+			).toThrow('response schema status "700" must be between 200 and 599');
 		});
 
 		it("should compose a route whose validator only declares response schemas without a validator link", () => {
@@ -1646,32 +1407,24 @@ describe("core/compile/compile", () => {
 
 	describe("websockets", () => {
 		it("should share the GET endpoints between memory and served tables without websocket routes", () => {
-			const app = new Cudenix(
-				new Module().route("GET", "/a/:id?", ok("a")),
-			).compile();
+			const app = new Cudenix(new Module().route("GET", "/a/:id?", ok("a"))).compile();
 			const state = appState(app);
 
 			state.serve!();
 
-			expect(state.serverMethods.GET!.endpoints).toBe(
-				state.methods.GET!.endpoints,
-			);
+			expect(state.serverMethods.GET!.endpoints).toBe(state.methods.GET!.endpoints);
 			expect(state.websocket).toBeUndefined();
 		});
 
 		it("should give websocket routes served GET entries of their own and the shared handlers", () => {
 			const app = new Cudenix(
-				new Module()
-					.route("GET", "/a/:id?", ok("a"))
-					.ws("/live/:id?", {}),
+				new Module().route("GET", "/a/:id?", ok("a")).ws("/live/:id?", {}),
 			).compile();
 			const state = appState(app);
 
 			state.serve!();
 
-			expect(state.serverMethods.GET!.endpoints).not.toBe(
-				state.methods.GET!.endpoints,
-			);
+			expect(state.serverMethods.GET!.endpoints).not.toBe(state.methods.GET!.endpoints);
 			expect(state.serverMethods.GET!.endpoints).toHaveLength(2);
 			expect(Object.keys(state.websocket!).toSorted()).toEqual([
 				"close",
@@ -1721,10 +1474,7 @@ describe("core/compile/compile", () => {
 				]),
 			);
 			expect(state.serve).toBeUndefined();
-			expect(Object.keys(state.routes).toSorted()).toEqual([
-				"/a",
-				"/b/:id",
-			]);
+			expect(Object.keys(state.routes).toSorted()).toEqual(["/a", "/b/:id"]);
 			expect(Object.keys(state.serverMethods).toSorted()).toEqual([
 				"GET",
 				"HEAD",
@@ -1745,11 +1495,9 @@ describe("core/compile/compile", () => {
 			state.serve!();
 
 			const head = (path: string): Response =>
-				(
-					state.routes[path]!.HEAD as unknown as (
-						request: Request,
-					) => Response
-				)(new Request(`http://localhost${path}`, { method: "HEAD" }));
+				(state.routes[path]!.HEAD as unknown as (request: Request) => Response)(
+					new Request(`http://localhost${path}`, { method: "HEAD" }),
+				);
 
 			expect(state.routes["/g"]!.GET).toBeInstanceOf(Response);
 			expect(head("/g").headers.get("etag")).toStartWith('"');

@@ -1,8 +1,5 @@
 import type { PartialOrUndefined } from "@/utils/types/partial-or-undefined";
-import {
-	decodeMessage,
-	INVALID_MESSAGE,
-} from "@/utils/websockets/decode-message";
+import { decodeMessage, INVALID_MESSAGE } from "@/utils/websockets/decode-message";
 import { encodeMessage } from "@/utils/websockets/encode-message";
 
 export interface ClientSocket<Send, Receive> {
@@ -19,9 +16,7 @@ export interface ClientSocket<Send, Receive> {
 
 type AnyClientSocket = ClientSocket<unknown, unknown>;
 
-type ConnectInit = PartialOrUndefined<
-	Pick<BunFetchRequestInit, "proxy" | "tls">
->;
+type ConnectInit = PartialOrUndefined<Pick<BunFetchRequestInit, "proxy" | "tls">>;
 
 interface SocketCallOptions {
 	readonly headers?: unknown;
@@ -58,9 +53,7 @@ const errorEvent = (error: unknown): ErrorEvent =>
 
 export const failSocket = (socket: AnyClientSocket, error?: unknown): void => {
 	(socket as SocketInstance).closed = true;
-	socket.onerror?.(
-		error === undefined ? new Event("error") : errorEvent(error),
-	);
+	socket.onerror?.(error === undefined ? new Event("error") : errorEvent(error));
 	socket.onclose?.(new CloseEvent("close", { code: 1006, wasClean: false }));
 };
 
@@ -118,13 +111,8 @@ export const connectSocket = (
 	}
 
 	const protocols = call?.protocols;
-	const options = browser
-		? undefined
-		: socketOptions(headers, protocols, init);
-	const raw =
-		options === undefined
-			? new WebSocket(url, protocols)
-			: new WebSocket(url, options);
+	const options = browser ? undefined : socketOptions(headers, protocols, init);
+	const raw = options === undefined ? new WebSocket(url, protocols) : new WebSocket(url, options);
 
 	raw.binaryType = "arraybuffer";
 	raw.onopen = (event): void => {
@@ -140,9 +128,7 @@ export const connectSocket = (
 		const data = decodeMessage(event.data);
 
 		if (data === INVALID_MESSAGE) {
-			socket.onerror?.(
-				errorEvent(new TypeError("a socket message is not JSON")),
-			);
+			socket.onerror?.(errorEvent(new TypeError("a socket message is not JSON")));
 			// a browser close() accepts only 1000 or 3000-4999, so the reason carries what the server's 1007 says
 			raw.close(1000, "invalid message");
 
@@ -168,15 +154,9 @@ ClientSocket.prototype.close = function (
 	this.raw.close(code, reason);
 };
 
-ClientSocket.prototype.send = function (
-	this: SocketInstance,
-	message: unknown,
-): void {
+ClientSocket.prototype.send = function (this: SocketInstance, message: unknown): void {
 	if (this.raw === undefined) {
-		throw new DOMException(
-			"the socket is not open yet",
-			"InvalidStateError",
-		);
+		throw new DOMException("the socket is not open yet", "InvalidStateError");
 	}
 
 	this.raw.send(encodeMessage(message) as Bun.BlobOrStringOrBuffer);

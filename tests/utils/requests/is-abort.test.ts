@@ -14,9 +14,7 @@ describe("isAbort", () => {
 	it("should be false while the signal is not aborted, whatever the error", () => {
 		const request = { signal: new AbortController().signal };
 
-		expect(isAbort(new DOMException("x", "AbortError"), request)).toBe(
-			false,
-		);
+		expect(isAbort(new DOMException("x", "AbortError"), request)).toBe(false);
 		expect(isAbort(new Error("x"), request)).toBe(false);
 	});
 
@@ -28,9 +26,7 @@ describe("isAbort", () => {
 	});
 
 	it("should be true for any AbortError once the signal aborted", () => {
-		expect(
-			isAbort(new DOMException("x", "AbortError"), abortedWith("other")),
-		).toBe(true);
+		expect(isAbort(new DOMException("x", "AbortError"), abortedWith("other"))).toBe(true);
 	});
 
 	it("should be false for another error, null or undefined after the abort", () => {
@@ -42,16 +38,12 @@ describe("isAbort", () => {
 	});
 
 	it("should be false without a request", () => {
-		expect(isAbort(new DOMException("x", "AbortError"), undefined)).toBe(
-			false,
-		);
+		expect(isAbort(new DOMException("x", "AbortError"), undefined)).toBe(false);
 	});
 
 	it("should tell the abort of a Request by its reason or by an AbortError", () => {
 		const controller = new AbortController();
-		const request = new Request("http://localhost/", {
-			signal: controller.signal,
-		});
+		const request = new Request("http://localhost/", { signal: controller.signal });
 		const reason = new Error("gone");
 
 		expect(isAbort(reason, request)).toBe(false);
@@ -59,9 +51,7 @@ describe("isAbort", () => {
 		controller.abort(reason);
 
 		expect(isAbort(reason, request)).toBe(true);
-		expect(isAbort(new DOMException("stop", "AbortError"), request)).toBe(
-			true,
-		);
+		expect(isAbort(new DOMException("stop", "AbortError"), request)).toBe(true);
 		expect(isAbort(new Error("other"), request)).toBe(false);
 	});
 

@@ -12,9 +12,7 @@ import { socketPath } from "../helpers/socket-path";
 describe("listen paths", () => {
 	it("should leave the declared paths for a later serve when the first one skips them", () => {
 		const app = new Cudenix(
-			new Module()
-				.route("GET", "/a", ok("a"))
-				.route("POST", "/b/:id", () => ok("b")),
+			new Module().route("GET", "/a", ok("a")).route("POST", "/b/:id", () => ok("b")),
 		).compile();
 		const state = appState(app);
 
@@ -44,9 +42,7 @@ describe("listen paths", () => {
 	});
 
 	it("should still cover the compiled paths on a listen with routes after one without them", async () => {
-		const app = new Cudenix(
-			new Module().route("GET", "/files/...path", ok("files")),
-		);
+		const app = new Cudenix(new Module().route("GET", "/files/...path", ok("files")));
 		const first = socketPath();
 		const second = socketPath();
 
@@ -54,10 +50,7 @@ describe("listen paths", () => {
 			await app.listen({ unix: first }).stop(true);
 
 			expect(() =>
-				app.listen({
-					routes: { "/files/*": new Response("x") },
-					unix: second,
-				}),
+				app.listen({ routes: { "/files/*": new Response("x") }, unix: second }),
 			).toThrow('listen route "/files/*" collides with a compiled route');
 		} finally {
 			await rm(first, { force: true });

@@ -1,8 +1,5 @@
 import { compilePathPattern } from "@/utils/paths/compile-path-pattern";
-import {
-	encodePathLiteral,
-	needsPathEncoding,
-} from "@/utils/paths/encode-path-literal";
+import { encodePathLiteral, needsPathEncoding } from "@/utils/paths/encode-path-literal";
 
 export type ClientPath = (params?: Readonly<Record<string, unknown>>) => string;
 
@@ -34,8 +31,7 @@ const encodeText = (name: string, segment: string): string => {
 	return `/${encodeURIComponent(segment)}`;
 };
 
-const encodeSegment = (name: string, value: unknown): string =>
-	encodeText(name, String(value));
+const encodeSegment = (name: string, value: unknown): string => encodeText(name, String(value));
 
 const encodeRestSegment = (name: string, value: unknown): string => {
 	const segment = String(value);
@@ -90,23 +86,16 @@ const parseParam = (segment: string): ClientPathParam | undefined => {
 };
 
 const readParam = (values: Values, name: string): unknown =>
-	values !== undefined && Object.hasOwn(values, name)
-		? values[name]
-		: undefined;
+	values !== undefined && Object.hasOwn(values, name) ? values[name] : undefined;
 
-const encodedParam = (
-	param: ClientPathParam,
-	values: Values,
-): string | undefined => {
+const encodedParam = (param: ClientPathParam, values: Values): string | undefined => {
 	const value = readParam(values, param.name);
 
 	if (value === undefined || value === null || value === "") {
 		return undefined;
 	}
 
-	const encoded = param.rest
-		? encodeRest(param, value)
-		: encodeSegment(param.name, value);
+	const encoded = param.rest ? encodeRest(param, value) : encodeSegment(param.name, value);
 
 	return encoded === "" ? undefined : encoded.slice(1);
 };
@@ -182,14 +171,10 @@ export const compileClientPath = (path: string): ClientPath => {
 
 			if (value === undefined || value === null || value === "") {
 				if (!param.optional) {
-					throw new Error(
-						`path param "${param.name}" cannot be empty`,
-					);
+					throw new Error(`path param "${param.name}" cannot be empty`);
 				}
 			} else {
-				built += param.rest
-					? encodeRest(param, value)
-					: encodeSegment(param.name, value);
+				built += param.rest ? encodeRest(param, value) : encodeSegment(param.name, value);
 			}
 
 			built += literals[i + 1]!;
@@ -202,10 +187,7 @@ export const compileClientPath = (path: string): ClientPath => {
 		return build;
 	}
 
-	const matcher = new RegExp(
-		`^(?:${compilePathPattern(path).pattern}|/)$`,
-		"u",
-	);
+	const matcher = new RegExp(`^(?:${compilePathPattern(path).pattern}|/)$`, "u");
 
 	return (values) => {
 		const built = build(values);
@@ -216,18 +198,13 @@ export const compileClientPath = (path: string): ClientPath => {
 		for (let i = 0; i < params.length; i++) {
 			const encoded = encodedParam(params[i]!, values);
 
-			if (
-				match?.[i + 1] !== encoded &&
-				(encoded !== undefined || misrouted === undefined)
-			) {
+			if (match?.[i + 1] !== encoded && (encoded !== undefined || misrouted === undefined)) {
 				misrouted = params[i]!.name;
 			}
 		}
 
 		if (misrouted !== undefined) {
-			throw new Error(
-				`path param "${misrouted}" would reach the server as another param`,
-			);
+			throw new Error(`path param "${misrouted}" would reach the server as another param`);
 		}
 
 		return built;

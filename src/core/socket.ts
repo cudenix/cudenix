@@ -8,19 +8,14 @@ import type { SuccessStatus } from "@/utils/types/http-status";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 import type { SchemaInput, SchemaOutput } from "@/utils/types/schema-io";
 import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
-import {
-	decodeMessage,
-	INVALID_MESSAGE,
-} from "@/utils/websockets/decode-message";
+import { decodeMessage, INVALID_MESSAGE } from "@/utils/websockets/decode-message";
 import { encodeMessage } from "@/utils/websockets/encode-message";
 
 export type AnySocketDefinition = SocketDefinition<any, any, any, any>;
 
 export interface Socket<Outgoing, Data, Received = Outgoing> {
 	close: (code?: number, reason?: string) => void;
-	cork: <Return>(
-		callback: (socket: Socket<Outgoing, Data, Received>) => Return,
-	) => Return;
+	cork: <Return>(callback: (socket: Socket<Outgoing, Data, Received>) => Return) => Return;
 	readonly data: Data;
 	getBufferedAmount: () => number;
 	isSubscribed: (topic: Topic<unknown, unknown>) => boolean;
@@ -42,28 +37,13 @@ export interface SocketDefinition<
 	Outgoing extends StandardSchemaV1 | undefined,
 	Stores extends Record<PropertyKey, unknown>,
 	Validators,
-	Handle = Socket<
-		SchemaInput<Outgoing>,
-		SocketData<Stores, Validators>,
-		SchemaOutput<Outgoing>
-	>,
+	Handle = Socket<SchemaInput<Outgoing>, SocketData<Stores, Validators>, SchemaOutput<Outgoing>>,
 > {
-	close?:
-		| ((
-				this: void,
-				socket: Handle,
-				code: number,
-				reason: string,
-		  ) => unknown)
-		| undefined;
+	close?: ((this: void, socket: Handle, code: number, reason: string) => unknown) | undefined;
 	drain?: ((this: void, socket: Handle) => unknown) | undefined;
 	incoming?: Incoming;
 	message?:
-		| ((
-				this: void,
-				socket: Handle,
-				message: SchemaOutput<Incoming>,
-		  ) => unknown)
+		| ((this: void, socket: Handle, message: SchemaOutput<Incoming>) => unknown)
 		| undefined;
 	open?: ((this: void, socket: Handle) => unknown) | undefined;
 	outgoing?: Outgoing;
@@ -107,9 +87,7 @@ export interface Topic<Input, Output = Input> {
 	readonly schema:
 		| {
 				readonly "~standard": {
-					readonly types?:
-						| { readonly input: Input; readonly output: Output }
-						| undefined;
+					readonly types?: { readonly input: Input; readonly output: Output } | undefined;
 					validate: (value: unknown) => unknown;
 				};
 		  }
@@ -132,10 +110,7 @@ type ServerSocketData = SocketData<
 	Partial<Omit<ValidatorRequest, "body">>
 >;
 
-type UpgradeContext = Context<
-	Record<PropertyKey, unknown>,
-	Partial<ValidatorRequest>
->;
+type UpgradeContext = Context<Record<PropertyKey, unknown>, Partial<ValidatorRequest>>;
 
 const STATE_OPEN = 1;
 
@@ -153,14 +128,9 @@ interface SocketData<Stores extends Record<PropertyKey, unknown>, Validators> {
 	readonly store: Stores;
 }
 
-export const UPGRADE: AnyOk = ok(undefined, {
-	status: 101 as number as SuccessStatus,
-});
+export const UPGRADE: AnyOk = ok(undefined, { status: 101 as number as SuccessStatus });
 
-export const bindSocket = (
-	definition: AnySocketDefinition,
-	name: string,
-): SocketRoute => {
+export const bindSocket = (definition: AnySocketDefinition, name: string): SocketRoute => {
 	const { close, drain, message, open } = definition;
 
 	return {
@@ -194,9 +164,7 @@ const syncResult = (
 
 	result.catch(() => undefined);
 
-	throw new TypeError(
-		`${direction} schema of ${describe(subject)} must validate synchronously`,
-	);
+	throw new TypeError(`${direction} schema of ${describe(subject)} must validate synchronously`);
 };
 
 const encodeWith = (
@@ -211,10 +179,9 @@ const encodeWith = (
 	const result = syncResult(standard.validate(message), "outgoing", subject);
 
 	if (result.issues !== undefined) {
-		throw new Error(
-			`outgoing message of ${describe(subject)} does not match its schema`,
-			{ cause: normalizeIssues(result.issues) },
-		);
+		throw new Error(`outgoing message of ${describe(subject)} does not match its schema`, {
+			cause: normalizeIssues(result.issues),
+		});
 	}
 
 	return encodeMessage(result.value) as Blob | Bun.BufferSource | string;
@@ -282,11 +249,7 @@ const isCloseCode = (code: number): boolean =>
 		(code >= 1007 && code <= 1014) ||
 		(code >= 3000 && code <= 4999));
 
-const ServerSocket = function (
-	this: ServerSocket,
-	data: ServerSocketData,
-	route: SocketRoute,
-) {
+const ServerSocket = function (this: ServerSocket, data: ServerSocketData, route: SocketRoute) {
 	this.data = data;
 	this.raw = undefined as unknown as ServerSocket["raw"];
 	this.route = route;
@@ -304,19 +267,14 @@ Object.defineProperties(ServerSocket.prototype, {
 				reason.length > SAFE_REASON_LENGTH &&
 				Buffer.byteLength(reason) > MAX_REASON_BYTES
 			) {
-				throw new RangeError(
-					`a close reason cannot exceed ${MAX_REASON_BYTES} bytes`,
-				);
+				throw new RangeError(`a close reason cannot exceed ${MAX_REASON_BYTES} bytes`);
 			}
 
 			this.raw.close(code, reason);
 		},
 	},
 	cork: {
-		value<Return>(
-			this: ServerSocket,
-			task: (socket: ServerSocket) => Return,
-		): Return {
+		value<Return>(this: ServerSocket, task: (socket: ServerSocket) => Return): Return {
 			return this.raw.cork(() => task(this));
 		},
 	},
@@ -340,9 +298,7 @@ Object.defineProperties(ServerSocket.prototype, {
 			return this.raw.publish(
 				topic.name,
 				encodeWith(
-					topic.schema?.["~standard"] as
-						| StandardSchemaV1.Props
-						| undefined,
+					topic.schema?.["~standard"] as StandardSchemaV1.Props | undefined,
 					message,
 					topic,
 				),
@@ -351,17 +307,10 @@ Object.defineProperties(ServerSocket.prototype, {
 		},
 	},
 	send: {
-		value(
-			this: ServerSocket,
-			message: unknown,
-			compress?: boolean,
-		): number {
+		value(this: ServerSocket, message: unknown, compress?: boolean): number {
 			const { outgoing, subject } = this.route;
 
-			return this.raw.send(
-				encodeWith(outgoing, message, subject),
-				compress,
-			);
+			return this.raw.send(encodeWith(outgoing, message, subject), compress);
 		},
 	},
 	subscribe: {
@@ -414,18 +363,12 @@ const upgradeHeaders = (staged: StagedResponse): Headers | undefined => {
 	return headers;
 };
 
-export const upgradeSocket = (
-	context: UpgradeContext,
-	route: SocketRoute,
-): boolean => {
+export const upgradeSocket = (context: UpgradeContext, route: SocketRoute): boolean => {
 	const { cookies, headers, params, query } = context.request;
 
 	return context.server!.upgrade((context.response as StagedResponse).raw, {
 		data: new ServerSocket(
-			{
-				request: { cookies, headers, params, query },
-				store: context.store,
-			},
+			{ request: { cookies, headers, params, query }, store: context.store },
 			route,
 		),
 		// bun-types leaves undefined out of the upgrade headers, though Bun reads an undefined field as left out
@@ -529,9 +472,7 @@ export function publish<Input>(
 		topic,
 	);
 
-	return server === undefined
-		? 0
-		: server.publish(topic.name, encoded, compress);
+	return server === undefined ? 0 : server.publish(topic.name, encoded, compress);
 }
 
 export function topic(name: string): Topic<unknown>;
@@ -539,9 +480,6 @@ export function topic<Input, Output = Input>(
 	name: string,
 	schema: NonNullable<Topic<Input, Output>["schema"]>,
 ): Topic<Input, Output>;
-export function topic(
-	name: string,
-	schema?: Topic<unknown>["schema"],
-): Topic<unknown> {
+export function topic(name: string, schema?: Topic<unknown>["schema"]): Topic<unknown> {
 	return { name, schema };
 }

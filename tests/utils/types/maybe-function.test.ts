@@ -15,8 +15,6 @@ describe("MaybeFunction", () => {
 	});
 
 	it("should reject a factory that requires arguments", () => {
-		expectTypeOf<(a: string) => number>().not.toExtend<
-			MaybeFunction<number>
-		>();
+		expectTypeOf<(a: string) => number>().not.toExtend<MaybeFunction<number>>();
 	});
 });

@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test";
 
 import { dispatch, type Endpoint } from "@/core/compile/router";
 import type { AnyContext } from "@/core/context";
@@ -24,9 +16,7 @@ const ORIGIN = "http://localhost";
 const URL = `${ORIGIN}/a`;
 
 const endpoint = (): Endpoint => {
-	const app = new Cudenix(
-		new Module().route("GET", "/a", () => ok("v1")),
-	).compile();
+	const app = new Cudenix(new Module().route("GET", "/a", () => ok("v1"))).compile();
 
 	return appState(app).methods.GET!.endpoints[0]!;
 };
@@ -35,8 +25,7 @@ const fail = (): never => {
 	throw new Error("late");
 };
 
-const concrete = (path: string): string =>
-	path.replace(":id", "1").replace("...r", "a");
+const concrete = (path: string): string => path.replace(":id", "1").replace("...r", "a");
 
 const stageConsumed = async (context: AnyContext): Promise<void> => {
 	const raw = new Response("raw");
@@ -64,12 +53,7 @@ describe("core/handle guard", () => {
 	});
 
 	it("should answer 500 and log once when a pending chain rejects", async () => {
-		const answer = await handle(
-			endpoint(),
-			reject,
-			new Request(URL),
-			undefined,
-		);
+		const answer = await handle(endpoint(), reject, new Request(URL), undefined);
 
 		expect(answer.status).toBe(500);
 		expect(errors).toHaveBeenCalledTimes(1);
@@ -88,9 +72,7 @@ describe("core/handle guard", () => {
 		expect(answer.status).toBe(500);
 		expect(errors).toHaveBeenCalledTimes(1);
 		expect(errors.mock.calls[0]![0]).toEqual(
-			new TypeError(
-				"a route returned a Response whose body was already read",
-			),
+			new TypeError("a route returned a Response whose body was already read"),
 		);
 	});
 
@@ -148,10 +130,7 @@ describe("core/handle guard", () => {
 							answers.push(
 								dispatch(
 									table,
-									new Request(`${ORIGIN}${concrete(path)}`, {
-										headers,
-										method,
-									}),
+									new Request(`${ORIGIN}${concrete(path)}`, { headers, method }),
 									undefined,
 								),
 							);
@@ -187,9 +166,7 @@ describe("core/handle guard", () => {
 			const statuses = new Set<number>();
 
 			for (const answer of answers) {
-				const settled: unknown = await Promise.resolve(answer).catch(
-					() => "rejected",
-				);
+				const settled: unknown = await Promise.resolve(answer).catch(() => "rejected");
 
 				expect(settled).toBeInstanceOf(Response);
 
@@ -198,15 +175,11 @@ describe("core/handle guard", () => {
 				}
 			}
 
-			expect(
-				answers.filter((answer) => answer instanceof Promise).length,
-			).toBeGreaterThan(20);
+			expect(answers.filter((answer) => answer instanceof Promise).length).toBeGreaterThan(
+				20,
+			);
 			expect(statuses.has(500)).toBe(true);
-			expect(
-				[...statuses].filter(
-					(status) => ![204, 426, 500].includes(status),
-				),
-			).toEqual([]);
+			expect([...statuses].filter((status) => ![204, 426, 500].includes(status))).toEqual([]);
 		},
 	);
 });

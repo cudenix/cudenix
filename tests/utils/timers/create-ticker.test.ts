@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	jest,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, jest, spyOn } from "bun:test";
 
 import { createTicker } from "@/utils/timers/create-ticker";
 
@@ -104,9 +96,7 @@ describe("createTicker", () => {
 		try {
 			ticker.watch(() => undefined);
 
-			const timer = intervals.mock.results[0]!.value as ReturnType<
-				typeof setInterval
-			>;
+			const timer = intervals.mock.results[0]!.value as ReturnType<typeof setInterval>;
 
 			expect(timer.hasRef()).toBe(false);
 		} finally {

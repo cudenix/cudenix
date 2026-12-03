@@ -4,11 +4,7 @@ import { parseContent } from "@/utils/bodies/parse-content";
 
 const BYTES = [137, 80, 78, 71, 0, 255];
 
-const response = (
-	body: Bun.BodyInit | null,
-	contentType?: string,
-	status = 200,
-): Response =>
+const response = (body: Bun.BodyInit | null, contentType?: string, status = 200): Response =>
 	new Response(
 		body,
 		contentType === undefined
@@ -21,16 +17,12 @@ describe("parseContent", () => {
 		it.each([204, 205, 304])(
 			"should return undefined synchronously for status %p",
 			(status) => {
-				expect(
-					parseContent(response("v1", "application/json", status)),
-				).toBeUndefined();
+				expect(parseContent(response("v1", "application/json", status))).toBeUndefined();
 			},
 		);
 
 		it("should return undefined for a null body without a content-type", async () => {
-			expect(
-				await parseContent(response(null, undefined, 401)),
-			).toBeUndefined();
+			expect(await parseContent(response(null, undefined, 401))).toBeUndefined();
 		});
 
 		it("should read a null body with a binary type as an empty Blob", async () => {
@@ -53,9 +45,7 @@ describe("parseContent", () => {
 			"application/vnd.api+json",
 			"APPLICATION/VND.API+JSON",
 		])("should parse %p as JSON", async (contentType) => {
-			const content = parseContent(
-				response('{"a":[1,null]}', contentType),
-			);
+			const content = parseContent(response('{"a":[1,null]}', contentType));
 
 			expect(content).toBeInstanceOf(Promise);
 			expect(await content).toEqual({ a: [1, null] });
@@ -79,19 +69,15 @@ describe("parseContent", () => {
 		it.each(["text/plain; note=json", "text/json"])(
 			"should read %p as text",
 			async (contentType) => {
-				expect(
-					await parseContent(response('{"a":1}', contentType)),
-				).toBe('{"a":1}');
+				expect(await parseContent(response('{"a":1}', contentType))).toBe('{"a":1}');
 			},
 		);
 
 		it("should reject an empty JSON body with status 200", async () => {
 			expect(
-				await (
-					parseContent(
-						response(null, "application/json"),
-					) as Promise<unknown>
-				).catch((error: unknown) => error),
+				await (parseContent(response(null, "application/json")) as Promise<unknown>).catch(
+					(error: unknown) => error,
+				),
 			).toBeInstanceOf(SyntaxError);
 		});
 
@@ -101,9 +87,7 @@ describe("parseContent", () => {
 			["null", null],
 			['""', ""],
 		])("should parse %p with its JSON type", async (body, expected) => {
-			expect(await parseContent(response(body, "application/json"))).toBe(
-				expected,
-			);
+			expect(await parseContent(response(body, "application/json"))).toBe(expected);
 		});
 	});
 
@@ -122,24 +106,19 @@ describe("parseContent", () => {
 			["no content-type", undefined],
 			["an empty content-type", ""],
 		])("should read %s as text", async (_, contentType) => {
-			expect(await parseContent(response("v1 é", contentType))).toBe(
-				"v1 é",
-			);
+			expect(await parseContent(response("v1 é", contentType))).toBe("v1 é");
 		});
 
 		it.each([
 			["text/plain", "text/plain;charset=utf-8"],
 			["application/xml", "application/xml"],
 			["no content-type", undefined],
-		])(
-			"should return undefined for an empty body with %s",
-			async (_, contentType) => {
-				const content = parseContent(response("", contentType));
+		])("should return undefined for an empty body with %s", async (_, contentType) => {
+			const content = parseContent(response("", contentType));
 
-				expect(content).toBeInstanceOf(Promise);
-				expect(await content).toBeUndefined();
-			},
-		);
+			expect(content).toBeInstanceOf(Promise);
+			expect(await content).toBeUndefined();
+		});
 	});
 
 	describe("untyped bytes", () => {
@@ -147,24 +126,19 @@ describe("parseContent", () => {
 			["bytes", new Uint8Array(BYTES)],
 			["a Blob", new Blob([new Uint8Array(BYTES)])],
 			["a lone continuation byte", new Uint8Array([97, 128, 98])],
-		])(
-			"should read %s that are not UTF-8 as a Blob with the same bytes",
-			async (_, body) => {
-				const content = await parseContent(response(body, ""));
+		])("should read %s that are not UTF-8 as a Blob with the same bytes", async (_, body) => {
+			const content = await parseContent(response(body, ""));
 
-				expect(content).toBeInstanceOf(Blob);
-				expect([
-					...new Uint8Array(await (content as Blob).arrayBuffer()),
-				]).toEqual([
-					...new Uint8Array(await new Response(body).arrayBuffer()),
-				]);
-			},
-		);
+			expect(content).toBeInstanceOf(Blob);
+			expect([...new Uint8Array(await (content as Blob).arrayBuffer())]).toEqual([
+				...new Uint8Array(await new Response(body).arrayBuffer()),
+			]);
+		});
 
 		it("should read untyped bytes that are UTF-8 as the same text, control bytes included", async () => {
-			expect(
-				await parseContent(response(new Uint8Array([0, 1, 195, 169]))),
-			).toBe("\u0000\u0001é");
+			expect(await parseContent(response(new Uint8Array([0, 1, 195, 169])))).toBe(
+				"\u0000\u0001é",
+			);
 		});
 	});
 
@@ -176,9 +150,7 @@ describe("parseContent", () => {
 			form.append("a", "v2");
 			form.append("b", new File(["v3"], "b.txt"));
 
-			const content = (await parseContent(
-				new Response(form),
-			)) as FormData;
+			const content = (await parseContent(new Response(form))) as FormData;
 
 			expect(content).toBeInstanceOf(FormData);
 			expect(content.getAll("a")).toEqual(["v1", "v2"]);
@@ -189,18 +161,15 @@ describe("parseContent", () => {
 			"application/x-www-form-urlencoded",
 			"Application/X-WWW-Form-Urlencoded;charset=utf-8",
 			"application/x-www-form-urlencoded \t; a=b",
-		])(
-			"should read %p as URLSearchParams with repeated keys",
-			async (contentType) => {
-				const content = (await parseContent(
-					response("a=v1&a=v2&b=%20+", contentType),
-				)) as URLSearchParams;
+		])("should read %p as URLSearchParams with repeated keys", async (contentType) => {
+			const content = (await parseContent(
+				response("a=v1&a=v2&b=%20+", contentType),
+			)) as URLSearchParams;
 
-				expect(content).toBeInstanceOf(URLSearchParams);
-				expect(content.getAll("a")).toEqual(["v1", "v2"]);
-				expect(content.get("b")).toBe("  ");
-			},
-		);
+			expect(content).toBeInstanceOf(URLSearchParams);
+			expect(content.getAll("a")).toEqual(["v1", "v2"]);
+			expect(content.get("b")).toBe("  ");
+		});
 	});
 
 	describe("near misses", () => {
@@ -213,9 +182,7 @@ describe("parseContent", () => {
 			"application/xml+json-x",
 			"image/svg+xmlx",
 		])("should read %p as a Blob", async (contentType) => {
-			const content = (await parseContent(
-				response("a=v1", contentType),
-			)) as Blob;
+			const content = (await parseContent(response("a=v1", contentType))) as Blob;
 
 			expect(content).toBeInstanceOf(Blob);
 			expect(await content.text()).toBe("a=v1");
@@ -224,9 +191,9 @@ describe("parseContent", () => {
 
 	describe("implicit content-type", () => {
 		it("should read the implicit type of a URLSearchParams body", async () => {
-			expect(
-				await parseContent(new Response(new URLSearchParams("a=v1"))),
-			).toEqual(new URLSearchParams("a=v1"));
+			expect(await parseContent(new Response(new URLSearchParams("a=v1")))).toEqual(
+				new URLSearchParams("a=v1"),
+			);
 		});
 
 		it("should read the implicit type of a Blob body", async () => {
@@ -255,9 +222,7 @@ describe("parseContent", () => {
 				)) as Blob;
 
 				expect(content).toBeInstanceOf(Blob);
-				expect(new Uint8Array(await content.arrayBuffer())).toEqual(
-					new Uint8Array(BYTES),
-				);
+				expect(new Uint8Array(await content.arrayBuffer())).toEqual(new Uint8Array(BYTES));
 			},
 		);
 	});

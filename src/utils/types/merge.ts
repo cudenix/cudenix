@@ -8,10 +8,7 @@ export type Merge<T extends object, U extends object> = T extends unknown
 				? PropertyName<DeclaredKeys<T>> extends infer Declared
 					? {
 							[
-								K in keyof T as PropertyName<K> extends Exclude<
-									Replaced,
-									symbol
-								>
+								K in keyof T as PropertyName<K> extends Exclude<Replaced, symbol>
 									? never
 									: K
 							]: K extends symbol
@@ -41,15 +38,11 @@ export type Merge<T extends object, U extends object> = T extends unknown
 
 type DeclaredKeys<T> = keyof {
 	// {} extends Record<K, 1> only for index signatures
-	[
-		K in keyof T as NonNullable<unknown> extends Record<K, 1> ? never : K
-	]: T[K];
+	[K in keyof T as NonNullable<unknown> extends Record<K, 1> ? never : K]: T[K];
 };
 
 type OverlappingValues<T, K> = {
-	[P in keyof T]-?: [PropertyName<K> & PropertyName<P>] extends [never]
-		? never
-		: [T[P]];
+	[P in keyof T]-?: [PropertyName<K> & PropertyName<P>] extends [never] ? never : [T[P]];
 }[keyof T] extends infer Values
 	? Values extends [infer Value]
 		? Value

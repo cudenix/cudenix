@@ -41,15 +41,7 @@ const SCANNED = [
 	"text/html,application/xhtml+xml;q=0.9",
 ];
 
-const ENCODINGS = [
-	"br",
-	"gzip",
-	"deflate",
-	"zstd",
-	"identity",
-	"compress",
-	"*",
-];
+const ENCODINGS = ["br", "gzip", "deflate", "zstd", "identity", "compress", "*"];
 
 const METHODS = ["GET", "POST", "OPTIONS"];
 
@@ -77,14 +69,7 @@ const HEADER_VALUES = [
 
 const FRAME_IDS = ["42", "evt-1700000000-abc", "user.created:9", "a\nb"];
 
-const FRAME_EVENTS = [
-	"update",
-	"user.created",
-	"tick",
-	"progress-42",
-	"message.v2",
-	"bad\revent",
-];
+const FRAME_EVENTS = ["update", "user.created", "tick", "progress-42", "message.v2", "bad\revent"];
 
 const STATUS_KEYS = ["200", "201", "204", "400", "404", "422", "500", "6xx"];
 
@@ -454,8 +439,7 @@ const createRandom = (seed: number): Random => {
 const pick = <Item>(random: Random, list: readonly Item[]): Item =>
 	list[Math.floor(random() * list.length)]!;
 
-const integer = (random: Random, limit: number): number =>
-	Math.floor(random() * limit);
+const integer = (random: Random, limit: number): number => Math.floor(random() * limit);
 
 const scenario = (
 	name: string,
@@ -481,10 +465,7 @@ const scenario = (
 	};
 };
 
-const settleLater = async (
-	gate: Promise<void>,
-	value: number,
-): Promise<number> => {
+const settleLater = async (gate: Promise<void>, value: number): Promise<number> => {
 	await gate;
 
 	return value;
@@ -503,9 +484,7 @@ const pendingScenario = (name: string): BenchScenario<unknown> => {
 			// the gate opens on the next batch; the timer only frees the last one
 			setTimeout(resolve, 0);
 
-			return Array.from({ length: BATCH }, (_, index) =>
-				settleLater(promise, index),
-			);
+			return Array.from({ length: BATCH }, (_, index) => settleLater(promise, index));
 		},
 		name,
 	};
@@ -602,59 +581,29 @@ const SCENARIOS: readonly BenchScenario<unknown>[] = [
 
 		return header;
 	}),
-	scenario("switch-order-ident", (random) =>
-		random() < 0.8 ? 15 : 10 + integer(random, 6),
-	),
+	scenario("switch-order-ident", (random) => (random() < 0.8 ? 15 : 10 + integer(random, 6))),
 	scenario("list-has-4", (random) => pick(random, ENCODINGS)),
-	scenario("apply-spread", (random) => [
-		integer(random, 1000),
-		integer(random, 1000),
-	]),
-	scenario("prefer-catch-resolved", (_random, index) =>
-		Promise.resolve(index),
-	),
+	scenario("apply-spread", (random) => [integer(random, 1000), integer(random, 1000)]),
+	scenario("prefer-catch-resolved", (_random, index) => Promise.resolve(index)),
 	pendingScenario("prefer-catch-pending"),
-	scenario("reflect-apply", (random) => [
-		integer(random, 1000),
-		integer(random, 1000),
-	]),
+	scenario("reflect-apply", (random) => [integer(random, 1000), integer(random, 1000)]),
 	scenario("string-raw", (random) => pick(random, COOKIE_NAMES)),
-	scenario("modern-math", (random) => [
-		integer(random, 1000),
-		integer(random, 1000),
-	]),
+	scenario("modern-math", (random) => [integer(random, 1000), integer(random, 1000)]),
 	scenario("number-coercion", (random) => String(integer(random, 1_000_000))),
-	scenario("immediate-mutation", (random, index) => [
-		pick(random, SOURCE_KEYS),
-		index,
-	]),
+	scenario("immediate-mutation", (random, index) => [pick(random, SOURCE_KEYS), index]),
 	scenario("new-array", () => 1024),
 	scenario("code-point", (random) => pick(random, SCANNED)),
-	scenario("self-compare", (random) =>
-		random() < 0.1 ? Number.NaN : integer(random, 1000),
-	),
+	scenario("self-compare", (random) => (random() < 0.1 ? Number.NaN : integer(random, 1000))),
 	scenario("unicode-regexp", (random) => pick(random, CONTENT_TYPES)),
-	scenario("unicode-regexp-header-name", (random) =>
-		pick(random, HEADER_NAMES),
-	),
-	scenario("unicode-regexp-header-value", (random) =>
-		pick(random, HEADER_VALUES),
-	),
+	scenario("unicode-regexp-header-name", (random) => pick(random, HEADER_NAMES)),
+	scenario("unicode-regexp-header-value", (random) => pick(random, HEADER_VALUES)),
 	scenario("unicode-regexp-frame-id", (random) => pick(random, FRAME_IDS)),
-	scenario("unicode-regexp-frame-event", (random) =>
-		pick(random, FRAME_EVENTS),
-	),
+	scenario("unicode-regexp-frame-event", (random) => pick(random, FRAME_EVENTS)),
 	scenario("unicode-regexp-status", (random) => pick(random, STATUS_KEYS)),
-	scenario("unicode-regexp-non-ascii", (random) =>
-		pick(random, NON_ASCII_VALUES),
-	),
+	scenario("unicode-regexp-non-ascii", (random) => pick(random, NON_ASCII_VALUES)),
 	// the media type suffixes of parse-content: 0.976 for json and 0.954 for xml, a tie at 0.95, so they keep the u flag
-	scenario("unicode-regexp-json-suffix", (random) =>
-		pick(random, SUFFIXED_TYPES),
-	),
-	scenario("unicode-regexp-xml-suffix", (random) =>
-		pick(random, SUFFIXED_TYPES),
-	),
+	scenario("unicode-regexp-json-suffix", (random) => pick(random, SUFFIXED_TYPES)),
+	scenario("unicode-regexp-xml-suffix", (random) => pick(random, SUFFIXED_TYPES)),
 	scenario("await-to-then-resolved", (_random, index) =>
 		index % 2 === 0 ? Promise.resolve(index) : index,
 	),
@@ -665,20 +614,14 @@ const SCENARIOS: readonly BenchScenario<unknown>[] = [
 		random() < 0.6 ? "gzip" : pick(random, ENCODINGS),
 	),
 	scenario("callback-reference", (random) => pick(random, REST_VALUES)),
-	scenario("promise-function-async", (_random, index) =>
-		Promise.resolve(index),
-	),
-	scenario("ternary-nullish", (random, index) => ({
-		value: random() < 0.3 ? undefined : index,
-	})),
+	scenario("promise-function-async", (_random, index) => Promise.resolve(index)),
+	scenario("ternary-nullish", (random, index) => ({ value: random() < 0.3 ? undefined : index })),
 	scenario("push-loop", (random) => [
 		Array.from({ length: integer(random, 4) }, (_, i) => i),
 		Array.from({ length: 1 + integer(random, 8) }, (_, i) => i),
 	]),
 	scenario("anchored-media-type", (random) =>
-		random() < 0.2
-			? pick(random, CONTENT_TYPES).toUpperCase()
-			: pick(random, CONTENT_TYPES),
+		random() < 0.2 ? pick(random, CONTENT_TYPES).toUpperCase() : pick(random, CONTENT_TYPES),
 	),
 ];
 
@@ -701,12 +644,7 @@ const restSource = (root: string, arrow: boolean): string => {
 	return source.includes(to) ? source : patch(source, [[from, to]]);
 };
 
-const withRest = (
-	patterns: Patterns,
-	root: string,
-	copy: string,
-	arrow: boolean,
-): Patterns => ({
+const withRest = (patterns: Patterns, root: string, copy: string, arrow: boolean): Patterns => ({
 	...patterns,
 	"callback-reference": instantiate(
 		restSource(root, arrow),
@@ -723,27 +661,16 @@ await runBench<Patterns, unknown>({
 	variants: [
 		{
 			load: (root, copy) =>
-				withRest(
-					instantiate(SOURCES.current, copy) as Patterns,
-					root,
-					copy,
-					false,
-				),
+				withRest(instantiate(SOURCES.current, copy) as Patterns, root, copy, false),
 			name: "current",
 		},
 		{
 			load: (root, copy) =>
-				withRest(
-					instantiate(SOURCES.rewrite, copy) as Patterns,
-					root,
-					copy,
-					true,
-				),
+				withRest(instantiate(SOURCES.rewrite, copy) as Patterns, root, copy, true),
 			name: "rewrite",
 		},
 		{
-			load: (_root, copy) =>
-				instantiate(SOURCES.includes, copy) as Patterns,
+			load: (_root, copy) => instantiate(SOURCES.includes, copy) as Patterns,
 			name: "includes",
 		},
 	],

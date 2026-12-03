@@ -1,10 +1,7 @@
 import type { AnyFail, AnyOk } from "@/core/reply";
 import type { Rebuild } from "@/ecosystem/client/reply";
 import type { Transport } from "@/ecosystem/client/transport";
-import {
-	type EventStreamState,
-	parseEventStream,
-} from "@/utils/sse/parse-event-stream";
+import { type EventStreamState, parseEventStream } from "@/utils/sse/parse-event-stream";
 import type { Jsonify, JsonifyElement } from "@/utils/types/jsonify";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 import type { AnySSEFrame } from "@/utils/types/sse-frame";
@@ -21,22 +18,13 @@ export type ClientSSEFrame<Frame> = Frame extends AnySSEFrame
 		}
 	: never;
 
-export interface ClientSSEReturnFrame<
-	Result,
-	Rejected = UnhandledErrorFrameData,
-> {
-	readonly data:
-		| Rejected
-		| (Result extends AnyFail | AnyOk ? Jsonify<Result> : undefined);
+export interface ClientSSEReturnFrame<Result, Rejected = UnhandledErrorFrameData> {
+	readonly data: Rejected | (Result extends AnyFail | AnyOk ? Jsonify<Result> : undefined);
 	readonly event: "return";
 	readonly id: string;
 }
 
-export type ClientSSEStream<
-	Frame,
-	Result,
-	Rejected = UnhandledErrorFrameData,
-> = AsyncIterable<
+export type ClientSSEStream<Frame, Result, Rejected = UnhandledErrorFrameData> = AsyncIterable<
 	ClientSSEFrame<Frame> | ClientSSEReturnFrame<Result, Rejected>
 >;
 
@@ -138,10 +126,7 @@ const prepareRetry = async (
 	lastEventId: string,
 	owner: StreamOwner | undefined,
 ): Promise<Send> => {
-	const fresh =
-		reconnect.rebuild === undefined
-			? reconnect.init
-			: await reconnect.rebuild();
+	const fresh = reconnect.rebuild === undefined ? reconnect.init : await reconnect.rebuild();
 	const headers = new Headers(fresh.headers);
 
 	if (lastEventId === "") {
@@ -159,9 +144,7 @@ const prepareRetry = async (
 			: {
 					...retried,
 					signal:
-						user === undefined
-							? owner.signal
-							: AbortSignal.any([user, owner.signal]),
+						user === undefined ? owner.signal : AbortSignal.any([user, owner.signal]),
 				},
 	);
 
@@ -211,8 +194,7 @@ export const readEventStream = async function* (
 		lastEventId:
 			reconnect === undefined
 				? ""
-				: (new Headers(reconnect.init.headers).get("last-event-id") ??
-					""),
+				: (new Headers(reconnect.init.headers).get("last-event-id") ?? ""),
 		retry: DEFAULT_RETRY,
 	};
 
@@ -223,11 +205,7 @@ export const readEventStream = async function* (
 		while (true) {
 			try {
 				// oxlint-disable-next-line eslint/no-await-in-loop -- each connection is read to its end before the next one opens
-				for await (const frame of parseEventStream(
-					response.body!,
-					state,
-					signal,
-				)) {
+				for await (const frame of parseEventStream(response.body!, state, signal)) {
 					const data: unknown = JSON.parse(frame.data);
 
 					if (frame.event === RETURN_EVENT) {
@@ -235,12 +213,7 @@ export const readEventStream = async function* (
 
 						yield {
 							data: isUnhandledError(data)
-								? {
-										content: undefined,
-										raw: response,
-										status: 500,
-										success: false,
-									}
+								? { content: undefined, raw: response, status: 500, success: false }
 								: data === null
 									? undefined
 									: data,
@@ -276,12 +249,7 @@ export const readEventStream = async function* (
 				ended = true;
 
 				yield {
-					data: {
-						content,
-						raw: response,
-						status,
-						success: status < 400,
-					},
+					data: { content, raw: response, status, success: status < 400 },
 					event: RETURN_EVENT,
 					id: state.lastEventId,
 				};

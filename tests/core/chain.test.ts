@@ -52,9 +52,7 @@ const timeoutAfterHops = async () => {
 };
 
 const withTimeout = (): AnyModule =>
-	new Module().middleware(async (_, next) =>
-		Promise.race([next(), timeoutAfterHops()]),
-	);
+	new Module().middleware(async (_, next) => Promise.race([next(), timeoutAfterHops()]));
 
 const statuses = (seen: unknown[]): AnyModule =>
 	new Module().middleware(async (context, next) => {
@@ -234,12 +232,8 @@ describe("core/chain", () => {
 					.route("GET", "/b", (context) => ok(context.store.value)),
 			).compile();
 
-			const firstResponse = await first.fetch(
-				new Request("http://localhost/a"),
-			);
-			const secondResponse = await second.fetch(
-				new Request("http://localhost/b"),
-			);
+			const firstResponse = await first.fetch(new Request("http://localhost/a"));
+			const secondResponse = await second.fetch(new Request("http://localhost/b"));
 
 			expect(await firstResponse.text()).toBe("first");
 			expect(await secondResponse.text()).toBe("second");
@@ -266,9 +260,7 @@ describe("core/chain", () => {
 		});
 
 		it("should answer a sync, chainless route without a promise", async () => {
-			const app = new Cudenix(
-				new Module().route("GET", "/a", () => ok("v1")),
-			).compile();
+			const app = new Cudenix(new Module().route("GET", "/a", () => ok("v1"))).compile();
 
 			const first = app.fetch(new Request("http://localhost/a"));
 			const second = app.fetch(new Request("http://localhost/a"));
@@ -343,11 +335,7 @@ describe("core/chain", () => {
 				new Module()
 					.store(() => ({ a: "store" }))
 					.validator({
-						request: {
-							body: schema<{ v: string }>({
-								map: () => ({ v: "valid" }),
-							}),
-						},
+						request: { body: schema<{ v: string }>({ map: () => ({ v: "valid" }) }) },
 					})
 					.middleware(async (_, next) => next())
 					.route("POST", "/a", (context) =>
@@ -432,8 +420,7 @@ describe("core/chain", () => {
 				new Module()
 					// @ts-expect-error
 					.middleware(async (context) => {
-						(context.response as StagedResponse).content =
-							ok("from-middleware");
+						(context.response as StagedResponse).content = ok("from-middleware");
 					})
 					.route("GET", "/a", () => ok("unreachable")),
 			);
@@ -465,11 +452,7 @@ describe("core/chain", () => {
 
 			await using server = serveApp(
 				new Module()
-					.validator({
-						request: {
-							body: schema({ check: () => false, issues: BAD }),
-						},
-					})
+					.validator({ request: { body: schema({ check: () => false, issues: BAD }) } })
 					.route("POST", "/a", () => {
 						ran++;
 
@@ -522,13 +505,7 @@ describe("core/chain", () => {
 
 			await server.fetch("/a");
 
-			expect(order).toEqual([
-				"m1-before",
-				"m2-before",
-				"route",
-				"m2-after",
-				"m1-after",
-			]);
+			expect(order).toEqual(["m1-before", "m2-before", "route", "m2-after", "m1-after"]);
 		});
 
 		it("should validate every key of a multi-slot validator", async () => {
@@ -536,18 +513,12 @@ describe("core/chain", () => {
 				new Module()
 					.validator({
 						request: {
-							body: schema<{ v: string }>({
-								map: () => ({ v: "body" }),
-							}),
-							query: schema<{ v: string }>({
-								map: () => ({ v: "query" }),
-							}),
+							body: schema<{ v: string }>({ map: () => ({ v: "body" }) }),
+							query: schema<{ v: string }>({ map: () => ({ v: "query" }) }),
 						},
 					})
 					.route("POST", "/a", (context) =>
-						ok(
-							`${context.request.body.v}:${context.request.query.v}`,
-						),
+						ok(`${context.request.body.v}:${context.request.query.v}`),
 					),
 			);
 
@@ -561,9 +532,7 @@ describe("core/chain", () => {
 
 	describe("static responses", () => {
 		it("should serve a static, chainless route from a prebuilt clone", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/b", ok("v2")),
-			);
+			await using server = serveApp(new Module().route("GET", "/b", ok("v2")));
 
 			const endpoint = appState(server.app).methods.GET!.endpoints[0]!;
 
@@ -581,9 +550,7 @@ describe("core/chain", () => {
 
 		it("should give each static endpoint its own clone dispatcher", async () => {
 			await using server = serveApp(
-				new Module()
-					.route("GET", "/b", ok("v2"))
-					.route("GET", "/c", ok("v3")),
+				new Module().route("GET", "/b", ok("v2")).route("GET", "/c", ok("v3")),
 			);
 
 			const { endpoints } = appState(server.app).methods.GET!;
@@ -591,9 +558,9 @@ describe("core/chain", () => {
 			const second = endpoints[1]!;
 
 			expect(first.dispatch).not.toBe(second.dispatch);
-			expect(
-				first.dispatch(new Request(server.url("/b")), undefined),
-			).not.toBe(first.response);
+			expect(first.dispatch(new Request(server.url("/b")), undefined)).not.toBe(
+				first.response,
+			);
 
 			const b = await server.fetch("/b");
 			const c = await server.fetch("/c");
@@ -603,9 +570,7 @@ describe("core/chain", () => {
 		});
 
 		it("should serve a static wildcard route from a prebuilt clone", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/b/...rest", ok("v2")),
-			);
+			await using server = serveApp(new Module().route("GET", "/b/...rest", ok("v2")));
 
 			const endpoint = appState(server.app).methods.GET!.endpoints[0]!;
 
@@ -620,9 +585,7 @@ describe("core/chain", () => {
 
 		it("should not prebuild a static route that has chain links", async () => {
 			await using server = serveApp(
-				new Module()
-					.middleware(async (_, next) => next())
-					.route("GET", "/b", ok("v2")),
+				new Module().middleware(async (_, next) => next()).route("GET", "/b", ok("v2")),
 			);
 
 			const endpoint = appState(server.app).methods.GET!.endpoints[0]!;
@@ -662,9 +625,7 @@ describe("core/chain", () => {
 
 		it("should accept a handler that destructures its context", async () => {
 			const app = new Cudenix(
-				new Module().route("GET", "/a", ({ request }) =>
-					ok(request.raw.method),
-				),
+				new Module().route("GET", "/a", ({ request }) => ok(request.raw.method)),
 			).compile();
 
 			const result = await app.fetch(new Request("http://localhost/a"));
@@ -719,26 +680,18 @@ describe("core/chain", () => {
 		it("should read incoming cookies and stage outgoing ones", async () => {
 			const app = new Cudenix(
 				new Module()
-					.validator({
-						request: { cookies: schema<{ incoming?: string }>() },
-					})
+					.validator({ request: { cookies: schema<{ incoming?: string }>() } })
 					.route("GET", "/a", (context) => {
-						const incoming =
-							context.request.cookies.incoming ?? null;
+						const incoming = context.request.cookies.incoming ?? null;
 
-						context.response.cookies.set(
-							"outgoing",
-							incoming ?? "none",
-						);
+						context.response.cookies.set("outgoing", incoming ?? "none");
 
 						return ok(incoming);
 					}),
 			).compile();
 
 			const result = await app.fetch(
-				new Request("http://localhost/a", {
-					headers: { cookie: "incoming=v1" },
-				}),
+				new Request("http://localhost/a", { headers: { cookie: "incoming=v1" } }),
 			);
 
 			expect(await result.text()).toBe("v1");
@@ -782,8 +735,7 @@ describe("core/chain", () => {
 				new Module()
 					// @ts-expect-error
 					.middleware((context) => {
-						(context.response as StagedResponse).content =
-							ok("from-middleware");
+						(context.response as StagedResponse).content = ok("from-middleware");
 					})
 					.route("GET", "/a", () => ok("unreachable")),
 			).compile();
@@ -799,8 +751,7 @@ describe("core/chain", () => {
 					// @ts-expect-error
 					.middleware((context, next) => {
 						void next();
-						(context.response as StagedResponse).content =
-							ok("overridden");
+						(context.response as StagedResponse).content = ok("overridden");
 					})
 					.route("GET", "/a", (context) => {
 						context.response.headers.set("x-value", "v1");
@@ -824,9 +775,7 @@ describe("core/chain", () => {
 				}),
 			).compile();
 
-			const result = await app.fetch(
-				new Request("http://localhost/a/42"),
-			);
+			const result = await app.fetch(new Request("http://localhost/a/42"));
 
 			expect(await result.text()).toBe("42");
 			expect(result.headers.get("x-value")).toBe("v1");
@@ -836,9 +785,7 @@ describe("core/chain", () => {
 	describe("promises", () => {
 		it("should await a Promise returned by a route without an async declaration", async () => {
 			const app = new Cudenix(
-				new Module().route("GET", "/a", (): Promise<Ok<"v1">> =>
-					Promise.resolve(ok("v1")),
-				),
+				new Module().route("GET", "/a", (): Promise<Ok<"v1">> => Promise.resolve(ok("v1"))),
 			).compile();
 
 			const result = await app.fetch(new Request("http://localhost/a"));
@@ -850,12 +797,8 @@ describe("core/chain", () => {
 			const app = new Cudenix(
 				new Module()
 					.middleware((_context, next) => next())
-					.store((): Promise<{ a: string }> =>
-						Promise.resolve({ a: "v1" }),
-					)
-					.validator({
-						request: { query: schema({ async: "resolved" }) },
-					})
+					.store((): Promise<{ a: string }> => Promise.resolve({ a: "v1" }))
+					.validator({ request: { query: schema({ async: "resolved" }) } })
 					.route("GET", "/a", (context) => ok(context.store.a)),
 			).compile();
 
@@ -928,9 +871,7 @@ describe("core/chain", () => {
 			);
 
 			const denied = await server.fetch("/a");
-			const allowed = await server.fetch("/a", {
-				headers: { authorization: "token" },
-			});
+			const allowed = await server.fetch("/a", { headers: { authorization: "token" } });
 			const deniedAgain = await server.fetch("/a");
 
 			expect(denied.status).toBe(401);
@@ -941,13 +882,9 @@ describe("core/chain", () => {
 
 		it("should await a bound async route handler", async () => {
 			// oxlint-disable-next-line eslint/no-extra-bind -- a bound function hides its AsyncFunction constructor, which is what this test covers
-			const handler = (async (): Promise<Ok<"v1">> => ok("v1")).bind(
-				null,
-			);
+			const handler = (async (): Promise<Ok<"v1">> => ok("v1")).bind(null);
 
-			await using server = serveApp(
-				new Module().route("GET", "/a", handler),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", handler));
 
 			const result = await server.fetch("/a");
 
@@ -982,15 +919,9 @@ describe("core/chain", () => {
 			const app = new Cudenix(
 				new Module()
 					.validator({
-						request: {
-							query: schema<{ v: string }>({
-								map: () => ({ v: "sync" }),
-							}),
-						},
+						request: { query: schema<{ v: string }>({ map: () => ({ v: "sync" }) }) },
 					})
-					.route("GET", "/a", (context) =>
-						ok(context.request.query.v),
-					),
+					.route("GET", "/a", (context) => ok(context.request.query.v)),
 			);
 
 			const first = app.fetch(new Request("http://localhost/a"));
@@ -1012,9 +943,7 @@ describe("core/chain", () => {
 							}),
 						},
 					})
-					.route("GET", "/a", (context) =>
-						ok(context.request.query.v),
-					),
+					.route("GET", "/a", (context) => ok(context.request.query.v)),
 			);
 
 			const result = app.fetch(new Request("http://localhost/a"));
@@ -1034,14 +963,10 @@ describe("core/chain", () => {
 							}),
 						},
 					})
-					.route("POST", "/a", (context) =>
-						ok(context.request.body.v),
-					),
+					.route("POST", "/a", (context) => ok(context.request.body.v)),
 			);
 
-			const pending = server.app.fetch(
-				new Request(server.url("/a"), { method: "POST" }),
-			);
+			const pending = server.app.fetch(new Request(server.url("/a"), { method: "POST" }));
 			const served = await server.fetch("/a", { method: "POST" });
 
 			expect(pending).toBeInstanceOf(Promise);
@@ -1055,9 +980,7 @@ describe("core/chain", () => {
 
 	describe("request slots", () => {
 		it("should validate the raw slot in each validator and merge their outputs", async () => {
-			const first = schema<{ step: string }>({
-				map: () => ({ step: "1" }),
-			});
+			const first = schema<{ step: string }>({ map: () => ({ step: "1" }) });
 			const second = schema<{ step: string }>();
 
 			const app = new Cudenix(
@@ -1067,9 +990,7 @@ describe("core/chain", () => {
 					.route("GET", "/a", () => ok("v1")),
 			);
 
-			const result = await app.fetch(
-				new Request("http://localhost/a?value=first"),
-			);
+			const result = await app.fetch(new Request("http://localhost/a?value=first"));
 
 			expect(await result.text()).toBe("v1");
 			expect(first.inputs).toEqual([{ value: "first" }]);
@@ -1079,9 +1000,7 @@ describe("core/chain", () => {
 		it("should hand the raw slot to a later failing validator", async () => {
 			let routes = 0;
 
-			const first = schema<{ step: string }>({
-				map: () => ({ step: "1" }),
-			});
+			const first = schema<{ step: string }>({ map: () => ({ step: "1" }) });
 			const second = schema({ check: () => false, issues: BAD });
 
 			const app = new Cudenix(
@@ -1095,9 +1014,7 @@ describe("core/chain", () => {
 					}),
 			);
 
-			const result = await app.fetch(
-				new Request("http://localhost/a?value=first"),
-			);
+			const result = await app.fetch(new Request("http://localhost/a?value=first"));
 
 			expect(result.status).toBe(422);
 			expect(await result.json()).toEqual({ query: BAD_ISSUES });
@@ -1137,11 +1054,7 @@ describe("core/chain", () => {
 				new Module()
 					.validator({
 						request: {
-							query: schema({
-								async: "suspended",
-								check: () => false,
-								issues: BAD,
-							}),
+							query: schema({ async: "suspended", check: () => false, issues: BAD }),
 						},
 					})
 					.route("GET", "/a", () => {
@@ -1167,11 +1080,7 @@ describe("core/chain", () => {
 				new Module()
 					.validator({
 						request: {
-							query: schema({
-								async: "resolved",
-								check: () => false,
-								issues: BAD,
-							}),
+							query: schema({ async: "resolved", check: () => false, issues: BAD }),
 						},
 					})
 					.route("GET", "/a", () => ok("v1")),
@@ -1181,9 +1090,7 @@ describe("core/chain", () => {
 
 			expect(result).toBeInstanceOf(Response);
 			expect((result as Response).status).toBe(422);
-			expect(await (result as Response).json()).toEqual({
-				query: BAD_ISSUES,
-			});
+			expect(await (result as Response).json()).toEqual({ query: BAD_ISSUES });
 		});
 
 		it("should parse cookies and headers for their validators", async () => {
@@ -1204,10 +1111,7 @@ describe("core/chain", () => {
 
 			expect(await result.text()).toBe("v1");
 			expect(cookies.inputs).toEqual([{ a: "v1", b: "v2" }]);
-			expect(headers.inputs[0]).toMatchObject({
-				cookie: "a=v1; b=v2",
-				"x-test": "yes",
-			});
+			expect(headers.inputs[0]).toMatchObject({ cookie: "a=v1; b=v2", "x-test": "yes" });
 		});
 
 		it("should stream SSE after validation", async () => {
@@ -1221,9 +1125,7 @@ describe("core/chain", () => {
 
 			const result = await server.fetch("/events?v=1");
 
-			expect(await result.text()).toBe(
-				'data: {"v":"1"}\n\nevent: return\ndata: null\n\n',
-			);
+			expect(await result.text()).toBe('data: {"v":"1"}\n\nevent: return\ndata: null\n\n');
 		});
 
 		it("should parse params identically through native and regexp dispatch", async () => {
@@ -1236,9 +1138,7 @@ describe("core/chain", () => {
 			);
 
 			const native = await server.fetch("/users/42");
-			const fallback = await server.app.fetch(
-				new Request(server.url("/users/42")),
-			);
+			const fallback = await server.app.fetch(new Request(server.url("/users/42")));
 
 			expect(await native.text()).toBe("v1");
 			expect(await fallback.text()).toBe("v1");
@@ -1249,20 +1149,15 @@ describe("core/chain", () => {
 			const app = new Cudenix(
 				new Module()
 					.validator({ request: { params: schema() } })
-					.route("GET", "/plain", (context) =>
-						ok(context.request.params),
-					),
+					.route("GET", "/plain", (context) => ok(context.request.params)),
 			).compile();
 
 			const endpoint = appState(app).methods.GET!.endpoints[0]!;
-			const nativeRequest = Object.assign(
-				new Request("http://localhost/plain"),
-				{ params: {} },
-			);
+			const nativeRequest = Object.assign(new Request("http://localhost/plain"), {
+				params: {},
+			});
 			const native = await endpoint.dispatch(nativeRequest, undefined);
-			const fallback = await app.fetch(
-				new Request("http://localhost/plain"),
-			);
+			const fallback = await app.fetch(new Request("http://localhost/plain"));
 
 			expect(await native.json()).toEqual({});
 			expect(await fallback.json()).toEqual({});
@@ -1270,15 +1165,12 @@ describe("core/chain", () => {
 
 		it("should decode params from the match even when the request carries params", async () => {
 			const app = new Cudenix(
-				new Module().route("GET", "/users/:id", (context) =>
-					ok(context.request.params.id),
-				),
+				new Module().route("GET", "/users/:id", (context) => ok(context.request.params.id)),
 			).compile();
 
-			const request = Object.assign(
-				new Request("http://localhost/users/from-url"),
-				{ params: { id: "from-request" } },
-			);
+			const request = Object.assign(new Request("http://localhost/users/from-url"), {
+				params: { id: "from-request" },
+			});
 			const result = await app.fetch(request);
 
 			expect(await result.text()).toBe("from-url");
@@ -1295,25 +1187,15 @@ describe("core/chain", () => {
 					),
 			).compile();
 
-			const namedMissing = await app.fetch(
-				new Request("http://localhost/named"),
-			);
-			const namedPresent = await app.fetch(
-				new Request("http://localhost/named/v1"),
-			);
-			const restMissing = await app.fetch(
-				new Request("http://localhost/rest"),
-			);
-			const restPresent = await app.fetch(
-				new Request("http://localhost/rest/v1/v2"),
-			);
+			const namedMissing = await app.fetch(new Request("http://localhost/named"));
+			const namedPresent = await app.fetch(new Request("http://localhost/named/v1"));
+			const restMissing = await app.fetch(new Request("http://localhost/rest"));
+			const restPresent = await app.fetch(new Request("http://localhost/rest/v1/v2"));
 
 			expect(await namedMissing.json()).toEqual([]);
 			expect(await namedPresent.json()).toEqual([["value", "v1"]]);
 			expect(await restMissing.json()).toEqual([]);
-			expect(await restPresent.json()).toEqual([
-				["values", ["v1", "v2"]],
-			]);
+			expect(await restPresent.json()).toEqual([["values", ["v1", "v2"]]]);
 		});
 
 		it("should read each property of a store result once", async () => {
@@ -1336,9 +1218,7 @@ describe("core/chain", () => {
 					.route("GET", "/a", () => ok("v1")),
 			);
 
-			const result = await app.fetch(
-				new Request("http://localhost/a?v=1"),
-			);
+			const result = await app.fetch(new Request("http://localhost/a?v=1"));
 
 			expect(await result.text()).toBe("v1");
 			expect(reads).toBe(1);
@@ -1360,9 +1240,7 @@ describe("core/chain", () => {
 					}),
 			);
 
-			const result = await app.fetch(
-				new Request("http://localhost/a?v=1"),
-			);
+			const result = await app.fetch(new Request("http://localhost/a?v=1"));
 
 			expect(result.status).toBe(401);
 			expect(query.inputs).toEqual([]);
@@ -1401,9 +1279,7 @@ describe("core/chain", () => {
 			await using server = serveApp(
 				new Module()
 					.validator({ request: { params: schema() } })
-					.route("GET", "/a/:p1", (context) =>
-						ok(context.request.params),
-					),
+					.route("GET", "/a/:p1", (context) => ok(context.request.params)),
 			);
 
 			const result = await server.fetch("/a/1");
@@ -1415,14 +1291,10 @@ describe("core/chain", () => {
 			await using server = serveApp(
 				new Module()
 					.validator({ request: { params: schema() } })
-					.route("GET", "/a/:p1", (context) =>
-						ok(context.request.params),
-					),
+					.route("GET", "/a/:p1", (context) => ok(context.request.params)),
 			);
 
-			const result = await server.app.fetch(
-				new Request(server.url("/a/1")),
-			);
+			const result = await server.app.fetch(new Request(server.url("/a/1")));
 
 			expect(await result.json()).toEqual({ p1: "1" });
 		});
@@ -1432,10 +1304,7 @@ describe("core/chain", () => {
 				new Module()
 					.validator({ request: { body: schema() } })
 					.route("POST", "/a", (context) =>
-						ok(
-							typeof (context.request as Record<string, unknown>)
-								.query,
-						),
+						ok(typeof (context.request as Record<string, unknown>).query),
 					),
 			);
 
@@ -1457,9 +1326,7 @@ describe("core/chain", () => {
 						race.k = k;
 						race.ran = 0;
 
-						const result = await app.fetch(
-							new Request("http://localhost/a"),
-						);
+						const result = await app.fetch(new Request("http://localhost/a"));
 						const { ran } = race;
 
 						expect(result.status).toBe(504);
@@ -1561,25 +1428,20 @@ describe("core/chain", () => {
 				"async deferred content that produces a Response",
 				() => ok(async () => new Response(null, { status: 404 })),
 			],
-		])(
-			"should show a middleware the status and success of %s",
-			async (_, reply) => {
-				const seen: unknown[] = [];
-				const result = await new Cudenix(
-					statuses(seen).route("GET", "/a", reply),
-				).fetch(new Request("http://localhost/a"));
+		])("should show a middleware the status and success of %s", async (_, reply) => {
+			const seen: unknown[] = [];
+			const result = await new Cudenix(statuses(seen).route("GET", "/a", reply)).fetch(
+				new Request("http://localhost/a"),
+			);
 
-				expect(result.status).toBe(404);
-				expect(seen).toEqual([[404, false]]);
-			},
-		);
+			expect(result.status).toBe(404);
+			expect(seen).toEqual([[404, false]]);
+		});
 
 		it("should keep the status of the reply for deferred content that is not a Response", async () => {
 			const seen: unknown[] = [];
 			const result = await new Cudenix(
-				statuses(seen).route("GET", "/a", () =>
-					ok(async () => "made", { status: 201 }),
-				),
+				statuses(seen).route("GET", "/a", () => ok(async () => "made", { status: 201 })),
 			).fetch(new Request("http://localhost/a"));
 
 			expect(result.status).toBe(201);

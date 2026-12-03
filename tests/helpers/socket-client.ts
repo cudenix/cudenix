@@ -13,9 +13,7 @@ export interface SocketClient {
 }
 
 const decode = (data: unknown): unknown =>
-	typeof data === "string"
-		? (JSON.parse(data) as unknown)
-		: new Uint8Array(data as ArrayBuffer);
+	typeof data === "string" ? (JSON.parse(data) as unknown) : new Uint8Array(data as ArrayBuffer);
 
 export const connect = (
 	port: number,

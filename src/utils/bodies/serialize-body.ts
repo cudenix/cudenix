@@ -28,10 +28,7 @@ const appendField = (form: FormData, name: string, value: unknown): void => {
 	form.append(name, value);
 };
 
-const toFormData = (
-	body: Readonly<Record<string, unknown>>,
-	keys: readonly string[],
-): FormData => {
+const toFormData = (body: Readonly<Record<string, unknown>>, keys: readonly string[]): FormData => {
 	const form = new FormData();
 
 	for (let i = 0; i < keys.length; i++) {
@@ -39,9 +36,7 @@ const toFormData = (
 		const value = body[key];
 
 		if (key.endsWith("[]")) {
-			throw new TypeError(
-				`multipart field "${key}" cannot end with "[]"; it marks an array`,
-			);
+			throw new TypeError(`multipart field "${key}" cannot end with "[]"; it marks an array`);
 		}
 
 		if (!Array.isArray(value)) {
@@ -68,10 +63,7 @@ const toFormData = (
 	return form;
 };
 
-export const serializeBody = (
-	body: unknown,
-	headers: Headers,
-): Bun.BodyInit | undefined => {
+export const serializeBody = (body: unknown, headers: Headers): Bun.BodyInit | undefined => {
 	if (body === undefined) {
 		return undefined;
 	}

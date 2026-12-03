@@ -80,12 +80,7 @@ describe("core/listen-routes", () => {
 
 	it("should reject a root wildcard listen route over a compiled route Bun reads as a pattern", () => {
 		expect(() =>
-			joinRoutes(
-				{},
-				{ "/*": new Response("spa") },
-				new Map([["/a:b", ["GET"]]]),
-				fallback,
-			),
+			joinRoutes({}, { "/*": new Response("spa") }, new Map([["/a:b", ["GET"]]]), fallback),
 		).toThrow(
 			'listen routes cannot cover the compiled route "/a:b": Bun reads its segment "a:b" as a pattern',
 		);

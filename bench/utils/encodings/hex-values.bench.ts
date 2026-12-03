@@ -10,10 +10,7 @@ type Decoder = (value: string) => string;
 
 type Subject = (name: string) => Decoder;
 
-const FILES = [
-	"src/utils/encodings/hex-values.ts",
-	"src/utils/encodings/percent-decode.ts",
-];
+const FILES = ["src/utils/encodings/hex-values.ts", "src/utils/encodings/percent-decode.ts"];
 
 const LOOKUP = /HEX_VALUES\[(?<code>[^\]]+)\]/gu;
 
@@ -36,36 +33,22 @@ const decoder = (name: string, helper?: string): BenchVariant<Subject> => ({
 	load: (root, copy) => {
 		const source = sourceOf(root, FILES, "percentDecode");
 
-		return instancesOf(
-			helper === undefined ? source : withHelper(source, helper),
-			copy,
-		);
+		return instancesOf(helper === undefined ? source : withHelper(source, helper), copy);
 	},
 	name,
 });
 
 const cycle = (values: readonly string[]): BenchScenario<string>["inputs"] => {
-	const list = Array.from(
-		{ length: 256 },
-		(_, i) => values[i % values.length]!,
-	);
+	const list = Array.from({ length: 256 }, (_, i) => values[i % values.length]!);
 
 	return () => list;
 };
 
 await runBench<Subject, string>({
 	scenarios: [
+		{ inputs: cycle(["hello%20world", "a%2Fb", "50%25", "x%3Dy"]), name: "one ascii escape" },
 		{
-			inputs: cycle(["hello%20world", "a%2Fb", "50%25", "x%3Dy"]),
-			name: "one ascii escape",
-		},
-		{
-			inputs: cycle([
-				"Jos%C3%A9",
-				"Nu%C3%B1ez",
-				"caf%C3%A9",
-				"%C3%A9t%C3%A9",
-			]),
+			inputs: cycle(["Jos%C3%A9", "Nu%C3%B1ez", "caf%C3%A9", "%C3%A9t%C3%A9"]),
 			name: "short non-ascii",
 		},
 		{
@@ -75,10 +58,7 @@ await runBench<Subject, string>({
 			]),
 			name: "long mixed",
 		},
-		{
-			inputs: cycle(["100%zz", "50%", "%C0%80abc", "%ED%A0%80"]),
-			name: "malformed",
-		},
+		{ inputs: cycle(["100%zz", "50%", "%C0%80abc", "%ED%A0%80"]), name: "malformed" },
 	],
 	target: (create, scenario) => create(scenario.name),
 	title: "HEX_VALUES lookup inside percentDecode",

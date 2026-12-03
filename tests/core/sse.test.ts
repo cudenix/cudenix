@@ -1,13 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, mock, spyOn } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter, on } from "node:events";
 import { rmSync } from "node:fs";
@@ -110,20 +101,16 @@ const closesWhenIdle = async (
 const inMemory = (module: AnyModule): Fetch => {
 	const app = new Cudenix(module);
 
-	return async (path, init) =>
-		app.fetch(new Request(`http://localhost${path}`, init));
+	return async (path, init) => app.fetch(new Request(`http://localhost${path}`, init));
 };
 
-const decode = (result: {
-	done?: boolean | undefined;
-	value?: Uint8Array | undefined;
-}): string => (result.done === true ? "<done>" : DECODER.decode(result.value));
+const decode = (result: { done?: boolean | undefined; value?: Uint8Array | undefined }): string =>
+	result.done === true ? "<done>" : DECODER.decode(result.value);
 
 const encode = (text: string): Uint8Array => ENCODER.encode(text);
 
-const passThrough = (
-	value: AnyFail | AnyOk | void,
-): AnyFail | AnyOk | undefined => value as AnyFail | AnyOk | undefined;
+const passThrough = (value: AnyFail | AnyOk | void): AnyFail | AnyOk | undefined =>
+	value as AnyFail | AnyOk | undefined;
 
 const leading = (iterator: SSEGenerator): SSEGenerator =>
 	(async function* () {
@@ -173,10 +160,7 @@ const idle = (gate: Promise<void>): SSEGenerator<AnySSEFrame, void> =>
 		yield { data: 2 };
 	})();
 
-const twoFrames = async function* (): SSEGenerator<
-	{ data: string },
-	undefined
-> {
+const twoFrames = async function* (): SSEGenerator<{ data: string }, undefined> {
 	yield { data: "v1" };
 	yield { data: "v2" };
 };
@@ -207,10 +191,7 @@ const zero = (request: Request, server: Bun.Server<unknown>): Response => {
 	return new Response("ok");
 };
 
-const serve = <const Routes extends AnyModule>(
-	mode: "app" | "url",
-	module: Routes,
-) => {
+const serve = <const Routes extends AnyModule>(mode: "app" | "url", module: Routes) => {
 	const app = new Cudenix(module);
 	const unix = socketPath();
 
@@ -219,10 +200,7 @@ const serve = <const Routes extends AnyModule>(
 	}
 
 	return {
-		api:
-			mode === "url"
-				? client<typeof app>("http://localhost", { unix })
-				: client(app),
+		api: mode === "url" ? client<typeof app>("http://localhost", { unix }) : client(app),
 		async [Symbol.asyncDispose](): Promise<void> {
 			await app.server?.stop(true);
 			rmSync(unix, { force: true });
@@ -266,10 +244,7 @@ const windowed = (module: AnyModule) => {
 	return {
 		fetch: (path: `/${string}`, method = "GET", signal?: AbortSignal) =>
 			app.fetch(
-				new Request(`http://localhost${path}`, {
-					method,
-					signal: signal ?? null,
-				}),
+				new Request(`http://localhost${path}`, { method, signal: signal ?? null }),
 				server,
 			),
 		[Symbol.dispose](): void {
@@ -326,14 +301,12 @@ describe("core/sse", () => {
 	});
 
 	it("should build no encoder, ticker table, or opening set at import, leaving only the shared keep-alive ticker to an app that never streams", () => {
-		expect(
-			builtAtImport("src/core/sse.ts", [
-				"Map",
-				"Set",
-				"TextEncoder",
-				"WeakMap",
-			]),
-		).toEqual({ Map: 0, Set: 1, TextEncoder: 0, WeakMap: 0 });
+		expect(builtAtImport("src/core/sse.ts", ["Map", "Set", "TextEncoder", "WeakMap"])).toEqual({
+			Map: 0,
+			Set: 1,
+			TextEncoder: 0,
+			WeakMap: 0,
+		});
 	});
 
 	it("should open the window of the first stream of a process when it is an in-memory one that waits", async () => {
@@ -370,11 +343,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		]);
 
 		expect([code, logged]).toEqual([0, ""]);
-		expect(JSON.parse(output)).toEqual([
-			":\n\n",
-			`data: 1\n\n${RETURN_NULL}`,
-			2,
-		]);
+		expect(JSON.parse(output)).toEqual([":\n\n", `data: 1\n\n${RETURN_NULL}`, 2]);
 	});
 
 	describe("response shape", () => {
@@ -386,9 +355,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			)("/a");
 
 			expect(result.status).toBe(200);
-			expect(result.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
+			expect(result.headers.get("content-type")).toBe("text/event-stream");
 			expect(result.headers.get("cache-control")).toBe("no-cache");
 			expect(result.headers.get("connection")).toBeNull();
 			expect(await result.text()).toBe(`data: 1\n\n${RETURN_NULL}`);
@@ -404,9 +371,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			const result = await server.fetch("/a");
 
 			expect(result.status).toBe(200);
-			expect(result.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
+			expect(result.headers.get("content-type")).toBe("text/event-stream");
 			expect(result.headers.get("cache-control")).toBe("no-cache");
 			expect(await result.text()).toBe(`data: 1\n\n${RETURN_NULL}`);
 		});
@@ -442,26 +407,19 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			)("/a");
 
 			expect(result.headers.get("x-accel-buffering")).toBe("no");
-			expect(result.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
+			expect(result.headers.get("content-type")).toBe("text/event-stream");
 		});
 
 		it("should keep a content-type staged before the first yield", async () => {
 			const result = await inMemory(
 				new Module().sse("GET", "/a", async function* ({ response }) {
-					response.headers.set(
-						"content-type",
-						"text/event-stream;charset=utf-8",
-					);
+					response.headers.set("content-type", "text/event-stream;charset=utf-8");
 
 					yield { data: 1 };
 				}),
 			)("/a");
 
-			expect(result.headers.get("content-type")).toBe(
-				"text/event-stream;charset=utf-8",
-			);
+			expect(result.headers.get("content-type")).toBe("text/event-stream;charset=utf-8");
 		});
 	});
 
@@ -519,22 +477,19 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 						return 5;
 					}),
 			],
-		] as const)(
-			"should resolve %s deferred content of the return value",
-			async (_, reply) => {
-				const result = await inMemory(
-					new Module().sse("GET", "/a", async function* () {
-						yield { data: 1 };
+		] as const)("should resolve %s deferred content of the return value", async (_, reply) => {
+			const result = await inMemory(
+				new Module().sse("GET", "/a", async function* () {
+					yield { data: 1 };
 
-						return reply();
-					}),
-				)("/a");
+					return reply();
+				}),
+			)("/a");
 
-				expect(await result.text()).toBe(
-					'data: 1\n\nevent: return\ndata: {"content":5,"status":200,"success":true}\n\n',
-				);
-			},
-		);
+			expect(await result.text()).toBe(
+				'data: 1\n\nevent: return\ndata: {"content":5,"status":200,"success":true}\n\n',
+			);
+		});
 
 		it("should open a stream with only the return frame for an ok returned before the first yield", async () => {
 			const result = await inMemory(
@@ -548,9 +503,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			)("/a");
 
 			expect(result.status).toBe(200);
-			expect(result.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
+			expect(result.headers.get("content-type")).toBe("text/event-stream");
 			expect(await result.text()).toBe(
 				'event: return\ndata: {"content":{"snapshot":[1,2]},"status":200,"success":true}\n\n',
 			);
@@ -584,16 +537,8 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			}
 
 			expect(frames).toEqual([
-				{
-					data: String.raw`"a\n\nevent: x\ndata: 1"`,
-					event: "message",
-					id: "1event: y",
-				},
-				{
-					data: String.raw`"b\r\nretry: 1"`,
-					event: "t",
-					id: "1event: y",
-				},
+				{ data: String.raw`"a\n\nevent: x\ndata: 1"`, event: "message", id: "1event: y" },
+				{ data: String.raw`"b\r\nretry: 1"`, event: "t", id: "1event: y" },
 				{ data: "null", event: "return", id: "1event: y" },
 			]);
 			expect(state.retry).toBe(3000);
@@ -602,31 +547,19 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 	describe("before the first yield", () => {
 		it("should answer a fail returned before the first yield as a typed HTTP reply in memory and over the network", async () => {
-			const module = new Module().sse(
-				"GET",
-				"/a",
-				async function* ({ request }) {
-					if (request.raw.headers.get("authorization") === null) {
-						return fail(
-							{ reason: "unauthorized" },
-							{ status: 401 },
-						);
-					}
+			const module = new Module().sse("GET", "/a", async function* ({ request }) {
+				if (request.raw.headers.get("authorization") === null) {
+					return fail({ reason: "unauthorized" }, { status: 401 });
+				}
 
-					yield { data: 1 };
-				},
-			);
+				yield { data: 1 };
+			});
 
 			await using server = serveApp(module);
 
-			for (const result of [
-				await inMemory(module)("/a"),
-				await server.fetch("/a"),
-			]) {
+			for (const result of [await inMemory(module)("/a"), await server.fetch("/a")]) {
 				expect(result.status).toBe(401);
-				expect(result.headers.get("content-type")).toStartWith(
-					"application/json",
-				);
+				expect(result.headers.get("content-type")).toStartWith("application/json");
 				expect(await result.json()).toEqual({ reason: "unauthorized" });
 			}
 		});
@@ -645,11 +578,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 					},
 					{
 						validator: {
-							response: {
-								404: schema({
-									map: (value: string) => `${value}!`,
-								}),
-							},
+							response: { 404: schema({ map: (value: string) => `${value}!` }) },
 						},
 					},
 				),
@@ -664,21 +593,17 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			let cleaned = 0;
 
 			const result = await inMemory(
-				withBoundary(new Module(), caught).sse(
-					"GET",
-					"/a",
-					async function* ({ request }) {
-						try {
-							if (request.raw.method === "GET") {
-								throw THROWN;
-							}
-
-							yield { data: 1 };
-						} finally {
-							cleaned++;
+				withBoundary(new Module(), caught).sse("GET", "/a", async function* ({ request }) {
+					try {
+						if (request.raw.method === "GET") {
+							throw THROWN;
 						}
-					},
-				),
+
+						yield { data: 1 };
+					} finally {
+						cleaned++;
+					}
+				}),
 			)("/a");
 
 			expect(result.status).toBe(500);
@@ -707,17 +632,9 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 		it.each([
 			["a bigint", { data: 1n }, TypeError],
-			[
-				"the reserved return event",
-				{ data: 1, event: "return" },
-				TypeError,
-			],
+			["the reserved return event", { data: 1, event: "return" }, TypeError],
 			["an empty event", { data: 1, event: "" }, TypeError],
-			[
-				"an event with a line break",
-				{ data: 1, event: "t\n\ndata: z" },
-				TypeError,
-			],
+			["an event with a line break", { data: 1, event: "t\n\ndata: z" }, TypeError],
 		] as const)(
 			"should hand a first frame with %s to the boundary and run the finally",
 			async (_, frame, kind) => {
@@ -726,18 +643,14 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 				const result = await inMemory(
 					// @ts-expect-error
-					withBoundary(new Module(), caught).sse(
-						"GET",
-						"/a",
-						async function* () {
-							try {
-								yield frame;
-								yield { data: "unreached" };
-							} finally {
-								cleaned++;
-							}
-						},
-					),
+					withBoundary(new Module(), caught).sse("GET", "/a", async function* () {
+						try {
+							yield frame;
+							yield { data: "unreached" };
+						} finally {
+							cleaned++;
+						}
+					}),
 				)("/a");
 
 				expect(result.status).toBe(500);
@@ -873,13 +786,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 								cleaned.resolve();
 							}
 						},
-						{
-							validator: {
-								response: {
-									200: schema({ check: () => false }),
-								},
-							},
-						},
+						{ validator: { response: { 200: schema({ check: () => false }) } } },
 					),
 			],
 			[
@@ -945,9 +852,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				const result = await inMemory(build())("/a");
 
 				expect(result.status).toBe(200);
-				expect(await result.text()).toBe(
-					`data: 1\n\ndata: 2\n\n${FAILED}`,
-				);
+				expect(await result.text()).toBe(`data: 1\n\ndata: 2\n\n${FAILED}`);
 				await cleaned.promise;
 				expect(errors).toHaveBeenCalledTimes(1);
 			},
@@ -961,9 +866,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				const result = await server.fetch("/a");
 
 				expect(result.status).toBe(200);
-				expect(await result.text()).toBe(
-					`data: 1\n\ndata: 2\n\n${FAILED}`,
-				);
+				expect(await result.text()).toBe(`data: 1\n\ndata: 2\n\n${FAILED}`);
 				await cleaned.promise;
 				expect(errors).toHaveBeenCalledTimes(1);
 			},
@@ -994,45 +897,42 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		it.each([
 			["drop a pending next that yields", false],
 			["log a pending next that throws", true],
-		] as const)(
-			"should %s after the body is cancelled",
-			async (_, throws) => {
-				const gate = Promise.withResolvers<void>();
-				const cleaned = Promise.withResolvers<void>();
+		] as const)("should %s after the body is cancelled", async (_, throws) => {
+			const gate = Promise.withResolvers<void>();
+			const cleaned = Promise.withResolvers<void>();
 
-				const result = await inMemory(
-					new Module().sse("GET", "/a", async function* () {
-						try {
-							yield { data: 1 };
+			const result = await inMemory(
+				new Module().sse("GET", "/a", async function* () {
+					try {
+						yield { data: 1 };
 
-							await gate.promise;
+						await gate.promise;
 
-							if (throws) {
-								throw THROWN;
-							}
-
-							yield { data: 2 };
-						} finally {
-							cleaned.resolve();
+						if (throws) {
+							throw THROWN;
 						}
-					}),
-				)("/a");
-				const reader = result.body!.getReader();
 
-				expect(decode(await reader.read())).toBe("data: 1\n\n");
+						yield { data: 2 };
+					} finally {
+						cleaned.resolve();
+					}
+				}),
+			)("/a");
+			const reader = result.body!.getReader();
 
-				const pending = reader.read();
-				const cancelled = reader.cancel();
+			expect(decode(await reader.read())).toBe("data: 1\n\n");
 
-				gate.resolve();
+			const pending = reader.read();
+			const cancelled = reader.cancel();
 
-				await cancelled;
-				await cleaned.promise;
+			gate.resolve();
 
-				expect(decode(await pending)).toBe("<done>");
-				expect(errors.mock.calls).toEqual(throws ? [[THROWN]] : []);
-			},
-		);
+			await cancelled;
+			await cleaned.promise;
+
+			expect(decode(await pending)).toBe("<done>");
+			expect(errors.mock.calls).toEqual(throws ? [[THROWN]] : []);
+		});
 
 		it("should ignore a return value still settling when the body is cancelled", async () => {
 			const gate = Promise.withResolvers<void>();
@@ -1178,9 +1078,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			);
 
 			const controller = new AbortController();
-			const result = await server.fetch("/a", {
-				signal: controller.signal,
-			});
+			const result = await server.fetch("/a", { signal: controller.signal });
 
 			await result.body!.getReader().read();
 
@@ -1197,21 +1095,17 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			async (mode) => {
 				const bus = new EventEmitter();
 				const cleaned = Promise.withResolvers<void>();
-				const module = new Module().sse(
-					"GET",
-					"/bus",
-					async function* ({ request }) {
-						try {
-							for await (const [n] of on(bus, "n", {
-								signal: request.raw.signal,
-							}) as AsyncIterableIterator<[number]>) {
-								yield { data: n };
-							}
-						} finally {
-							cleaned.resolve();
+				const module = new Module().sse("GET", "/bus", async function* ({ request }) {
+					try {
+						for await (const [n] of on(bus, "n", {
+							signal: request.raw.signal,
+						}) as AsyncIterableIterator<[number]>) {
+							yield { data: n };
 						}
-					},
-				);
+					} finally {
+						cleaned.resolve();
+					}
+				});
 				const timer = setInterval(() => {
 					bus.emit("n", 1);
 				}, 2);
@@ -1223,11 +1117,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 					let frames = 0;
 
 					for await (const frame of reply.content as AsyncIterable<unknown>) {
-						expect(frame).toEqual({
-							data: 1,
-							event: "message",
-							id: "",
-						});
+						expect(frame).toEqual({ data: 1, event: "message", id: "" });
 
 						frames++;
 
@@ -1271,10 +1161,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 		it.each([
 			["its reason", (signal: AbortSignal): unknown => signal.reason],
-			[
-				"an AbortError",
-				(): unknown => new DOMException("gone", "AbortError"),
-			],
+			["an AbortError", (): unknown => new DOMException("gone", "AbortError")],
 		])(
 			"should end without a frame or a log when the generator throws %s of the aborted request",
 			async (_, reason) => {
@@ -1416,9 +1303,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 					served,
 				);
 
-				expect(await new Response(body).text()).toBe(
-					`data: 1\n\n${FAILED}`,
-				);
+				expect(await new Response(body).text()).toBe(`data: 1\n\n${FAILED}`);
 				expect(unwatch.mock.calls).toEqual([[lastTick()]]);
 				expect(release).toHaveBeenCalledTimes(1);
 				expect(errors.mock.calls).toEqual([[THROWN]]);
@@ -1616,8 +1501,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			it("should not write a comment after the interval that opened it", async () => {
 				const begun = Promise.withResolvers<void>();
 				const second = Promise.withResolvers<void>();
-				const placed =
-					Promise.withResolvers<ReadableStream<Uint8Array>>();
+				const placed = Promise.withResolvers<ReadableStream<Uint8Array>>();
 
 				void serveStream(
 					leading(idle(second.promise)),
@@ -1679,9 +1563,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				keepAliveTick();
 				third.resolve();
 
-				expect(await text).toBe(
-					`data: 1\n\ndata: 2\n\n:\n\ndata: 3\n\n${RETURN_NULL}`,
-				);
+				expect(await text).toBe(`data: 1\n\ndata: 2\n\n:\n\ndata: 3\n\n${RETURN_NULL}`);
 			});
 		});
 	});
@@ -1744,8 +1626,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		const served = async (
 			target: `/${string}`,
 			registered: number | undefined,
-			read: (result: Response) => Promise<unknown> = async (result) =>
-				result.text(),
+			read: (result: Response) => Promise<unknown> = async (result) => result.text(),
 		): Promise<number[]> => {
 			const { server, timeouts } = fakeServer();
 
@@ -1808,10 +1689,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		});
 
 		it("should restore Bun's default for a server that listen did not create", async () => {
-			expect(await served("/finished", undefined)).toEqual([
-				0,
-				BUN_IDLE_TIMEOUT,
-			]);
+			expect(await served("/finished", undefined)).toEqual([0, BUN_IDLE_TIMEOUT]);
 		});
 
 		it("should time out the request the server handed even after a middleware replaces request.raw", async () => {
@@ -1876,15 +1754,9 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		it("should pick and cache one shared ticker per server from its transport and idle timeout", () => {
 			const tcp = { port: 4321 } as unknown as Bun.Server<unknown>;
 			const unix = { port: undefined } as unknown as Bun.Server<unknown>;
-			const sameTimeout = {
-				port: undefined,
-			} as unknown as Bun.Server<unknown>;
-			const unregistered = {
-				port: undefined,
-			} as unknown as Bun.Server<unknown>;
-			const disabled = {
-				port: undefined,
-			} as unknown as Bun.Server<unknown>;
+			const sameTimeout = { port: undefined } as unknown as Bun.Server<unknown>;
+			const unregistered = { port: undefined } as unknown as Bun.Server<unknown>;
+			const disabled = { port: undefined } as unknown as Bun.Server<unknown>;
 
 			LISTEN_SERVERS.set(tcp, 5);
 			LISTEN_SERVERS.set(unix, 5);
@@ -1931,10 +1803,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 			IN_MEMORY_REQUESTS.add(request);
 
-			const result = await new Cudenix(IDLE_ROUTES).fetch(
-				request,
-				server,
-			);
+			const result = await new Cudenix(IDLE_ROUTES).fetch(request, server);
 
 			expect(await result.text()).toBe(`data: 1\n\n${RETURN_NULL}`);
 			expect(timeouts).toEqual([]);
@@ -1977,21 +1846,15 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 					unix: busyUnix,
 				} as unknown as Parameters<typeof Bun.serve>[0]);
 				const app = new Cudenix(
-					new Module()
-						.use(IDLE_ROUTES)
-						.sse("GET", "/silent", async function* () {
-							yield { data: 1 };
+					new Module().use(IDLE_ROUTES).sse("GET", "/silent", async function* () {
+						yield { data: 1 };
 
-							await Bun.sleep(6000);
+						await Bun.sleep(6000);
 
-							yield { data: 2 };
-						}),
+						yield { data: 2 };
+					}),
 				);
-				const { port } = app.listen({
-					hostname: "127.0.0.1",
-					idleTimeout: 1,
-					port: 0,
-				});
+				const { port } = app.listen({ hostname: "127.0.0.1", idleTimeout: 1, port: 0 });
 				const quiet = new Cudenix(
 					new Module()
 						.sse("GET", "/quiet", async function* () {
@@ -2011,47 +1874,35 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				quiet.listen({ idleTimeout: 5, unix: quietUnix });
 
 				try {
-					const [cut, kept, late, silent, held, ignored, ...ended] =
-						await Promise.all([
-							(async (): Promise<string> => {
-								try {
-									const result = await fetch(
-										"http://localhost/",
-										{ unix: busyUnix } as RequestInit,
-									);
+					const [cut, kept, late, silent, held, ignored, ...ended] = await Promise.all([
+						(async (): Promise<string> => {
+							try {
+								const result = await fetch("http://localhost/", {
+									unix: busyUnix,
+								} as RequestInit);
 
-									await result.text();
+								await result.text();
 
-									return "complete";
-								} catch {
-									return "cut";
-								}
-							})(),
-							fetch("http://localhost/quiet", {
-								unix: quietUnix,
-							} as RequestInit).then(async (result) =>
-								result.text(),
-							),
-							fetch("http://localhost/late", {
-								unix: quietUnix,
-							} as RequestInit).then(async (result) =>
-								result.text(),
-							),
-							fetch(`http://127.0.0.1:${port}/silent`).then(
-								async (result) => result.text(),
-							),
-							closesWhenIdle({ port: bare.port! }, "/", WITHIN),
-							closesWhenIdle({ unix }, "/", WITHIN),
-							...[
-								"/early",
-								"/empty",
-								"/throws",
-								"/finished",
-								"/broken",
-							].map(async (target) =>
-								closesWhenIdle({ port: port! }, target, WITHIN),
-							),
-						]);
+								return "complete";
+							} catch {
+								return "cut";
+							}
+						})(),
+						fetch("http://localhost/quiet", { unix: quietUnix } as RequestInit).then(
+							async (result) => result.text(),
+						),
+						fetch("http://localhost/late", { unix: quietUnix } as RequestInit).then(
+							async (result) => result.text(),
+						),
+						fetch(`http://127.0.0.1:${port}/silent`).then(async (result) =>
+							result.text(),
+						),
+						closesWhenIdle({ port: bare.port! }, "/", WITHIN),
+						closesWhenIdle({ unix }, "/", WITHIN),
+						...["/early", "/empty", "/throws", "/finished", "/broken"].map(
+							async (target) => closesWhenIdle({ port: port! }, target, WITHIN),
+						),
+					]);
 
 					expect(cut).toBe("cut");
 					expect(kept).toStartWith("data: 1\n\n:\n\n");
@@ -2119,19 +1970,13 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 				let text = "";
 
-				for (
-					let chunk = await reader.read();
-					!chunk.done;
-					chunk = await reader.read()
-				) {
+				for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
 					text += decode(chunk);
 				}
 
 				expect(text).toBe(rest);
 				expect(served.watch).toHaveBeenCalledTimes(1);
-				expect(served.unwatch.mock.calls).toEqual([
-					[served.watch.mock.calls[0]![0]],
-				]);
+				expect(served.unwatch.mock.calls).toEqual([[served.watch.mock.calls[0]![0]]]);
 				expect(served.timeouts).toEqual([0, BUN_IDLE_TIMEOUT]);
 				expect(errors).toHaveBeenCalledTimes(logged);
 			},
@@ -2145,9 +1990,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			async (_, path, status) => {
 				const gate = Promise.withResolvers<void>();
 
-				using served = windowed(
-					withBoundary(new Module()).use(gated(gate.promise)),
-				);
+				using served = windowed(withBoundary(new Module()).use(gated(gate.promise)));
 
 				const pending = served.fetch(path);
 
@@ -2157,13 +2000,9 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				const result = await pending;
 
 				expect(result.status).toBe(status);
-				expect(result.headers.get("content-type")).not.toBe(
-					"text/event-stream",
-				);
+				expect(result.headers.get("content-type")).not.toBe("text/event-stream");
 				expect(served.watch).toHaveBeenCalledTimes(1);
-				expect(served.unwatch.mock.calls).toEqual([
-					[served.watch.mock.calls[0]![0]],
-				]);
+				expect(served.unwatch.mock.calls).toEqual([[served.watch.mock.calls[0]![0]]]);
 				expect(served.timeouts).toEqual([0, BUN_IDLE_TIMEOUT]);
 			},
 		);
@@ -2178,26 +2017,20 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			async (_, deferred, waits) => {
 				const caught: unknown[] = [];
 				const app = new Cudenix(
-					withBoundary(new Module(), caught).sse(
-						"GET",
-						"/a",
-						async function* () {
-							if (waits) {
-								await Bun.sleep(0);
-							}
+					withBoundary(new Module(), caught).sse("GET", "/a", async function* () {
+						if (waits) {
+							await Bun.sleep(0);
+						}
 
-							if (THROWN instanceof Error) {
-								return fail(deferred);
-							}
+						if (THROWN instanceof Error) {
+							return fail(deferred);
+						}
 
-							yield { data: 1 };
-						},
-					),
+						yield { data: 1 };
+					}),
 				);
 
-				const result = await app.fetch(
-					new Request("http://localhost/a"),
-				);
+				const result = await app.fetch(new Request("http://localhost/a"));
 
 				expect(result.status).toBe(500);
 				expect(caught).toEqual([THROWN]);
@@ -2208,28 +2041,22 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			const caught: unknown[] = [];
 
 			using served = windowed(
-				withBoundary(new Module(), caught).sse(
-					"GET",
-					"/a",
-					async function* () {
-						if (THROWN instanceof Error) {
-							return fail(() => {
-								throw THROWN;
-							});
-						}
+				withBoundary(new Module(), caught).sse("GET", "/a", async function* () {
+					if (THROWN instanceof Error) {
+						return fail(() => {
+							throw THROWN;
+						});
+					}
 
-						yield { data: 1 };
-					},
-				),
+					yield { data: 1 };
+				}),
 			);
 
 			const result = await served.fetch("/a");
 
 			expect(result.status).toBe(500);
 			expect(caught).toEqual([THROWN]);
-			expect(served.unwatch.mock.calls).toEqual([
-				[served.watch.mock.calls[0]![0]],
-			]);
+			expect(served.unwatch.mock.calls).toEqual([[served.watch.mock.calls[0]![0]]]);
 			expect(served.timeouts).toEqual([0, BUN_IDLE_TIMEOUT]);
 		});
 
@@ -2279,18 +2106,12 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 				let text = "";
 
-				for (
-					let chunk = await reader.read();
-					!chunk.done;
-					chunk = await reader.read()
-				) {
+				for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
 					text += decode(chunk);
 				}
 
 				await settleMicrotasks();
-				expect(text).toBe(
-					`data: 1\n\ndata: 2\n\ndata: 3\n\n${RETURN_NULL}`,
-				);
+				expect(text).toBe(`data: 1\n\ndata: 2\n\ndata: 3\n\n${RETURN_NULL}`);
 				expect(cleaned).toBe(1);
 				expect(errors).not.toHaveBeenCalled();
 			},
@@ -2413,21 +2234,14 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		});
 
 		it.each([
-			[
-				"/fail",
-				'event: return\ndata: {"content":"denied","status":401,"success":false}\n\n',
-			],
+			["/fail", 'event: return\ndata: {"content":"denied","status":401,"success":false}\n\n'],
 			["/frame", `data: 1\n\n${RETURN_NULL}`],
 		] as const)(
 			"should open an in-memory stream to %s with a comment on the second tick of the shared ticker, as a served one",
 			async (path, rest) => {
 				const gate = Promise.withResolvers<void>();
-				const watch = spyOn(keepAlive, "watch").mockReturnValue(
-					undefined,
-				);
-				const unwatch = spyOn(keepAlive, "unwatch").mockReturnValue(
-					undefined,
-				);
+				const watch = spyOn(keepAlive, "watch").mockReturnValue(undefined);
+				const unwatch = spyOn(keepAlive, "unwatch").mockReturnValue(undefined);
 
 				try {
 					const { server, timeouts } = fakeServer();
@@ -2437,9 +2251,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 					const app = new Cudenix(gated(gate.promise));
 					const pending = [
-						Promise.resolve(
-							app.fetch(new Request(`http://localhost${path}`)),
-						),
+						Promise.resolve(app.fetch(new Request(`http://localhost${path}`))),
 						Promise.resolve(app.fetch(marked, server)),
 					];
 
@@ -2524,9 +2336,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 								yield { data: 1 };
 							}),
 					);
-					const result = await app.fetch(
-						new Request(`http://localhost${path}`),
-					);
+					const result = await app.fetch(new Request(`http://localhost${path}`));
 
 					await settleMicrotasks();
 					expect(result.status).toBe(status);
@@ -2566,11 +2376,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				watch.mockClear();
 				unwatch.mockClear();
 
-				for (
-					let i = 0;
-					i < 100 && Bun.peek.status(collected.promise) === "pending";
-					i++
-				) {
+				for (let i = 0; i < 100 && Bun.peek.status(collected.promise) === "pending"; i++) {
 					Bun.gc(true);
 					await Promise.race([collected.promise, Bun.sleep(5)]);
 				}
@@ -2597,9 +2403,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 						await gate.promise;
 					}),
 				);
-				const result = await app.fetch(
-					new Request("http://localhost/a"),
-				);
+				const result = await app.fetch(new Request("http://localhost/a"));
 				const reader = result.body!.getReader();
 
 				expect(decode(await reader.read())).toBe("data: 1\n\n");
@@ -2715,9 +2519,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 	describe("handlers", () => {
 		it("should accept a function that returns a generator", async () => {
 			const result = await inMemory(
-				new Module().sse("GET", "/rooms/:room", (context) =>
-					feed(context),
-				),
+				new Module().sse("GET", "/rooms/:room", (context) => feed(context)),
 			)("/rooms/a");
 
 			expect(await result.text()).toBe(`data: "a"\n\n${RETURN_NULL}`);
@@ -2737,11 +2539,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 
 						return ok({ tokens: tokens.length });
 					},
-					{
-						validator: {
-							request: { body: schema<{ prompt: string }>() },
-						},
-					},
+					{ validator: { request: { body: schema<{ prompt: string }>() } } },
 				),
 			)("/chat", {
 				body: JSON.stringify({ prompt: "a b" }),
@@ -2760,27 +2558,17 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 					"GET",
 					"/a",
 					async function* ({ request }) {
-						const from = Number(
-							request.headers["last-event-id"] ?? "0",
-						);
+						const from = Number(request.headers["last-event-id"] ?? "0");
 
 						for (let id = from + 1; id <= from + 2; id++) {
 							yield { data: id, id: `${id}` };
 						}
 					},
-					{
-						validator: {
-							request: {
-								headers: schema<{ "last-event-id"?: string }>(),
-							},
-						},
-					},
+					{ validator: { request: { headers: schema<{ "last-event-id"?: string }>() } } },
 				),
 			)("/a", { headers: { "last-event-id": "5" } });
 
-			expect(await result.text()).toBe(
-				`id: 6\ndata: 6\n\nid: 7\ndata: 7\n\n${RETURN_NULL}`,
-			);
+			expect(await result.text()).toBe(`id: 6\ndata: 6\n\nid: 7\ndata: 7\n\n${RETURN_NULL}`);
 		});
 
 		it("should let a middleware answer 204 without calling the generator", async () => {
@@ -2811,11 +2599,9 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 				yield { data: 1 };
 			})();
 
-			expect(
-				DECODER.decode(
-					encodeFirst(iterator, { data: 1 }) as Uint8Array,
-				),
-			).toBe("data: 1\n\n");
+			expect(DECODER.decode(encodeFirst(iterator, { data: 1 }) as Uint8Array)).toBe(
+				"data: 1\n\n",
+			);
 		});
 
 		it("should throw a return value that cannot be serialized before opening a stream", () => {

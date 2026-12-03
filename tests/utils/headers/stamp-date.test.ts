@@ -13,18 +13,12 @@ describe("stampDate", () => {
 		const response = new Response("a");
 
 		expect(stampDate(response)).toBe(response);
-		expect(response.headers.get("date")).toBe(
-			"Sun, 01 Mar 2026 09:05:07 GMT",
-		);
+		expect(response.headers.get("date")).toBe("Sun, 01 Mar 2026 09:05:07 GMT");
 	});
 
 	it("should keep a Date the response already has", () => {
-		const response = new Response("a", {
-			headers: { date: "Sat, 28 Feb 2026 00:00:00 GMT" },
-		});
+		const response = new Response("a", { headers: { date: "Sat, 28 Feb 2026 00:00:00 GMT" } });
 
-		expect(stampDate(response).headers.get("date")).toBe(
-			"Sat, 28 Feb 2026 00:00:00 GMT",
-		);
+		expect(stampDate(response).headers.get("date")).toBe("Sat, 28 Feb 2026 00:00:00 GMT");
 	});
 });

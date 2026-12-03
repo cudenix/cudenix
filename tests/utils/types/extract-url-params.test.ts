@@ -34,9 +34,7 @@ describe("ExtractUrlParams", () => {
 		});
 
 		it("should resolve '...name' to a required non-empty tuple", () => {
-			expectTypeOf<ExtractUrlParams<"/a/...r1">>().toEqualTypeOf<{
-				r1: RestParam;
-			}>();
+			expectTypeOf<ExtractUrlParams<"/a/...r1">>().toEqualTypeOf<{ r1: RestParam }>();
 		});
 
 		it("should resolve '...name?' to an optional non-empty tuple", () => {
@@ -54,9 +52,7 @@ describe("ExtractUrlParams", () => {
 		});
 
 		it("should accumulate every kind of capture in one path", () => {
-			expectTypeOf<
-				ExtractUrlParams<"/a/:p1/b/:p2?/c/...r1">
-			>().toEqualTypeOf<{
+			expectTypeOf<ExtractUrlParams<"/a/:p1/b/:p2?/c/...r1">>().toEqualTypeOf<{
 				p1: string;
 				p2?: string | undefined;
 				r1: RestParam;
@@ -64,24 +60,18 @@ describe("ExtractUrlParams", () => {
 		});
 
 		it("should capture without a leading slash and with a trailing one", () => {
-			expectTypeOf<ExtractUrlParams<":p1">>().toEqualTypeOf<{
-				p1: string;
-			}>();
-			expectTypeOf<ExtractUrlParams<"...r1/">>().toEqualTypeOf<{
+			expectTypeOf<ExtractUrlParams<":p1">>().toEqualTypeOf<{ p1: string }>();
+			expectTypeOf<ExtractUrlParams<"...r1/">>().toEqualTypeOf<{ r1: RestParam }>();
+		});
+
+		it("should not treat backslashes as separators", () => {
+			expectTypeOf<ExtractUrlParams<"/a\\:p1?//...r1/b">>().toEqualTypeOf<{
 				r1: RestParam;
 			}>();
 		});
 
-		it("should not treat backslashes as separators", () => {
-			expectTypeOf<
-				ExtractUrlParams<"/a\\:p1?//...r1/b">
-			>().toEqualTypeOf<{ r1: RestParam }>();
-		});
-
 		it("should read a capture before a trailing slash", () => {
-			expectTypeOf<ExtractUrlParams<"/users/:id/">>().toEqualTypeOf<{
-				id: string;
-			}>();
+			expectTypeOf<ExtractUrlParams<"/users/:id/">>().toEqualTypeOf<{ id: string }>();
 		});
 	});
 
@@ -96,9 +86,9 @@ describe("ExtractUrlParams", () => {
 
 	describe("paths that are not a single literal", () => {
 		it("should distribute over a union of paths", () => {
-			expectTypeOf<
-				ExtractUrlParams<"/a/:p1" | "/a/b" | "/c/:p2">
-			>().toEqualTypeOf<{ p1: string } | { p2: string } | Empty>();
+			expectTypeOf<ExtractUrlParams<"/a/:p1" | "/a/b" | "/c/:p2">>().toEqualTypeOf<
+				{ p1: string } | { p2: string } | Empty
+			>();
 		});
 
 		it("should resolve to an empty record for `string`", () => {
@@ -114,21 +104,20 @@ describe("ExtractUrlParams", () => {
 
 	describe("accumulated params", () => {
 		it("should keep them when the path has no captures", () => {
-			expectTypeOf<
-				ExtractUrlParams<"/a/b", { p1: string | undefined }>
-			>().toEqualTypeOf<{ p1: string | undefined }>();
+			expectTypeOf<ExtractUrlParams<"/a/b", { p1: string | undefined }>>().toEqualTypeOf<{
+				p1: string | undefined;
+			}>();
 		});
 
 		it("should add the captures of the path to its own earlier output", () => {
-			expectTypeOf<
-				ExtractUrlParams<"/b/:p2", ExtractUrlParams<"/a/:p1?">>
-			>().toEqualTypeOf<{ p1?: string | undefined; p2: string }>();
+			expectTypeOf<ExtractUrlParams<"/b/:p2", ExtractUrlParams<"/a/:p1?">>>().toEqualTypeOf<{
+				p1?: string | undefined;
+				p2: string;
+			}>();
 		});
 
 		it("should resolve a capture that repeats an accumulated name to never", () => {
-			expectTypeOf<
-				ExtractUrlParams<"/...p1", { p1: string }>
-			>().toBeNever();
+			expectTypeOf<ExtractUrlParams<"/...p1", { p1: string }>>().toBeNever();
 		});
 	});
 });

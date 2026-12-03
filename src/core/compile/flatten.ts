@@ -124,10 +124,7 @@ const flattenModuleTree = (
 	}
 };
 
-export const flatten = (
-	module: AnyModule,
-	modules: ModuleState[],
-): DeclaredRoute[] => {
+export const flatten = (module: AnyModule, modules: ModuleState[]): DeclaredRoute[] => {
 	const root = module as unknown as ModuleState;
 
 	if (root.chain === STALE) {

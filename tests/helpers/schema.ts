@@ -7,10 +7,7 @@ export interface SchemaOptions<Input, Output> {
 	map?: ((this: void, value: Input) => Output) | undefined;
 }
 
-export interface TestSchema<Input, Output> extends StandardSchemaV1<
-	Input,
-	Output
-> {
+export interface TestSchema<Input, Output> extends StandardSchemaV1<Input, Output> {
 	readonly inputs: unknown[];
 }
 
@@ -29,9 +26,7 @@ export const schema = <Output, Input = Output>(
 			return { issues };
 		}
 
-		return {
-			value: map === undefined ? (value as Output) : map(value as Input),
-		};
+		return { value: map === undefined ? (value as Output) : map(value as Input) };
 	};
 
 	let validate: StandardSchemaV1.Props<Input, Output>["validate"] = run;
@@ -51,6 +46,5 @@ export const schema = <Output, Input = Output>(
 
 export const textSchema = (): TestSchema<{ text: string }, { text: string }> =>
 	schema<{ text: string }>({
-		check: (value) =>
-			typeof (value as { text?: unknown } | null)?.text === "string",
+		check: (value) => typeof (value as { text?: unknown } | null)?.text === "string",
 	});

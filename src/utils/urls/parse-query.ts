@@ -9,10 +9,5 @@ export const parseQuery = (url: string): Record<string, unknown> => {
 
 	const hashIndex = url.indexOf("#");
 
-	return parseUrlencoded(
-		url,
-		queryIndex + 1,
-		hashIndex === -1 ? url.length : hashIndex,
-		true,
-	);
+	return parseUrlencoded(url, queryIndex + 1, hashIndex === -1 ? url.length : hashIndex, true);
 };

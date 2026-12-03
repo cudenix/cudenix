@@ -9,18 +9,8 @@ import { client } from "@/ecosystem/client/client";
 import { rejection } from "../../helpers/rejection";
 import { socketPath } from "../../helpers/socket-path";
 
-const ECHOED = [
-	"authorization",
-	"cookie",
-	"proxy-authorization",
-	"content-type",
-	"x-keep",
-];
-const CREDENTIALS = {
-	authorization: "a",
-	"proxy-authorization": "p",
-	"x-keep": "k",
-};
+const ECHOED = ["authorization", "cookie", "proxy-authorization", "content-type", "x-keep"];
+const CREDENTIALS = { authorization: "a", "proxy-authorization": "p", "x-keep": "k" };
 
 let other = "";
 
@@ -32,8 +22,7 @@ const moved = (status: string, location: null | string) =>
 		}),
 	);
 
-const target = (raw: Request): null | string =>
-	new URL(raw.url).searchParams.get("to");
+const target = (raw: Request): null | string => new URL(raw.url).searchParams.get("to");
 
 const echo = async (raw: Request) => {
 	const { headers, method } = raw;
@@ -58,20 +47,10 @@ const redirects = () =>
 					);
 		})
 		.route("GET", "/loop", () =>
-			ok(
-				new Response(undefined, {
-					headers: { location: "/loop" },
-					status: 302,
-				}),
-			),
+			ok(new Response(undefined, { headers: { location: "/loop" }, status: 302 })),
 		)
 		.route("GET", "/nested/deep", () =>
-			ok(
-				new Response(undefined, {
-					headers: { location: "../echo" },
-					status: 302,
-				}),
-			),
+			ok(new Response(undefined, { headers: { location: "../echo" }, status: 302 })),
 		)
 		.route("GET", "/r/:status", ({ request }) =>
 			moved(request.params.status, target(request.raw)),
@@ -101,9 +80,7 @@ other = `http://localhost:${tcp.port}`;
 const MODES = {
 	app: { api: client(new Cudenix(redirects())), base: "http://localhost" },
 	unix: {
-		api: client<Cudenix<ReturnType<typeof redirects>>>("http://localhost", {
-			unix,
-		}),
+		api: client<Cudenix<ReturnType<typeof redirects>>>("http://localhost", { unix }),
 		base: "http://localhost",
 	},
 	url: {
@@ -128,48 +105,24 @@ const stream = (): ReadableStream<Uint8Array> =>
 	});
 
 const SCENARIOS: [string, (api: Api) => Promise<unknown>][] = [
-	[
-		"two hops to the final url",
-		(api) => api.hops[":n"].get({ params: { n: "2" } }),
-	],
+	["two hops to the final url", (api) => api.hops[":n"].get({ params: { n: "2" } })],
 	["126 hops", (api) => api.hops[":n"].get({ params: { n: "126" } })],
 	["127 hops", (api) => api.hops[":n"].get({ params: { n: "127" } })],
 	["a loop", (api) => api.loop.get()],
-	[
-		"redirect error",
-		(api) => api.hops[":n"].get({ params: { n: "1" }, redirect: "error" }),
-	],
+	["redirect error", (api) => api.hops[":n"].get({ params: { n: "1" }, redirect: "error" })],
 	[
 		"redirect error without a location",
-		(api) =>
-			api.r[":status"].get({
-				params: { status: "302" },
-				redirect: "error",
-			}),
+		(api) => api.r[":status"].get({ params: { status: "302" }, redirect: "error" }),
 	],
-	[
-		"redirect manual",
-		(api) => api.hops[":n"].get({ params: { n: "1" }, redirect: "manual" }),
-	],
-	[
-		"a 302 without a location",
-		(api) => api.r[":status"].get({ params: { status: "302" } }),
-	],
+	["redirect manual", (api) => api.hops[":n"].get({ params: { n: "1" }, redirect: "manual" })],
+	["a 302 without a location", (api) => api.r[":status"].get({ params: { status: "302" } })],
 	[
 		"an empty location",
-		(api) =>
-			api.r[":status"].get({
-				params: { status: "302" },
-				query: { to: "" },
-			}),
+		(api) => api.r[":status"].get({ params: { status: "302" }, query: { to: "" } }),
 	],
 	[
 		"an invalid location",
-		(api) =>
-			api.r[":status"].get({
-				params: { status: "302" },
-				query: { to: "http://[" },
-			}),
+		(api) => api.r[":status"].get({ params: { status: "302" }, query: { to: "http://[" } }),
 	],
 	[
 		"a location of another protocol",
@@ -181,42 +134,28 @@ const SCENARIOS: [string, (api: Api) => Promise<unknown>][] = [
 	],
 	[
 		"a hop to a 302 without a location",
-		(api) =>
-			api.r[":status"].get({
-				params: { status: "302" },
-				query: { to: "/r/302" },
-			}),
+		(api) => api.r[":status"].get({ params: { status: "302" }, query: { to: "/r/302" } }),
 	],
 	["a relative location", (api) => api.nested.deep.get()],
 	[
 		"a location with a fragment",
-		(api) =>
-			api.r[":status"].get({
-				params: { status: "302" },
-				query: { to: "/echo#part" },
-			}),
+		(api) => api.r[":status"].get({ params: { status: "302" }, query: { to: "/echo#part" } }),
 	],
 	...(["301", "302", "303", "307", "308"] as const).flatMap((status) =>
-		(["post", "put"] as const).map(
-			(method): [string, (api: Api) => Promise<unknown>] => [
-				`a ${method.toUpperCase()} through a ${status}`,
-				(api) =>
-					api.r[":status"][method]({
-						body: "x",
-						headers: { "content-type": "text/plain" },
-						params: { status },
-						query: { to: "/echo" },
-					}),
-			],
-		),
+		(["post", "put"] as const).map((method): [string, (api: Api) => Promise<unknown>] => [
+			`a ${method.toUpperCase()} through a ${status}`,
+			(api) =>
+				api.r[":status"][method]({
+					body: "x",
+					headers: { "content-type": "text/plain" },
+					params: { status },
+					query: { to: "/echo" },
+				}),
+		]),
 	),
 	[
 		"a HEAD through a 303",
-		(api) =>
-			api.r[":status"].head({
-				params: { status: "303" },
-				query: { to: "/echo" },
-			}),
+		(api) => api.r[":status"].head({ params: { status: "303" }, query: { to: "/echo" } }),
 	],
 	[
 		"credentials within the origin",
@@ -259,21 +198,14 @@ const SCENARIOS: [string, (api: Api) => Promise<unknown>][] = [
 	],
 ];
 
-const observe = async (
-	pending: Promise<unknown>,
-	base: string,
-): Promise<unknown> => {
+const observe = async (pending: Promise<unknown>, base: string): Promise<unknown> => {
 	const normalize = (value: unknown): unknown =>
 		typeof value === "string"
 			? value.replaceAll(other, "<other>").replaceAll(base, "<base>")
 			: value;
 
 	try {
-		const reply = (await pending) as {
-			content: unknown;
-			raw: Response;
-			status: number;
-		};
+		const reply = (await pending) as { content: unknown; raw: Response; status: number };
 
 		return {
 			content: reply.content,
@@ -298,19 +230,16 @@ const observe = async (
 };
 
 describe("ecosystem/client/follow", () => {
-	it.each(SCENARIOS)(
-		"should behave the same in app, url and unix modes: %s",
-		async (_, call) => {
-			const seen: Record<string, unknown> = {};
+	it.each(SCENARIOS)("should behave the same in app, url and unix modes: %s", async (_, call) => {
+		const seen: Record<string, unknown> = {};
 
-			for (const [mode, { api, base }] of Object.entries(MODES)) {
-				seen[mode] = await observe(call(api), base);
-			}
+		for (const [mode, { api, base }] of Object.entries(MODES)) {
+			seen[mode] = await observe(call(api), base);
+		}
 
-			expect(seen.app).toEqual(seen.url);
-			expect(seen.unix).toEqual(seen.url);
-		},
-	);
+		expect(seen.app).toEqual(seen.url);
+		expect(seen.unix).toEqual(seen.url);
+	});
 
 	it("should leave response.url empty in app mode for a response that does not redirect: documented limit", async () => {
 		const urls: Record<string, string> = {};
@@ -329,12 +258,10 @@ describe("ecosystem/client/follow", () => {
 	});
 });
 
-const HINT =
-	". For more information, pass `verbose: true` in the second argument to fetch()";
+const HINT = ". For more information, pass `verbose: true` in the second argument to fetch()";
 
 const failure = async (url: string, init?: RequestInit) => {
-	const thrown = (await rejection(fetch(url, init))) as Error &
-		Record<string, unknown>;
+	const thrown = (await rejection(fetch(url, init))) as Error & Record<string, unknown>;
 
 	return {
 		cause: thrown.cause,
@@ -385,10 +312,7 @@ describe("Bun's fetch, which every mode of the client follows", () => {
 
 			return n === 0
 				? new Response("landed")
-				: new Response(null, {
-						headers: { location: `/hops/${n - 1}` },
-						status: 302,
-					});
+				: new Response(null, { headers: { location: `/hops/${n - 1}` }, status: 302 });
 		},
 		hostname: "127.0.0.1",
 		port: 0,
@@ -403,11 +327,7 @@ describe("Bun's fetch, which every mode of the client follows", () => {
 		const url = `${base}/hops/1`;
 
 		expect(await failure(url, { redirect: "error" })).toEqual(
-			bunError(
-				"UnexpectedRedirect",
-				`UnexpectedRedirect fetching "${url}"${HINT}`,
-				url,
-			),
+			bunError("UnexpectedRedirect", `UnexpectedRedirect fetching "${url}"${HINT}`, url),
 		);
 	});
 
@@ -467,11 +387,7 @@ describe("Bun's fetch, which every mode of the client follows", () => {
 		const url = `${base}/r?to=`;
 		const response = await fetch(url);
 
-		expect([response.status, response.redirected, response.url]).toEqual([
-			302,
-			false,
-			url,
-		]);
+		expect([response.status, response.redirected, response.url]).toEqual([302, false, url]);
 	});
 
 	it("should still refuse to replay a stream body through a 307", async () => {

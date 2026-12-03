@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { brotliCompressSync, deflateSync } from "node:zlib";
@@ -15,11 +7,7 @@ import { Cudenix } from "@/core/cudenix";
 import { type AnyModule, Module } from "@/core/module";
 import { fail, ok } from "@/core/reply";
 import { publish, topic } from "@/core/socket";
-import {
-	client,
-	type ClientRequestInit,
-	routeUrl,
-} from "@/ecosystem/client/client";
+import { client, type ClientRequestInit, routeUrl } from "@/ecosystem/client/client";
 import type { AnyClientReply } from "@/ecosystem/client/reply";
 
 import { rejection } from "../../helpers/rejection";
@@ -29,11 +17,7 @@ import { socketPath } from "../../helpers/socket-path";
 
 const PROTO = "__proto__";
 
-const echo = ({
-	request,
-}: {
-	request: { raw: Request };
-}): Promise<ReturnType<typeof ok>> => {
+const echo = ({ request }: { request: { raw: Request } }): Promise<ReturnType<typeof ok>> => {
 	const { raw } = request;
 	const headers: Record<string, string> = {};
 
@@ -70,9 +54,7 @@ const routes = new Module()
 	.route("PUT", "/echo/...path", echo)
 	.route("GET", "/params/:id", ({ request }) => ok(request.params.id))
 	.route("GET", "/rest/...parts", ({ request }) => ok(request.params.parts))
-	.route("GET", "/optional/:id?", ({ request }) =>
-		ok(request.params.id ?? "none"),
-	)
+	.route("GET", "/optional/:id?", ({ request }) => ok(request.params.id ?? "none"))
 	.route("GET", "/query", ({ request }) => ok(request.query), {
 		validator: { request: { query: schema<Record<string, unknown>>() } },
 	});
@@ -96,9 +78,7 @@ const contents = new Module()
 	.route("GET", "/blob", () => ok(new Blob(["{}"], { type: "image/png" })))
 	.route("POST", "/created", () => ok({ id: 1 }, { status: 201 }))
 	.route("DELETE", "/gone", () => ok(undefined, { status: 204 }))
-	.route("GET", "/unauthorized", () =>
-		fail("unauthorized" as const, { status: 401 }),
-	)
+	.route("GET", "/unauthorized", () => fail("unauthorized" as const, { status: 401 }))
 	.route("GET", "/throws", () => {
 		throw new Error("boom");
 	})
@@ -174,22 +154,11 @@ const redirects = new Module()
 
 		return n === 0
 			? ok("landed")
-			: ok(
-					new Response(undefined, {
-						headers: { location: `/hops/${n - 1}` },
-						status: 302,
-					}),
-				);
+			: ok(new Response(undefined, { headers: { location: `/hops/${n - 1}` }, status: 302 }));
 	});
 
 const HELLO = new TextEncoder().encode("hello");
-const HOP_BY_HOP = [
-	"connection",
-	"keep-alive",
-	"proxy-connection",
-	"transfer-encoding",
-	"upgrade",
-];
+const HOP_BY_HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade"];
 const BODILESS = "fetch() request with GET/HEAD method cannot have body.";
 const LOCAL_MODES = ["app", "unix"] as const;
 
@@ -207,10 +176,7 @@ const encoded = new Module()
 
 		return ok(
 			new Response(bytes, {
-				headers: {
-					"content-encoding": coding,
-					"content-type": "text/plain",
-				},
+				headers: { "content-encoding": coding, "content-type": "text/plain" },
 			}),
 		);
 	})
@@ -229,38 +195,22 @@ const encoded = new Module()
 
 		return ok(
 			new Response(Bun.gzipSync(HELLO), {
-				headers: {
-					"content-encoding": "gzip",
-					"content-type": "text/plain",
-				},
+				headers: { "content-encoding": "gzip", "content-type": "text/plain" },
 			}),
 		);
 	})
 	.route("GET", "/encoded-redirect", () =>
-		ok(
-			new Response(null, {
-				headers: { location: "/encoded/gzip" },
-				status: 302,
-			}),
-		),
+		ok(new Response(null, { headers: { location: "/encoded/gzip" }, status: 302 })),
 	)
 	.route("GET", "/raw-gzip", () =>
 		ok(
 			new Response(Bun.gzipSync(HELLO), {
-				headers: {
-					"content-encoding": "gzip",
-					"content-type": "application/octet-stream",
-				},
+				headers: { "content-encoding": "gzip", "content-type": "application/octet-stream" },
 			}),
 		),
 	)
 	.route("DELETE", "/encoded-empty", () =>
-		ok(
-			new Response(null, {
-				headers: { "content-encoding": "gzip" },
-				status: 204,
-			}),
-		),
+		ok(new Response(null, { headers: { "content-encoding": "gzip" }, status: 204 })),
 	)
 	.route("POST", "/raw", async ({ request }) => ok(await request.raw.text()));
 
@@ -295,11 +245,7 @@ const bytesOf = async (pending: Promise<AnyClientReply>): Promise<number[]> => {
 	return [...new Uint8Array(await (content as Blob).arrayBuffer())];
 };
 
-const module = new Module()
-	.use(routes)
-	.use(contents)
-	.use(boundary)
-	.use(redirects);
+const module = new Module().use(routes).use(contents).use(boundary).use(redirects);
 
 const contentOf = async <Content>(
 	pending: Promise<{ readonly content: Content }>,
@@ -312,9 +258,7 @@ const contentOf = async <Content>(
 const successOf = async <Reply extends { readonly success: boolean }>(
 	pending: Promise<Reply>,
 ): Promise<
-	Extract<Reply, { success: true }> extends { content: infer Content }
-		? Content
-		: never
+	Extract<Reply, { success: true }> extends { content: infer Content } ? Content : never
 > => {
 	const reply = await pending;
 
@@ -325,9 +269,7 @@ const successOf = async <Reply extends { readonly success: boolean }>(
 	return (reply as unknown as { content: never }).content;
 };
 
-const loose = (
-	call: unknown,
-): ((options?: Record<string, unknown>) => Promise<AnyClientReply>) =>
+const loose = (call: unknown): ((options?: Record<string, unknown>) => Promise<AnyClientReply>) =>
 	call as (options?: Record<string, unknown>) => Promise<AnyClientReply>;
 
 let spies: { mockRestore: () => void }[] = [];
@@ -393,24 +335,14 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			const { api } = served;
 
 			for (const id of ["a/b", "a?b#c", "100%", "a b", "ñ", "😀"]) {
-				expect(
-					await contentOf(api.params[":id"].get({ params: { id } })),
-				).toBe(id);
+				expect(await contentOf(api.params[":id"].get({ params: { id } }))).toBe(id);
 			}
 
 			expect(
-				await contentOf(
-					api.rest["...parts"].get({
-						params: { parts: ["a", "b c"] },
-					}),
-				),
+				await contentOf(api.rest["...parts"].get({ params: { parts: ["a", "b c"] } })),
 			).toEqual(["a", "b c"]);
 			expect(await contentOf(api.optional[":id?"].get())).toBe("none");
-			expect(
-				await contentOf(
-					api.optional[":id?"].get({ params: { id: "x" } }),
-				),
-			).toBe("x");
+			expect(await contentOf(api.optional[":id?"].get({ params: { id: "x" } }))).toBe("x");
 		});
 
 		it("should reject dot segments and unsafe rest elements without a request", async () => {
@@ -420,31 +352,22 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			const { api } = served;
 
 			expect(
-				(
-					(await rejection(
-						api.params[":id"].get({ params: { id: ".." } }),
-					)) as Error
-				).message,
+				((await rejection(api.params[":id"].get({ params: { id: ".." } }))) as Error)
+					.message,
 			).toBe('path param "id" cannot be "." or ".."');
 
 			for (const part of ["a/b", String.raw`a\b`, "a\0b"]) {
 				expect(
-					await rejection(
-						api.rest["...parts"].get({ params: { parts: [part] } }),
-					),
+					await rejection(api.rest["...parts"].get({ params: { parts: [part] } })),
 				).toBeInstanceOf(Error);
 			}
 
 			expect(
-				await rejection(
-					loose(api.rest["...parts"].get)({ params: { parts: [] } }),
-				),
+				await rejection(loose(api.rest["...parts"].get)({ params: { parts: [] } })),
 			).toEqual(new Error('path param "parts" cannot be empty'));
-			expect(
-				await rejection(
-					loose(api.params[":id"].get)({ params: { id: null } }),
-				),
-			).toEqual(new Error('path param "id" cannot be empty'));
+			expect(await rejection(loose(api.params[":id"].get)({ params: { id: null } }))).toEqual(
+				new Error('path param "id" cannot be empty'),
+			);
 			expect(spy).not.toHaveBeenCalled();
 		});
 
@@ -480,21 +403,14 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			[false, "false", "application/json"],
 			[null, "null", "application/json"],
 			["text", "text", "text/plain;charset=utf-8"],
-			[
-				new URLSearchParams("a=1"),
-				"a=1",
-				"application/x-www-form-urlencoded",
-			],
+			[new URLSearchParams("a=1"), "a=1", "application/x-www-form-urlencoded"],
 		] as const)("should serialize %p", async (body, text, type) => {
 			await using served = serveClient(mode, module);
 			const reply = await loose(served.api.echo["...path"].post)({
 				body,
 				params: { path: ["x"] },
 			});
-			const content = reply.content as {
-				body: string;
-				headers: Record<string, string>;
-			};
+			const content = reply.content as { body: string; headers: Record<string, string> };
 
 			expect(content.body).toBe(text);
 			expect(content.headers["content-type"]).toStartWith(type);
@@ -505,20 +421,15 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			const post = loose(served.api.echo["...path"].post);
 			const params = { path: ["x"] };
 			const read = async (body: unknown): Promise<string> =>
-				((await contentOf(post({ body, params }))) as { body: string })
-					.body;
+				((await contentOf(post({ body, params }))) as { body: string }).body;
 
 			expect(await read(new Blob(["blob"]))).toBe("blob");
-			expect(await read(new TextEncoder().encode("bytes").buffer)).toBe(
-				"bytes",
-			);
+			expect(await read(new TextEncoder().encode("bytes").buffer)).toBe("bytes");
 			expect(
 				await read(
 					new ReadableStream({
 						start(controller): void {
-							controller.enqueue(
-								new TextEncoder().encode("stream"),
-							);
+							controller.enqueue(new TextEncoder().encode("stream"));
 							controller.close();
 						},
 					}),
@@ -535,23 +446,17 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			form.append("a", "1");
 
 			const withFile = (await contentOf(
-				post({
-					body: { file: new File(["f"], "f.txt"), meta: '{"a":1}' },
-					params,
-				}),
+				post({ body: { file: new File(["f"], "f.txt"), meta: '{"a":1}' }, params }),
 			)) as { body: string; headers: Record<string, string> };
-			const withForm = (await contentOf(
-				post({ body: form, params }),
-			)) as { body: string; headers: Record<string, string> };
+			const withForm = (await contentOf(post({ body: form, params }))) as {
+				body: string;
+				headers: Record<string, string>;
+			};
 
-			expect(withFile.headers["content-type"]).toStartWith(
-				"multipart/form-data",
-			);
+			expect(withFile.headers["content-type"]).toStartWith("multipart/form-data");
 			expect(withFile.body).toContain('{"a":1}');
 			expect(withFile.body).toContain('filename="f.txt"');
-			expect(withForm.headers["content-type"]).toStartWith(
-				"multipart/form-data",
-			);
+			expect(withForm.headers["content-type"]).toStartWith("multipart/form-data");
 		});
 
 		it("should reject a body that cannot be serialized", async () => {
@@ -571,9 +476,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 	describe("headers and init", () => {
 		it("should merge global and call headers by name and append cookies", async () => {
 			await using served = serveClient(mode, module);
-			const init = {
-				headers: { cookie: "a=1", "x-a": "global", "x-b": "b" },
-			};
+			const init = { headers: { cookie: "a=1", "x-a": "global", "x-b": "b" } };
 			const api =
 				mode === "app"
 					? client(served.app, init)
@@ -585,24 +488,17 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 				headers,
 				params: { path: ["x"] },
 			});
-			const seen = (reply.content as { headers: Record<string, string> })
-				.headers;
+			const seen = (reply.content as { headers: Record<string, string> }).headers;
 
 			expect(seen["x-a"]).toBe("call");
 			expect(seen["x-b"]).toBe("b");
 			expect(seen.cookie).toBe("a=1; s=a%20b%3B");
-			expect(init).toEqual({
-				headers: { cookie: "a=1", "x-a": "global", "x-b": "b" },
-			});
+			expect(init).toEqual({ headers: { cookie: "a=1", "x-a": "global", "x-b": "b" } });
 			expect(headers).toEqual({ "x-a": "call" });
 			expect(cookies).toEqual({ s: "a b;" });
 
-			const next = await api.echo["...path"].get({
-				params: { path: ["x"] },
-			});
-			const nextSeen = (
-				next.content as { headers: Record<string, string> }
-			).headers;
+			const next = await api.echo["...path"].get({ params: { path: ["x"] } });
+			const nextSeen = (next.content as { headers: Record<string, string> }).headers;
 
 			expect(nextSeen["x-a"]).toBe("global");
 			expect(nextSeen.cookie).toBe("a=1");
@@ -620,32 +516,23 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 				params: { path: ["x"] },
 			});
 
-			expect(
-				(reply.content as { headers: Record<string, string> }).headers
-					.cookie,
-			).toBe("a=1; s=call");
+			expect((reply.content as { headers: Record<string, string> }).headers.cookie).toBe(
+				"a=1; s=call",
+			);
 		});
 
 		it("should pass global headers through untouched when the call adds none", async () => {
 			await using served = serveClient(mode, module);
-			const headers = new Headers({
-				"accept-encoding": "identity",
-				"x-a": "global",
-			});
+			const headers = new Headers({ "accept-encoding": "identity", "x-a": "global" });
 			const api =
 				mode === "app"
 					? client(served.app, { headers })
 					: client<typeof served.app>(served.origin, { headers });
-			const reply = await api.echo["...path"].get({
-				params: { path: ["x"] },
-			});
-			const seen = (reply.content as { headers: Record<string, string> })
-				.headers;
+			const reply = await api.echo["...path"].get({ params: { path: ["x"] } });
+			const seen = (reply.content as { headers: Record<string, string> }).headers;
 
 			expect(seen["x-a"]).toBe("global");
-			expect(seen["accept-encoding"]).toBe(
-				mode === "app" ? undefined : "identity",
-			);
+			expect(seen["accept-encoding"]).toBe(mode === "app" ? undefined : "identity");
 			expect([...headers]).toEqual([
 				["accept-encoding", "identity"],
 				["x-a", "global"],
@@ -670,13 +557,11 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 					? client(served.app, init)
 					: client<typeof served.app>(served.origin, init);
 			};
-			const read = async (
-				api: ReturnType<typeof make>,
-			): Promise<string> =>
+			const read = async (api: ReturnType<typeof make>): Promise<string> =>
 				(
-					(await contentOf(
-						api.echo["...path"].get({ params: { path: ["x"] } }),
-					)) as { headers: Record<string, string> }
+					(await contentOf(api.echo["...path"].get({ params: { path: ["x"] } }))) as {
+						headers: Record<string, string>;
+					}
 				).headers["x-call"]!;
 
 			expect(await read(make(true))).toBe("1");
@@ -699,11 +584,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 					}).get(),
 				),
 			).toBe(thrown);
-			expect(
-				await rejection(
-					make(() => Promise.reject(thrown) as never).get(),
-				),
-			).toBe(thrown);
+			expect(await rejection(make(() => Promise.reject(thrown) as never).get())).toBe(thrown);
 		});
 	});
 
@@ -723,25 +604,13 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 				true,
 				{ id: 1 },
 			]);
-			expect([gone.status, gone.success, gone.content]).toEqual([
-				204,
-				true,
-				undefined,
-			]);
-			expect([unauthorized.status, unauthorized.success]).toEqual([
-				401,
-				false,
-			]);
+			expect([gone.status, gone.success, gone.content]).toEqual([204, true, undefined]);
+			expect([unauthorized.status, unauthorized.success]).toEqual([401, false]);
 			expect(unauthorized.content).toBe("unauthorized");
 			expect([thrown.status, thrown.success]).toEqual([500, false]);
-			expect([guarded.status, guarded.content]).toEqual([
-				500,
-				"internal",
-			]);
+			expect([guarded.status, guarded.content]).toEqual([500, "internal"]);
 			expect([invalid.status, invalid.success]).toEqual([422, false]);
-			expect(invalid.content).toEqual({
-				body: [{ message: "invalid", path: [] }],
-			});
+			expect(invalid.content).toEqual({ body: [{ message: "invalid", path: [] }] });
 			expect(created.raw).toBeInstanceOf(Response);
 		});
 
@@ -753,12 +622,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			});
 			const missing = await (
 				served.api as never as {
-					nowhere: {
-						get: () => Promise<{
-							status: number;
-							success: boolean;
-						}>;
-					};
+					nowhere: { get: () => Promise<{ status: number; success: boolean }> };
 				}
 			).nowhere.get();
 
@@ -783,14 +647,10 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			expect(await contentOf(api.empty.get())).toBeUndefined();
 			expect(await contentOf(api.text.get())).toBe("plain");
 			expect(bytes).toBeInstanceOf(Blob);
-			expect([...new Uint8Array(await bytes.arrayBuffer())]).toEqual([
-				1, 2,
-			]);
+			expect([...new Uint8Array(await bytes.arrayBuffer())]).toEqual([1, 2]);
 			expect(form).toBeInstanceOf(FormData);
 			expect(form.get("a")).toBe("1");
-			expect(String(await contentOf(api["search-params"].get()))).toBe(
-				"a=1&b=2",
-			);
+			expect(String(await contentOf(api["search-params"].get()))).toBe("a=1&b=2");
 			expect(blob.type).toBe("image/png");
 			expect(await contentOf(api.validated.get())).toEqual({ id: "1" });
 		});
@@ -841,9 +701,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 
 			before.abort(reason);
 
-			expect(
-				await rejection(served.api.slow.get({ signal: before.signal })),
-			).toBe(reason);
+			expect(await rejection(served.api.slow.get({ signal: before.signal }))).toBe(reason);
 
 			const during = new AbortController();
 			const pending = served.api.slow.get({ signal: during.signal });
@@ -857,9 +715,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			const api =
 				mode === "app"
 					? client(served.app, { signal: global.signal })
-					: client<typeof served.app>(served.origin, {
-							signal: global.signal,
-						});
+					: client<typeof served.app>(served.origin, { signal: global.signal });
 			const own = new AbortController();
 			const both = api.slow.get({ signal: own.signal });
 
@@ -881,9 +737,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			const api =
 				mode === "app"
 					? client(served.app, { signal: global.signal })
-					: client<typeof served.app>(served.origin, {
-							signal: global.signal,
-						});
+					: client<typeof served.app>(served.origin, { signal: global.signal });
 			const pending = api.delayed.get();
 
 			setTimeout(() => {
@@ -896,30 +750,24 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 		it("should abort the handler's request signal with the call signal", async () => {
 			const started = Promise.withResolvers<void>();
 			const seen = Promise.withResolvers<boolean>();
-			const watched = new Module().route(
-				"GET",
-				"/watched",
-				async ({ request }) => {
-					const { signal } = request.raw;
-					const aborted = Promise.withResolvers<void>();
+			const watched = new Module().route("GET", "/watched", async ({ request }) => {
+				const { signal } = request.raw;
+				const aborted = Promise.withResolvers<void>();
 
-					signal.addEventListener("abort", () => {
-						aborted.resolve();
-					});
-					started.resolve();
-					await aborted.promise;
-					seen.resolve(signal.aborted);
+				signal.addEventListener("abort", () => {
+					aborted.resolve();
+				});
+				started.resolve();
+				await aborted.promise;
+				seen.resolve(signal.aborted);
 
-					return ok("aborted");
-				},
-			);
+				return ok("aborted");
+			});
 
 			await using served = serveClient(mode, watched);
 			const controller = new AbortController();
 			const reason = new Error("stop");
-			const pending = served.api.watched.get({
-				signal: controller.signal,
-			});
+			const pending = served.api.watched.get({ signal: controller.signal });
 
 			await started.promise;
 			controller.abort(reason);
@@ -931,9 +779,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 		it("should resolve normally when the signal aborts after the reply", async () => {
 			await using served = serveClient(mode, module);
 			const controller = new AbortController();
-			const reply = await served.api.number.get({
-				signal: controller.signal,
-			});
+			const reply = await served.api.number.get({ signal: controller.signal });
 
 			controller.abort();
 
@@ -958,10 +804,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 					method === "POST"
 						? loose(served.api.moved[":status"].post)
 						: loose(served.api.moved[":status"].put);
-				const reply = await call({
-					body: "body",
-					params: { status: String(status) },
-				});
+				const reply = await call({ body: "body", params: { status: String(status) } });
 
 				expect(reply.content).toBe(expected);
 			},
@@ -979,20 +822,13 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 			expect(manual.raw.headers.get("location")).toBe("/loop/1");
 			expect(
 				await rejection(
-					served.api.loop[":n"].get({
-						params: { n: "0" },
-						redirect: "error",
-					}),
+					served.api.loop[":n"].get({ params: { n: "0" }, redirect: "error" }),
 				),
 			).toBeInstanceOf(TypeError);
 			expect(
-				await rejection(
-					served.api.loop[":n"].get({ params: { n: "0" } }),
-				),
+				await rejection(served.api.loop[":n"].get({ params: { n: "0" } })),
 			).toBeInstanceOf(TypeError);
-			const landed = await served.api.hops[":n"].get({
-				params: { n: "20" },
-			});
+			const landed = await served.api.hops[":n"].get({ params: { n: "20" } });
 
 			expect(landed.content).toBe("landed");
 			expect(landed.raw.redirected).toBe(true);
@@ -1006,28 +842,19 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 				mode === "app"
 					? client(served.app, init)
 					: client<typeof served.app>(served.origin, init);
-			const manual = await api.hops[":n"].get({
-				params: { n: "1" },
-				redirect: "manual",
-			});
+			const manual = await api.hops[":n"].get({ params: { n: "1" }, redirect: "manual" });
 
-			expect([manual.status, manual.raw.redirected]).toEqual([
-				302,
-				false,
-			]);
-			expect(
-				await rejection(api.hops[":n"].get({ params: { n: "1" } })),
-			).toBeInstanceOf(TypeError);
+			expect([manual.status, manual.raw.redirected]).toEqual([302, false]);
+			expect(await rejection(api.hops[":n"].get({ params: { n: "1" } }))).toBeInstanceOf(
+				TypeError,
+			);
 		});
 
 		it.each(["object", "function"] as const)(
 			"should keep what a global %s init sets for a call option given as undefined",
 			async (shape) => {
 				await using served = serveClient(mode, module);
-				const global = {
-					headers: { "x-a": "global" },
-					redirect: "manual",
-				} as const;
+				const global = { headers: { "x-a": "global" }, redirect: "manual" } as const;
 				const init = shape === "object" ? global : () => global;
 				const api =
 					mode === "app"
@@ -1041,10 +868,7 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 					signal: undefined,
 				});
 
-				expect([reply.status, reply.raw.redirected]).toEqual([
-					302,
-					false,
-				]);
+				expect([reply.status, reply.raw.redirected]).toEqual([302, false]);
 			},
 		);
 	});
@@ -1061,9 +885,7 @@ describe("client", () => {
 
 			expect(String(api as unknown)).toBe("[client /]");
 			expect(String(api.users as unknown)).toBe("[client /users]");
-			expect(JSON.stringify({ api: api.users.get })).toBe(
-				'{"api":"[client /users/get]"}',
-			);
+			expect(JSON.stringify({ api: api.users.get })).toBe('{"api":"[client /users/get]"}');
 			expect(api.users.valueOf()).toBe("[client /users]");
 			expect(typeof Bun.inspect(api)).toBe("string");
 			expect(spy).not.toHaveBeenCalled();
@@ -1073,25 +895,17 @@ describe("client", () => {
 			const api = client(new Cudenix(module));
 
 			expect(await Promise.resolve(api.users)).toBe(api.users);
-			expect(
-				(api as never as Record<symbol, unknown>)[Symbol.iterator],
-			).toBe(undefined);
+			expect((api as never as Record<symbol, unknown>)[Symbol.iterator]).toBe(undefined);
 		});
 	});
 
 	describe("app", () => {
 		it("should compile the app on the first call and reject with its configuration error", async () => {
-			const broken = new Module().route("GET", "/x/:a/:a" as "/x", () =>
-				ok("x"),
-			);
+			const broken = new Module().route("GET", "/x/:a/:a" as "/x", () => ok("x"));
 
-			expect(
-				(
-					(await rejection(
-						client(new Cudenix(broken)).x.get(),
-					)) as Error
-				).message,
-			).toBe('route path "/x/:a/:a" repeats the param name "a"');
+			expect(((await rejection(client(new Cudenix(broken)).x.get())) as Error).message).toBe(
+				'route path "/x/:a/:a" repeats the param name "a"',
+			);
 		});
 
 		it("should pass the listening server to handlers, so publish reaches real sockets", async () => {
@@ -1125,9 +939,7 @@ describe("client", () => {
 				};
 				await opened.promise;
 
-				expect(await contentOf(api.broadcast.post())).toBeGreaterThan(
-					0,
-				);
+				expect(await contentOf(api.broadcast.post())).toBeGreaterThan(0);
 				expect(await received.promise).toEqual({ text: "hi" });
 				socket.close();
 			} finally {
@@ -1153,9 +965,7 @@ describe("client", () => {
 						new Module().route("GET", "/away", () =>
 							ok(
 								new Response(undefined, {
-									headers: {
-										location: `${other.url.origin}/there`,
-									},
+									headers: { location: `${other.url.origin}/there` },
 									status: 302,
 								}),
 							),
@@ -1222,16 +1032,11 @@ describe("client", () => {
 			"http://localhost/api#frag",
 			"http://localhost/?",
 			"http://localhost#",
-		])(
-			"should throw for a base %p that carries a query or a fragment",
-			(base) => {
-				expect(() => client<Cudenix<typeof module>>(base)).toThrow(
-					new TypeError(
-						`a client base url cannot carry a query or a fragment: ${base}`,
-					),
-				);
-			},
-		);
+		])("should throw for a base %p that carries a query or a fragment", (base) => {
+			expect(() => client<Cudenix<typeof module>>(base)).toThrow(
+				new TypeError(`a client base url cannot carry a query or a fragment: ${base}`),
+			);
+		});
 
 		it("should send requests over the unix socket of the init", async () => {
 			const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
@@ -1242,11 +1047,9 @@ describe("client", () => {
 				const api = client<typeof app>("http://localhost", { unix });
 
 				expect(await contentOf(api.users.get())).toBe("users");
-				expect(
-					await contentOf(
-						api.params[":id"].get({ params: { id: "a b" } }),
-					),
-				).toBe("a b");
+				expect(await contentOf(api.params[":id"].get({ params: { id: "a b" } }))).toBe(
+					"a b",
+				);
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -1259,21 +1062,17 @@ describe("client", () => {
 				hostname: "127.0.0.1",
 				port: 0,
 				tls: {
-					cert: Bun.file(
-						`${import.meta.dir}/../../fixtures/tls/cert.pem`,
-					),
-					key: Bun.file(
-						`${import.meta.dir}/../../fixtures/tls/key.pem`,
-					),
+					cert: Bun.file(`${import.meta.dir}/../../fixtures/tls/cert.pem`),
+					key: Bun.file(`${import.meta.dir}/../../fixtures/tls/key.pem`),
 				},
 			});
 
 			try {
 				const { origin } = server.url;
 
-				expect(
-					await rejection(client<typeof app>(origin).users.get()),
-				).toBeInstanceOf(Error);
+				expect(await rejection(client<typeof app>(origin).users.get())).toBeInstanceOf(
+					Error,
+				);
 				expect(
 					await contentOf(
 						client<typeof app>(origin, {
@@ -1293,9 +1092,7 @@ describe("client", () => {
 
 			await server.stop(true);
 
-			expect(
-				await rejection(client<typeof app>(origin).users.get()),
-			).toBeInstanceOf(Error);
+			expect(await rejection(client<typeof app>(origin).users.get())).toBeInstanceOf(Error);
 		});
 	});
 
@@ -1303,9 +1100,7 @@ describe("client", () => {
 		const PNG = [137, 80, 78, 71, 13, 10, 26, 10, 0, 255];
 		const binary = new Module()
 			.route("GET", "/blob", () => ok(new Blob([new Uint8Array(PNG)])))
-			.route("GET", "/file", () =>
-				ok(new File([new Uint8Array(PNG)], "image")),
-			)
+			.route("GET", "/file", () => ok(new File([new Uint8Array(PNG)], "image")))
 			.route("GET", "/raw", () => ok(new Response(new Uint8Array(PNG))))
 			.route("GET", "/text", () => ok(new Blob(["abc"])));
 
@@ -1328,21 +1123,11 @@ describe("client", () => {
 			async (mode) => {
 				await using served = serveLocal(mode, encoded);
 
-				for (const coding of [
-					"gzip",
-					"x-gzip",
-					"deflate",
-					"br",
-					"zstd",
-				]) {
-					const reply = await served.api.encoded[":coding"].get({
-						params: { coding },
-					});
+				for (const coding of ["gzip", "x-gzip", "deflate", "br", "zstd"]) {
+					const reply = await served.api.encoded[":coding"].get({ params: { coding } });
 
 					expect(reply.content).toBe("hello");
-					expect(reply.raw.headers.get("content-encoding")).toBe(
-						coding,
-					);
+					expect(reply.raw.headers.get("content-encoding")).toBe(coding);
 				}
 			},
 		);
@@ -1353,10 +1138,7 @@ describe("client", () => {
 				await using served = serveLocal(mode, encoded);
 				const { signal } = new AbortController();
 				const replies = [
-					await served.api.encoded[":coding"].get({
-						params: { coding: "gzip" },
-						signal,
-					}),
+					await served.api.encoded[":coding"].get({ params: { coding: "gzip" }, signal }),
 					await served.api["encoded-async"].get({ signal }),
 					await served.api["encoded-redirect"].get(),
 				];
@@ -1406,8 +1188,7 @@ describe("client", () => {
 			const upstreamPath = socketPath();
 			const upstream = Bun.serve({
 				fetch: (request) =>
-					request.headers.get("accept-encoding")?.includes("gzip") ===
-					true
+					request.headers.get("accept-encoding")?.includes("gzip") === true
 						? new Response(Bun.gzipSync(HELLO), {
 								headers: {
 									connection: "keep-alive",
@@ -1418,10 +1199,7 @@ describe("client", () => {
 								},
 							})
 						: new Response(HELLO, {
-								headers: {
-									"content-type": "text/plain",
-									vary: "accept-encoding",
-								},
+								headers: { "content-type": "text/plain", vary: "accept-encoding" },
 							}),
 				unix: upstreamPath,
 			});
@@ -1431,8 +1209,7 @@ describe("client", () => {
 						decompress: false,
 						headers: {
 							"accept-encoding":
-								request.raw.headers.get("accept-encoding") ??
-								"identity",
+								request.raw.headers.get("accept-encoding") ?? "identity",
 						},
 						unix: upstreamPath,
 					});
@@ -1444,11 +1221,7 @@ describe("client", () => {
 					return ok(forwarded);
 				})
 				.route("GET", "/broken", async () =>
-					ok(
-						await fetch("http://localhost/", {
-							unix: upstreamPath,
-						}),
-					),
+					ok(await fetch("http://localhost/", { unix: upstreamPath })),
 				);
 
 			try {
@@ -1462,32 +1235,22 @@ describe("client", () => {
 				expect(memory.headers.get("content-encoding")).toBe("gzip");
 				expect(memory.headers.get("connection")).toBeNull();
 				expect(memory.headers.get("keep-alive")).toBeNull();
-				expect(
-					Bun.gunzipSync(new Uint8Array(await memory.arrayBuffer())),
-				).toEqual(HELLO);
+				expect(Bun.gunzipSync(new Uint8Array(await memory.arrayBuffer()))).toEqual(HELLO);
 
 				for (const mode of LOCAL_MODES) {
 					await using served = serveLocal(mode, proxy);
 
-					expect(await contentOf(served.api.proxy.get())).toBe(
-						"hello",
-					);
-					expect(
-						await rejection(served.api.broken.get()),
-					).toBeInstanceOf(Error);
+					expect(await contentOf(served.api.proxy.get())).toBe("hello");
+					expect(await rejection(served.api.broken.get())).toBeInstanceOf(Error);
 				}
 
 				const unix = socketPath();
 				const server = app.listen({ unix });
 
 				try {
-					const response = await fetch("http://localhost/proxy", {
-						unix,
-					});
+					const response = await fetch("http://localhost/proxy", { unix });
 
-					expect(response.headers.get("content-encoding")).toBe(
-						"gzip",
-					);
+					expect(response.headers.get("content-encoding")).toBe("gzip");
 					expect(response.headers.get("keep-alive")).toBeNull();
 					expect(await response.text()).toBe("hello");
 				} finally {
@@ -1510,10 +1273,7 @@ describe("client", () => {
 
 				spies.push(spy);
 
-				for (const call of [
-					served.api.echo["...path"].get,
-					served.api.probe.head,
-				]) {
+				for (const call of [served.api.echo["...path"].get, served.api.probe.head]) {
 					const error = await rejection(
 						loose(call)({ body: "x", params: { path: ["x"] } }),
 					);
@@ -1537,9 +1297,7 @@ describe("client", () => {
 
 				spies.push(spy);
 
-				const error = await rejection(
-					loose(served.api.trace.trace)({ body: "x" }),
-				);
+				const error = await rejection(loose(served.api.trace.trace)({ body: "x" }));
 
 				expect(error).toBeInstanceOf(TypeError);
 				expect((error as Error).message).toBe(BODILESS);
@@ -1552,16 +1310,11 @@ describe("client", () => {
 			async (method) => {
 				const init = { body: "x", method };
 
-				expect(new Request("http://localhost/", init).method).toBe(
-					method,
-				);
+				expect(new Request("http://localhost/", init).method).toBe(method);
 				expect(
 					(
 						(await rejection(
-							fetch("http://localhost/", {
-								...init,
-								unix: socketPath(),
-							}),
+							fetch("http://localhost/", { ...init, unix: socketPath() }),
 						)) as Error
 					).message,
 				).toBe(BODILESS);
@@ -1579,14 +1332,10 @@ describe("client", () => {
 					},
 				});
 
-				expect(
-					await contentOf(
-						served.api.raw.post({ body: new Blob(["blob"]) }),
-					),
-				).toBe("blob");
-				expect(
-					await contentOf(served.api.raw.post({ body: stream })),
-				).toBe("hello");
+				expect(await contentOf(served.api.raw.post({ body: new Blob(["blob"]) }))).toBe(
+					"blob",
+				);
+				expect(await contentOf(served.api.raw.post({ body: stream }))).toBe("hello");
 			},
 		);
 	});
@@ -1604,37 +1353,29 @@ describe("client", () => {
 			const spy = spyFetch();
 			const api = client<typeof spa>("https://example.com/api/");
 
-			expect(
-				routeUrl(api.files[":id"].get, { params: { id: "a/b c" } }),
-			).toBe("https://example.com/api/files/a%2Fb%20c");
-			expect(
-				routeUrl(api.search.get, {
-					query: { many: ["a", "b"], q: "x y" },
-				}),
-			).toBe(
+			expect(routeUrl(api.files[":id"].get, { params: { id: "a/b c" } })).toBe(
+				"https://example.com/api/files/a%2Fb%20c",
+			);
+			expect(routeUrl(api.search.get, { query: { many: ["a", "b"], q: "x y" } })).toBe(
 				"https://example.com/api/search?many=[%22a%22%2C%22b%22%5D&q=x%20y",
 			);
-			expect(routeUrl(api.search.get)).toBe(
-				"https://example.com/api/search",
+			expect(routeUrl(api.search.get)).toBe("https://example.com/api/search");
+			expect(routeUrl(api.rest["...parts"].get, { params: { parts: ["a", "b"] } })).toBe(
+				"https://example.com/api/rest/a/b",
 			);
-			expect(
-				routeUrl(api.rest["...parts"].get, {
-					params: { parts: ["a", "b"] },
-				}),
-			).toBe("https://example.com/api/rest/a/b");
 			expect(routeUrl(api.live.ws)).toBe("wss://example.com/api/live");
-			expect(
-				routeUrl(client<typeof spa>("http://example.com").live.ws),
-			).toBe("ws://example.com/live");
+			expect(routeUrl(client<typeof spa>("http://example.com").live.ws)).toBe(
+				"ws://example.com/live",
+			);
 			expect(spy).not.toHaveBeenCalled();
 		});
 
 		it("should throw the param errors of the path and refuse a function that is not a route", () => {
 			const api = client<typeof spa>("http://example.com");
 
-			expect(() =>
-				routeUrl(api.files[":id"].get, { params: { id: ".." } }),
-			).toThrow('path param "id" cannot be "." or ".."');
+			expect(() => routeUrl(api.files[":id"].get, { params: { id: ".." } })).toThrow(
+				'path param "id" cannot be "." or ".."',
+			);
 			expect(() =>
 				routeUrl(api.rest["...parts"].get, {
 					params: { parts: [] as unknown as [string] },
@@ -1648,9 +1389,9 @@ describe("client", () => {
 		it("should use the origin of a listening app and the local origin otherwise", async () => {
 			const api = client(spa);
 
-			expect(
-				routeUrl(api.files[":id"].get, { params: { id: "1" } }),
-			).toBe("http://localhost/files/1");
+			expect(routeUrl(api.files[":id"].get, { params: { id: "1" } })).toBe(
+				"http://localhost/files/1",
+			);
 			expect(routeUrl(api.live.ws)).toBe("ws://localhost/live");
 
 			const unix = socketPath();
@@ -1658,18 +1399,12 @@ describe("client", () => {
 
 			expect(routeUrl(api.search.get)).toBe("http://localhost/search");
 			expect(routeUrl(api.live.ws)).toBe(`ws+unix://${unix}:/live`);
-			expect(
-				routeUrl(
-					client<typeof spa>("http://localhost/api/", { unix }).live
-						.ws,
-				),
-			).toBe(`ws+unix://${unix}:/api/live`);
-			expect(
-				routeUrl(
-					client<typeof spa>("http://localhost", () => ({ unix }))
-						.live.ws,
-				),
-			).toBe("ws://localhost/live");
+			expect(routeUrl(client<typeof spa>("http://localhost/api/", { unix }).live.ws)).toBe(
+				`ws+unix://${unix}:/api/live`,
+			);
+			expect(routeUrl(client<typeof spa>("http://localhost", () => ({ unix })).live.ws)).toBe(
+				"ws://localhost/live",
+			);
 
 			const opened = Promise.withResolvers<string>();
 			const raw = new WebSocket(routeUrl(api.live.ws));
@@ -1692,9 +1427,7 @@ describe("client", () => {
 
 			try {
 				expect(routeUrl(api.search.get)).toBe(`${origin}/search`);
-				expect(routeUrl(api.live.ws)).toBe(
-					`${origin.replace("http", "ws")}/live`,
-				);
+				expect(routeUrl(api.live.ws)).toBe(`${origin.replace("http", "ws")}/live`);
 			} finally {
 				await server.stop(true);
 			}

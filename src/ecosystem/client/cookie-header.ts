@@ -1,10 +1,7 @@
 const BROWSER_COOKIES =
 	"a browser cannot send the cookies of a call, only those of its own cookie jar";
 
-const withoutCookies = (
-	header: string,
-	cookies: Readonly<Record<string, string>>,
-): string => {
+const withoutCookies = (header: string, cookies: Readonly<Record<string, string>>): string => {
 	const pairs = header.split(";");
 
 	let kept = "";
@@ -13,10 +10,7 @@ const withoutCookies = (
 		const pair = pairs[i]!.trim();
 		const at = pair.indexOf("=");
 
-		if (
-			pair !== "" &&
-			!Object.hasOwn(cookies, at === -1 ? pair : pair.slice(0, at))
-		) {
+		if (pair !== "" && !Object.hasOwn(cookies, at === -1 ? pair : pair.slice(0, at))) {
 			kept += `${kept === "" ? "" : "; "}${pair}`;
 		}
 	}

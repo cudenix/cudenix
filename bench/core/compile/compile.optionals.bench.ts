@@ -1,9 +1,4 @@
-import {
-	type BenchFunction,
-	type BenchScenario,
-	importRoot,
-	runBench,
-} from "../../harness";
+import { type BenchFunction, type BenchScenario, importRoot, runBench } from "../../harness";
 
 type Api = typeof import("@/index");
 
@@ -46,15 +41,9 @@ const declare = (size: number): string[] => {
 	return paths;
 };
 
-const scenario = (
-	name: string,
-	size: number,
-	url: string,
-	body: string,
-): Scenario => ({
+const scenario = (name: string, size: number, url: string, body: string): Scenario => ({
 	body,
-	inputs: () =>
-		Array.from({ length: BATCH }, () => new Request(`${ORIGIN}${url}`)),
+	inputs: () => Array.from({ length: BATCH }, () => new Request(`${ORIGIN}${url}`)),
 	name: `${name} ${size}`,
 	size,
 });
@@ -67,30 +56,10 @@ const SCENARIOS: readonly Scenario[] = SIZES.flatMap((size) => {
 	return [
 		scenario("static", size, `/s${last}/items`, `/s${last}/items`),
 		scenario("param", size, `/p${last + 1}/42`, `/p${last + 1}/:id`),
-		scenario(
-			"trailing absent",
-			size,
-			`/o${last + 2}`,
-			`/o${last + 2}/:id?`,
-		),
-		scenario(
-			"trailing present",
-			size,
-			`/o${last + 2}/42`,
-			`/o${last + 2}/:id?`,
-		),
-		scenario(
-			"inner absent",
-			size,
-			`/v${last + 3}/docs`,
-			`/v${last + 3}/:lang?/docs`,
-		),
-		scenario(
-			"inner present",
-			size,
-			`/v${last + 3}/en/docs`,
-			`/v${last + 3}/:lang?/docs`,
-		),
+		scenario("trailing absent", size, `/o${last + 2}`, `/o${last + 2}/:id?`),
+		scenario("trailing present", size, `/o${last + 2}/42`, `/o${last + 2}/:id?`),
+		scenario("inner absent", size, `/v${last + 3}/docs`, `/v${last + 3}/:lang?/docs`),
+		scenario("inner present", size, `/v${last + 3}/en/docs`, `/v${last + 3}/:lang?/docs`),
 		scenario("miss", size, "/nope/nope/nope", ""),
 	];
 });
@@ -129,9 +98,7 @@ await runBench<Subject, Input>({
 			return status === 404 ? undefined : `answered ${status}`;
 		}
 
-		return status === 200 && body === expected
-			? undefined
-			: `answered ${status} ${body}`;
+		return status === 200 && body === expected ? undefined : `answered ${status} ${body}`;
 	},
 	normalize: async (output) => {
 		const response = await (output as Promise<Response> | Response);

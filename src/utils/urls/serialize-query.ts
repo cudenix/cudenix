@@ -20,9 +20,7 @@ const serializeValue = (value: unknown): string => {
 	return encodeURIComponent(String(json));
 };
 
-export const serializeQuery = (
-	query: Readonly<Record<string, unknown>>,
-): string => {
+export const serializeQuery = (query: Readonly<Record<string, unknown>>): string => {
 	const keys = Object.keys(query);
 
 	let search = "";

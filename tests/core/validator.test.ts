@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
@@ -29,8 +21,7 @@ const BAD_ISSUES = [{ message: "bad", path: [] }];
 const reject = (
 	issues: readonly StandardSchemaV1.Issue[] = BAD,
 	async?: "resolved" | "suspended",
-): TestSchema<unknown, unknown> =>
-	schema({ async, check: () => false, issues });
+): TestSchema<unknown, unknown> => schema({ async, check: () => false, issues });
 
 const countedSchema = (): {
 	reads: () => number;
@@ -52,17 +43,12 @@ const countedSchema = (): {
 	};
 };
 
-const queryModule = (
-	query: StandardSchemaV1,
-	handled: string[] = [],
-): AnyModule =>
-	new Module()
-		.validator({ request: { query } })
-		.route("GET", "/a", (context) => {
-			handled.push("route");
+const queryModule = (query: StandardSchemaV1, handled: string[] = []): AnyModule =>
+	new Module().validator({ request: { query } }).route("GET", "/a", (context) => {
+		handled.push("route");
 
-			return ok(context.request.query);
-		});
+		return ok(context.request.query);
+	});
 
 const vendorIssues = (input: unknown): StandardSchemaV1.Issue[] => {
 	const issue = {
@@ -81,22 +67,15 @@ const stringLists: StandardSchemaV1<Record<string, string[]>> = {
 		validate: (value) => {
 			const issues: StandardSchemaV1.Issue[] = [];
 
-			for (const [key, items] of Object.entries(
-				value as Record<string, unknown[]>,
-			)) {
+			for (const [key, items] of Object.entries(value as Record<string, unknown[]>)) {
 				for (let i = 0; i < items.length; i++) {
 					if (typeof items[i] !== "string") {
-						issues.push({
-							message: "expected string",
-							path: [key, i],
-						});
+						issues.push({ message: "expected string", path: [key, i] });
 					}
 				}
 			}
 
-			return issues.length === 0
-				? { value: value as Record<string, string[]> }
-				: { issues };
+			return issues.length === 0 ? { value: value as Record<string, string[]> } : { issues };
 		},
 		vendor: "test",
 		version: 1,
@@ -107,10 +86,7 @@ const vendorModule = (): AnyModule =>
 	new Module().route("POST", "/a", () => ok("v1"), {
 		validator: {
 			request: {
-				body: schema({
-					check: () => false,
-					issues: vendorIssues({ password: "hunter2" }),
-				}),
+				body: schema({ check: () => false, issues: vendorIssues({ password: "hunter2" }) }),
 			},
 		},
 	});
@@ -156,9 +132,7 @@ describe("core/validator", () => {
 
 			expect(result).toBeInstanceOf(Response);
 			expect((result as Response).status).toBe(422);
-			expect(await (result as Response).json()).toEqual({
-				query: BAD_ISSUES,
-			});
+			expect(await (result as Response).json()).toEqual({ query: BAD_ISSUES });
 			expect(handled).toEqual([]);
 		});
 
@@ -174,9 +148,7 @@ describe("core/validator", () => {
 		});
 
 		it("should answer an already resolved schema without a promise", async () => {
-			const valid = new Cudenix(
-				queryModule(schema({ async: "resolved" })),
-			);
+			const valid = new Cudenix(queryModule(schema({ async: "resolved" })));
 			const invalid = new Cudenix(queryModule(reject(BAD, "resolved")));
 
 			const passed = valid.fetch(request("/a?a=v1"));
@@ -186,15 +158,11 @@ describe("core/validator", () => {
 			expect(failed).toBeInstanceOf(Response);
 			expect(await (passed as Response).json()).toEqual({ a: "v1" });
 			expect((failed as Response).status).toBe(422);
-			expect(await (failed as Response).json()).toEqual({
-				query: BAD_ISSUES,
-			});
+			expect(await (failed as Response).json()).toEqual({ query: BAD_ISSUES });
 		});
 
 		it("should answer a suspended schema with a promise", async () => {
-			const valid = new Cudenix(
-				queryModule(schema({ async: "suspended" })),
-			);
+			const valid = new Cudenix(queryModule(schema({ async: "suspended" })));
 			const invalid = new Cudenix(queryModule(reject(BAD, "suspended")));
 
 			const passed = valid.fetch(request("/a?a=v1"));
@@ -233,18 +201,13 @@ describe("core/validator", () => {
 			};
 			const app = new Cudenix(
 				new Module()
-					.validator({
-						request: { query: { "~standard": standard } },
-					})
+					.validator({ request: { query: { "~standard": standard } } })
 					.route("GET", "/a", (context) => ok(context.request.query)),
 			);
 
 			const result = await app.fetch(request("/a?a=v1"));
 
-			expect(await result.json()).toEqual({
-				tag: "method",
-				value: { a: "v1" },
-			});
+			expect(await result.json()).toEqual({ tag: "method", value: { a: "v1" } });
 		});
 	});
 
@@ -258,26 +221,14 @@ describe("core/validator", () => {
 				new Module().route(
 					"GET",
 					"/a/:id",
-					({
-						request: {
-							cookies: c,
-							headers: h,
-							params: p,
-							query: q,
-						},
-					}) => ok(`${h["x-a"]}:${q.q}:${c.c}:${p.id}`),
-					{
-						validator: {
-							request: { cookies, headers, params, query },
-						},
-					},
+					({ request: { cookies: c, headers: h, params: p, query: q } }) =>
+						ok(`${h["x-a"]}:${q.q}:${c.c}:${p.id}`),
+					{ validator: { request: { cookies, headers, params, query } } },
 				),
 			);
 
 			const result = app.fetch(
-				request("/a/1?q=v2", {
-					headers: { cookie: "c=v3", "x-a": "v1" },
-				}),
+				request("/a/1?q=v2", { headers: { cookie: "c=v3", "x-a": "v1" } }),
 			);
 
 			expect(result).toBeInstanceOf(Response);
@@ -290,9 +241,7 @@ describe("core/validator", () => {
 
 		it("should carry each schema's issues under its slot", async () => {
 			const headerIssues = [{ message: "bad header", path: ["x-a"] }];
-			const queryIssues = [
-				{ message: "bad query", path: [{ key: "q" }] },
-			];
+			const queryIssues = [{ message: "bad query", path: [{ key: "q" }] }];
 			const app = new Cudenix(
 				new Module()
 					.validator({
@@ -318,10 +267,7 @@ describe("core/validator", () => {
 			const app = new Cudenix(
 				new Module()
 					.validator({
-						request: {
-							body: schema(),
-							query: reject([{ message: "bad-query" }]),
-						},
+						request: { body: schema(), query: reject([{ message: "bad-query" }]) },
 					})
 					.route("POST", "/a", () => ok("v1")),
 			);
@@ -329,9 +275,7 @@ describe("core/validator", () => {
 			const result = await app.fetch(request("/a", { method: "POST" }));
 
 			expect(result.status).toBe(422);
-			expect(await result.json()).toEqual({
-				query: [{ message: "bad-query", path: [] }],
-			});
+			expect(await result.json()).toEqual({ query: [{ message: "bad-query", path: [] }] });
 		});
 
 		it("should collect issues across a suspended slot and a later sync slot", async () => {
@@ -366,9 +310,7 @@ describe("core/validator", () => {
 					),
 			);
 
-			const result = await app.fetch(
-				request("/a?a=v1", { headers: { cookie: "c=v1" } }),
-			);
+			const result = await app.fetch(request("/a?a=v1", { headers: { cookie: "c=v1" } }));
 
 			expect(await result.text()).toBe("undefined:undefined");
 		});
@@ -382,9 +324,7 @@ describe("core/validator", () => {
 		};
 
 		it("should answer only message and path for vendor issues that carry bigints, regexps and the input", async () => {
-			const result = await new Cudenix(vendorModule()).fetch(
-				request("/a", post),
-			);
+			const result = await new Cudenix(vendorModule()).fetch(request("/a", post));
 			const text = await result.text();
 
 			expect(result.status).toBe(422);
@@ -410,69 +350,49 @@ describe("core/validator", () => {
 				"a long key repeated in every issue",
 				{ ["k".repeat(40_000)]: Array.from({ length: 300 }, () => 1) },
 			],
-			[
-				"one issue per element",
-				{ k: Array.from({ length: 500_000 }, () => 1) },
-			],
-		])(
-			"should answer a 422 below 128 KiB to a hostile body with %s",
-			async (_, body) => {
-				const app = new Cudenix(
-					new Module().route("POST", "/a", () => ok("v1"), {
-						validator: { request: { body: stringLists } },
-					}),
-				);
+			["one issue per element", { k: Array.from({ length: 500_000 }, () => 1) }],
+		])("should answer a 422 below 128 KiB to a hostile body with %s", async (_, body) => {
+			const app = new Cudenix(
+				new Module().route("POST", "/a", () => ok("v1"), {
+					validator: { request: { body: stringLists } },
+				}),
+			);
 
-				const result = await app.fetch(
-					request("/a", {
-						body: JSON.stringify(body),
-						headers: { "content-type": "application/json" },
-						method: "POST",
-					}),
-				);
-				const text = await result.text();
-				const issues = (JSON.parse(text) as { body: unknown[] }).body;
+			const result = await app.fetch(
+				request("/a", {
+					body: JSON.stringify(body),
+					headers: { "content-type": "application/json" },
+					method: "POST",
+				}),
+			);
+			const text = await result.text();
+			const issues = (JSON.parse(text) as { body: unknown[] }).body;
 
-				expect(result.status).toBe(422);
-				expect(text.length).toBeLessThan(131_072);
-				expect(issues.length).toBeGreaterThan(0);
-				expect(issues.length).toBeLessThanOrEqual(64);
-				expect(issues[0]).toEqual({
-					message: "expected string",
-					path: [Object.keys(body)[0], 0],
-				});
-			},
-		);
+			expect(result.status).toBe(422);
+			expect(text.length).toBeLessThan(131_072);
+			expect(issues.length).toBeGreaterThan(0);
+			expect(issues.length).toBeLessThanOrEqual(64);
+			expect(issues[0]).toEqual({
+				message: "expected string",
+				path: [Object.keys(body)[0], 0],
+			});
+		});
 	});
 
 	describe("malformed body", () => {
-		const MALFORMED = {
-			body: [{ message: "malformed request body", path: [] }],
-		};
+		const MALFORMED = { body: [{ message: "malformed request body", path: [] }] };
 		const bodies: [string, RequestInit][] = [
 			[
 				"broken JSON",
-				{
-					body: "{",
-					headers: { "content-type": "application/json" },
-					method: "POST",
-				},
+				{ body: "{", headers: { "content-type": "application/json" }, method: "POST" },
 			],
 			[
 				"empty JSON",
-				{
-					body: "",
-					headers: { "content-type": "application/json" },
-					method: "POST",
-				},
+				{ body: "", headers: { "content-type": "application/json" }, method: "POST" },
 			],
 			[
 				"multipart without a boundary",
-				{
-					body: "a=1",
-					headers: { "content-type": "multipart/form-data" },
-					method: "POST",
-				},
+				{ body: "a=1", headers: { "content-type": "multipart/form-data" }, method: "POST" },
 			],
 		];
 
@@ -490,9 +410,7 @@ describe("core/validator", () => {
 			"should answer a typed 400 for %s and skip the handler",
 			async (_, init) => {
 				const handled: string[] = [];
-				const result = await new Cudenix(bodyModule(handled)).fetch(
-					request("/a", init),
-				);
+				const result = await new Cudenix(bodyModule(handled)).fetch(request("/a", init));
 
 				expect(result.status).toBe(400);
 				expect(await result.json()).toEqual(MALFORMED);
@@ -501,23 +419,20 @@ describe("core/validator", () => {
 			},
 		);
 
-		it.each(bodies)(
-			"should answer the same 400 for %s over the network",
-			async (_, init) => {
-				const handled: string[] = [];
+		it.each(bodies)("should answer the same 400 for %s over the network", async (_, init) => {
+			const handled: string[] = [];
 
-				await using server = serveApp(bodyModule(handled));
+			await using server = serveApp(bodyModule(handled));
 
-				const result = await server.fetch("/a", init);
-				const text = await result.text();
+			const result = await server.fetch("/a", init);
+			const text = await result.text();
 
-				expect(result.status).toBe(400);
-				expect(JSON.parse(text)).toEqual(MALFORMED);
-				expect(text).not.toContain("at ");
-				expect(handled).toEqual([]);
-				expect(errors).toHaveBeenCalledTimes(0);
-			},
-		);
+			expect(result.status).toBe(400);
+			expect(JSON.parse(text)).toEqual(MALFORMED);
+			expect(text).not.toContain("at ");
+			expect(handled).toEqual([]);
+			expect(errors).toHaveBeenCalledTimes(0);
+		});
 
 		it("should let the 400 win over the issues of another slot", async () => {
 			const app = new Cudenix(
@@ -591,9 +506,7 @@ describe("core/validator", () => {
 						try {
 							return await next();
 						} catch (error) {
-							return fail(String(error === thrown), {
-								status: 500,
-							});
+							return fail(String(error === thrown), { status: 500 });
 						}
 					})
 					.route("POST", "/a", () => ok("v1"), {
@@ -623,8 +536,7 @@ describe("core/validator", () => {
 	});
 
 	describe("body already read", () => {
-		const READ_TWICE =
-			"request body was already read; clone the request before reading it";
+		const READ_TWICE = "request body was already read; clone the request before reading it";
 
 		let errors: Mock<typeof console.error>;
 
@@ -657,9 +569,7 @@ describe("core/validator", () => {
 			expect(await result.text()).toBe("");
 			expect(handled).toEqual([]);
 			expect(errors).toHaveBeenCalledTimes(1);
-			expect((errors.mock.calls[0]![0] as Error).message).toBe(
-				READ_TWICE,
-			);
+			expect((errors.mock.calls[0]![0] as Error).message).toBe(READ_TWICE);
 		});
 
 		it("should hand the error to a boundary as any other throw", async () => {
@@ -676,12 +586,9 @@ describe("core/validator", () => {
 						}
 					})
 					.use(
-						readingModule((raw) => raw.text()).route(
-							"POST",
-							"/a",
-							() => ok("v1"),
-							{ validator: { request: { body: schema() } } },
-						),
+						readingModule((raw) => raw.text()).route("POST", "/a", () => ok("v1"), {
+							validator: { request: { body: schema() } },
+						}),
 					),
 			);
 
@@ -696,12 +603,9 @@ describe("core/validator", () => {
 		it("should parse the body after a middleware that read a clone", async () => {
 			const body = schema();
 			const app = new Cudenix(
-				readingModule((raw) => raw.clone().text()).route(
-					"POST",
-					"/a",
-					() => ok("v1"),
-					{ validator: { request: { body } } },
-				),
+				readingModule((raw) => raw.clone().text()).route("POST", "/a", () => ok("v1"), {
+					validator: { request: { body } },
+				}),
 			);
 
 			const result = await app.fetch(request("/a", JSON_POST));
@@ -722,9 +626,7 @@ describe("core/validator", () => {
 			const result = await app.fetch(request("/a", JSON_POST));
 
 			expect(result.status).toBe(500);
-			expect((errors.mock.calls[0]![0] as Error).message).toBe(
-				READ_TWICE,
-			);
+			expect((errors.mock.calls[0]![0] as Error).message).toBe(READ_TWICE);
 		});
 	});
 
@@ -743,16 +645,8 @@ describe("core/validator", () => {
 					.route(
 						"POST",
 						"/hook",
-						(context) =>
-							ok({
-								parsed: context.request.body,
-								raw: context.store.text,
-							}),
-						{
-							validator: {
-								request: { body: schema<{ event: string }>() },
-							},
-						},
+						(context) => ok({ parsed: context.request.body, raw: context.store.text }),
+						{ validator: { request: { body: schema<{ event: string }>() } } },
 					),
 			);
 			const payload = '{"event":"paid"}';
@@ -773,10 +667,7 @@ describe("core/validator", () => {
 				}),
 			);
 
-			expect(await signed.json()).toEqual({
-				parsed: { event: "paid" },
-				raw: payload,
-			});
+			expect(await signed.json()).toEqual({ parsed: { event: "paid" }, raw: payload });
 			expect(tampered.status).toBe(401);
 		});
 
@@ -788,13 +679,9 @@ describe("core/validator", () => {
 				await using server = serveApp(
 					new Module()
 						.middleware((context, next) => {
-							const length =
-								context.request.raw.headers.get(
-									"content-length",
-								);
+							const length = context.request.raw.headers.get("content-length");
 
-							return length === null ||
-								Number.parseInt(length, 10) > 16
+							return length === null || Number.parseInt(length, 10) > 16
 								? fail("too large", { status: 413 })
 								: next();
 						})
@@ -865,11 +752,11 @@ describe("core/validator", () => {
 			const replaced = await seen.promise;
 
 			expect(await result.text()).toBe("v1");
-			expect([
-				replaced.url,
-				replaced.method,
-				replaced.headers.get("x-a"),
-			]).toEqual(["http://localhost/a?b=1", "POST", "v1"]);
+			expect([replaced.url, replaced.method, replaced.headers.get("x-a")]).toEqual([
+				"http://localhost/a?b=1",
+				"POST",
+				"v1",
+			]);
 			expect(replaced.signal.aborted).toBe(false);
 
 			aborter.abort();
@@ -893,33 +780,25 @@ describe("core/validator", () => {
 
 							context.request.raw = new Request(raw, {
 								body: raw.body?.pipeThrough(
-									new TransformStream<Uint8Array, Uint8Array>(
-										{
-											transform(chunk, controller) {
-												size += chunk.byteLength;
+									new TransformStream<Uint8Array, Uint8Array>({
+										transform(chunk, controller) {
+											size += chunk.byteLength;
 
-												if (size > limit) {
-													exceeded = true;
-													controller.error(
-														new RangeError(
-															"too large",
-														),
-													);
-												} else {
-													controller.enqueue(chunk);
-												}
-											},
+											if (size > limit) {
+												exceeded = true;
+												controller.error(new RangeError("too large"));
+											} else {
+												controller.enqueue(chunk);
+											}
 										},
-									),
+									}),
 								),
 								method: raw.method,
 							});
 
 							const done = await next();
 
-							return exceeded
-								? fail("too large", { status: 413 })
-								: done;
+							return exceeded ? fail("too large", { status: 413 }) : done;
 						})
 						.route(
 							"POST",
@@ -940,9 +819,7 @@ describe("core/validator", () => {
 					fetch("http://localhost/small", {
 						body: new ReadableStream({
 							pull(controller) {
-								controller.enqueue(
-									new TextEncoder().encode("x".repeat(size)),
-								);
+								controller.enqueue(new TextEncoder().encode("x".repeat(size)));
 								controller.close();
 							},
 						}),
@@ -993,21 +870,14 @@ describe("core/validator", () => {
 			const app = new Cudenix(
 				new Module()
 					.validator({ request: { query: first } })
-					.route(
-						"GET",
-						"/a",
-						(context) => ok(context.request.query),
-						{ validator: { request: { query: second } } },
-					),
+					.route("GET", "/a", (context) => ok(context.request.query), {
+						validator: { request: { query: second } },
+					}),
 			);
 
 			const result = await app.fetch(request("/a?n=v1"));
 
-			expect(await result.json()).toEqual({
-				n: "v1?",
-				page: 2,
-				tenant: "t1",
-			});
+			expect(await result.json()).toEqual({ n: "v1?", page: 2, tenant: "t1" });
 			expect(first.inputs).toEqual([{ n: "v1" }]);
 			expect(second.inputs).toEqual([{ n: "v1" }]);
 		});
@@ -1020,9 +890,7 @@ describe("core/validator", () => {
 				new Module()
 					.validator({ request: { body: counter } })
 					.validator({ request: { body: counter } })
-					.route("POST", "/a", (context) =>
-						ok(`${context.request.body.n}`),
-					),
+					.route("POST", "/a", (context) => ok(`${context.request.body.n}`)),
 			);
 
 			const result = await app.fetch(request("/a", { method: "POST" }));
@@ -1035,9 +903,7 @@ describe("core/validator", () => {
 			const array = schema<number[], unknown>({ map: () => [1, 2] });
 			const later = schema<number[], unknown>({ map: () => [3] });
 			const scalar = schema<string, unknown>({ map: () => "first" });
-			const object = schema<{ v: string }, unknown>({
-				map: () => ({ v: "second" }),
-			});
+			const object = schema<{ v: string }, unknown>({ map: () => ({ v: "second" }) });
 			const app = new Cudenix(
 				new Module()
 					.validator({ request: { body: array, query: scalar } })
@@ -1045,15 +911,8 @@ describe("core/validator", () => {
 						"POST",
 						"/a",
 						(context) =>
-							ok({
-								body: context.request.body,
-								query: context.request.query,
-							}),
-						{
-							validator: {
-								request: { body: later, query: object },
-							},
-						},
+							ok({ body: context.request.body, query: context.request.query }),
+						{ validator: { request: { body: later, query: object } } },
 					),
 			);
 
@@ -1065,21 +924,14 @@ describe("core/validator", () => {
 				}),
 			);
 
-			expect(await result.json()).toEqual({
-				body: [3],
-				query: { v: "second" },
-			});
+			expect(await result.json()).toEqual({ body: [3], query: { v: "second" } });
 			expect(later.inputs).toEqual([[0]]);
 		});
 
 		it("should merge into a null-prototype output and skip class instances", async () => {
-			const bare = Object.assign(Object.create(null) as object, {
-				a: "v1",
-			});
+			const bare = Object.assign(Object.create(null) as object, { a: "v1" });
 			const first = schema<object, unknown>({ map: () => bare });
-			const second = schema<object, unknown>({
-				map: () => ({ b: "v2" }),
-			});
+			const second = schema<object, unknown>({ map: () => ({ b: "v2" }) });
 			const dated = schema<Date, unknown>({ map: () => new Date(0) });
 			const after = schema<object, unknown>({ map: () => ({ c: "v3" }) });
 			const app = new Cudenix(
@@ -1089,15 +941,8 @@ describe("core/validator", () => {
 						"GET",
 						"/a",
 						(context) =>
-							ok({
-								cookies: context.request.cookies,
-								query: context.request.query,
-							}),
-						{
-							validator: {
-								request: { cookies: after, query: second },
-							},
-						},
+							ok({ cookies: context.request.cookies, query: context.request.query }),
+						{ validator: { request: { cookies: after, query: second } } },
 					),
 			);
 
@@ -1115,26 +960,15 @@ describe("core/validator", () => {
 				const app = new Cudenix(
 					new Module()
 						.validator({
-							request: {
-								query: schema<unknown, unknown>({
-									map: () => earlier,
-								}),
-							},
+							request: { query: schema<unknown, unknown>({ map: () => earlier }) },
 						})
-						.route(
-							"GET",
-							"/a",
-							(context) => ok({ query: context.request.query }),
-							{
-								validator: {
-									request: {
-										query: schema<object, unknown>({
-											map: () => ({ a: "v1" }),
-										}),
-									},
+						.route("GET", "/a", (context) => ok({ query: context.request.query }), {
+							validator: {
+								request: {
+									query: schema<object, unknown>({ map: () => ({ a: "v1" }) }),
 								},
 							},
-						),
+						}),
 				);
 
 				const result = await app.fetch(request("/a"));
@@ -1146,9 +980,7 @@ describe("core/validator", () => {
 
 		it("should show a middleware between two validators the first output", async () => {
 			const seen: unknown[] = [];
-			const first = schema<{ a: string }, unknown>({
-				map: () => ({ a: "v1" }),
-			});
+			const first = schema<{ a: string }, unknown>({ map: () => ({ a: "v1" }) });
 			const second = schema<{ b: string }, unknown>({
 				async: "suspended",
 				map: () => ({ b: "v2" }),
@@ -1161,12 +993,9 @@ describe("core/validator", () => {
 
 						return next();
 					})
-					.route(
-						"GET",
-						"/a",
-						(context) => ok(context.request.query),
-						{ validator: { request: { query: second } } },
-					),
+					.route("GET", "/a", (context) => ok(context.request.query), {
+						validator: { request: { query: second } },
+					}),
 			);
 
 			const result = await app.fetch(request("/a?raw=1"));
@@ -1177,16 +1006,12 @@ describe("core/validator", () => {
 		});
 
 		it("should 422 when the later validator rejects the raw slot", async () => {
-			const first = schema<{ a: string }, unknown>({
-				map: () => ({ a: "v1" }),
-			});
+			const first = schema<{ a: string }, unknown>({ map: () => ({ a: "v1" }) });
 			const app = new Cudenix(
 				new Module()
 					.validator({ request: { query: first } })
 					.route("GET", "/a", () => ok("v1"), {
-						validator: {
-							request: { query: reject(BAD, "suspended") },
-						},
+						validator: { request: { query: reject(BAD, "suspended") } },
 					}),
 			);
 
@@ -1197,23 +1022,16 @@ describe("core/validator", () => {
 		});
 
 		it("should merge a repeated slot across a group and its route", async () => {
-			const tenant = schema<{ tenant: string }, unknown>({
-				map: () => ({ tenant: "t1" }),
-			});
-			const page = schema<{ page: string }, unknown>({
-				map: () => ({ page: "p1" }),
-			});
+			const tenant = schema<{ tenant: string }, unknown>({ map: () => ({ tenant: "t1" }) });
+			const page = schema<{ page: string }, unknown>({ map: () => ({ page: "p1" }) });
 			const app = new Cudenix(
 				new Module().group(
 					(module) =>
 						module
 							.validator({ request: { query: tenant } })
-							.route(
-								"GET",
-								"/a",
-								(context) => ok(context.request.query),
-								{ validator: { request: { query: page } } },
-							),
+							.route("GET", "/a", (context) => ok(context.request.query), {
+								validator: { request: { query: page } },
+							}),
 					{ prefix: "/g" },
 				),
 			);
@@ -1226,30 +1044,17 @@ describe("core/validator", () => {
 		});
 
 		it("should merge a repeated slot across a used module and its route", async () => {
-			const tenant = schema<{ tenant: string }, unknown>({
-				map: () => ({ tenant: "t1" }),
-			});
-			const page = schema<{ page: string }, unknown>({
-				map: () => ({ page: "p1" }),
-			});
+			const tenant = schema<{ tenant: string }, unknown>({ map: () => ({ tenant: "t1" }) });
+			const page = schema<{ page: string }, unknown>({ map: () => ({ page: "p1" }) });
 			const app = new Cudenix(
 				new Module()
-					.use(
-						new Module().validator({
-							request: { headers: tenant },
-						}),
-					)
-					.route(
-						"GET",
-						"/a",
-						(context) => ok(context.request.headers),
-						{ validator: { request: { headers: page } } },
-					),
+					.use(new Module().validator({ request: { headers: tenant } }))
+					.route("GET", "/a", (context) => ok(context.request.headers), {
+						validator: { request: { headers: page } },
+					}),
 			);
 
-			const result = await app.fetch(
-				request("/a", { headers: { "x-raw": "1" } }),
-			);
+			const result = await app.fetch(request("/a", { headers: { "x-raw": "1" } }));
 
 			expect(await result.json()).toEqual({ page: "p1", tenant: "t1" });
 			expect(page.inputs[0]).toMatchObject({ "x-raw": "1" });
@@ -1264,12 +1069,9 @@ describe("core/validator", () => {
 			});
 			const module = new Module()
 				.validator({ request: { params: first } })
-				.route(
-					"GET",
-					"/a/:id",
-					(context) => ok(context.request.params),
-					{ validator: { request: { params: second } } },
-				);
+				.route("GET", "/a/:id", (context) => ok(context.request.params), {
+					validator: { request: { params: second } },
+				});
 			const app = new Cudenix(module);
 
 			const result = await app.fetch(request("/a/7"));
@@ -1284,21 +1086,14 @@ describe("core/validator", () => {
 		});
 
 		it("should merge repeated params when the path declares none", async () => {
-			const first = schema<{ a: string }, unknown>({
-				map: () => ({ a: "v1" }),
-			});
-			const second = schema<{ b: string }, unknown>({
-				map: () => ({ b: "v2" }),
-			});
+			const first = schema<{ a: string }, unknown>({ map: () => ({ a: "v1" }) });
+			const second = schema<{ b: string }, unknown>({ map: () => ({ b: "v2" }) });
 			const app = new Cudenix(
 				new Module()
 					.validator({ request: { params: first } })
-					.route(
-						"GET",
-						"/a",
-						(context) => ok(context.request.params),
-						{ validator: { request: { params: second } } },
-					),
+					.route("GET", "/a", (context) => ok(context.request.params), {
+						validator: { request: { params: second } },
+					}),
 			);
 
 			const result = await app.fetch(request("/a"));
@@ -1311,11 +1106,7 @@ describe("core/validator", () => {
 			const app = new Cudenix(
 				new Module()
 					.validator({
-						request: {
-							body: schema<{ v: string }>({
-								map: () => ({ v: "parsed" }),
-							}),
-						},
+						request: { body: schema<{ v: string }>({ map: () => ({ v: "parsed" }) }) },
 					})
 					.store((context) => ({ seen: context.request.body.v }))
 					.route("POST", "/a", (context) => ok(context.store.seen)),
@@ -1330,11 +1121,7 @@ describe("core/validator", () => {
 			const app = new Cudenix(
 				new Module()
 					.validator({
-						request: {
-							body: schema<{ v: string }>({
-								map: () => ({ v: "parsed" }),
-							}),
-						},
+						request: { body: schema<{ v: string }>({ map: () => ({ v: "parsed" }) }) },
 					})
 					.middleware((context) => ok(context.request.body.v))
 					.route("POST", "/a", () => ok("unreached")),
@@ -1412,8 +1199,7 @@ describe("core/validator", () => {
 							request: {
 								body: schema<{ name: string }>({
 									check: (value) =>
-										typeof (value as { name: unknown })
-											.name === "string",
+										typeof (value as { name: unknown }).name === "string",
 								}),
 							},
 						},
@@ -1440,14 +1226,12 @@ describe("core/validator", () => {
 					new Module().route(
 						"POST",
 						"/bytes",
-						(context) =>
-							ok([...new Uint8Array(context.request.body)]),
+						(context) => ok([...new Uint8Array(context.request.body)]),
 						{
 							validator: {
 								request: {
 									body: schema<ArrayBuffer>({
-										check: (value) =>
-											value instanceof ArrayBuffer,
+										check: (value) => value instanceof ArrayBuffer,
 									}),
 								},
 							},
@@ -1458,9 +1242,7 @@ describe("core/validator", () => {
 				const sent = await served.api.bytes.post({
 					body: new Uint8Array([1, 2, 255]).buffer,
 				});
-				const empty = await served.api.bytes.post({
-					body: new ArrayBuffer(0),
-				});
+				const empty = await served.api.bytes.post({ body: new ArrayBuffer(0) });
 
 				expect(sent.status).toBe(200);
 				expect(sent.content).toEqual([1, 2, 255]);
@@ -1473,9 +1255,7 @@ describe("core/validator", () => {
 		it("should read ~standard once per key and link, not per request or app", async () => {
 			const counted = countedSchema();
 			const module = new Module()
-				.validator({
-					request: { cookies: counted.schema, query: counted.schema },
-				})
+				.validator({ request: { cookies: counted.schema, query: counted.schema } })
 				.route("GET", "/a", () => ok("a"))
 				.route("GET", "/b", () => ok("b"))
 				.route("GET", "/c", () => ok("c"), {
@@ -1508,54 +1288,33 @@ describe("core/validator", () => {
 				'validator key "form" must be one of body, cookies, headers, params, query';
 			const form = { form: schema() } as unknown as ValidatorSchemas;
 
-			expect(() => new Module().validator({ request: form })).toThrow(
-				message,
-			);
+			expect(() => new Module().validator({ request: form })).toThrow(message);
 			expect(() =>
-				new Module().route("GET", "/a", () => ok("v1"), {
-					validator: { request: form },
-				}),
+				new Module().route("GET", "/a", () => ok("v1"), { validator: { request: form } }),
 			).toThrow(message);
 			expect(() =>
-				new Module().sse("GET", "/a", sseHandler, {
-					validator: { request: form },
-				}),
+				new Module().sse("GET", "/a", sseHandler, { validator: { request: form } }),
 			).toThrow(message);
 			expect(() =>
-				new Module().ws(
-					"/a",
-					{},
-					{ validator: { request: form as never } },
-				),
+				new Module().ws("/a", {}, { validator: { request: form as never } }),
 			).toThrow(message);
 		});
 
 		it("should throw on a schema outside validator.request or an unknown route option where it is declared", () => {
 			const body = { body: schema() } as never;
-			const inner =
-				'validator option "body" must be under validator.request';
+			const inner = 'validator option "body" must be under validator.request';
 
 			expect(() => new Module().validator(body)).toThrow(inner);
 			expect(() =>
-				new Module().route("POST", "/a", () => ok("v1"), {
-					validator: body,
-				}),
+				new Module().route("POST", "/a", () => ok("v1"), { validator: body }),
 			).toThrow(inner);
-			expect(() =>
-				new Module().sse("POST", "/a", sseHandler, { validator: body }),
-			).toThrow(inner);
-			expect(() =>
-				new Module().ws(
-					"/a",
-					{},
-					{ validator: { query: schema() } as never },
-				),
-			).toThrow(
-				'validator option "query" must be under validator.request',
+			expect(() => new Module().sse("POST", "/a", sseHandler, { validator: body })).toThrow(
+				inner,
 			);
 			expect(() =>
-				new Module().validator({ requests: {} } as never),
-			).toThrow(
+				new Module().ws("/a", {}, { validator: { query: schema() } as never }),
+			).toThrow('validator option "query" must be under validator.request');
+			expect(() => new Module().validator({ requests: {} } as never)).toThrow(
 				'validator option "requests" must be request or response',
 			);
 			expect(() =>
@@ -1578,15 +1337,11 @@ describe("core/validator", () => {
 				{ v: "" },
 				null,
 				{ "~standard": {} },
-				Object.assign(() => undefined, {
-					"~standard": { vendor: "test", version: 1 },
-				}),
+				Object.assign(() => undefined, { "~standard": { vendor: "test", version: 1 } }),
 			]) {
 				const query = value as unknown as StandardSchemaV1;
 
-				expect(() =>
-					new Module().validator({ request: { query } }),
-				).toThrow(message);
+				expect(() => new Module().validator({ request: { query } })).toThrow(message);
 				expect(() =>
 					new Module().route("GET", "/a", () => ok("v1"), {
 						validator: { request: { query } },
@@ -1598,11 +1353,7 @@ describe("core/validator", () => {
 					}),
 				).toThrow(message);
 				expect(() =>
-					new Module().ws(
-						"/a",
-						{},
-						{ validator: { request: { query } } },
-					),
+					new Module().ws("/a", {}, { validator: { request: { query } } }),
 				).toThrow(message);
 			}
 		});
@@ -1611,17 +1362,13 @@ describe("core/validator", () => {
 			let thrown: unknown;
 
 			try {
-				new Module().validator({
-					request: { headers: {} as unknown as StandardSchemaV1 },
-				});
+				new Module().validator({ request: { headers: {} as unknown as StandardSchemaV1 } });
 			} catch (error) {
 				thrown = error;
 			}
 
 			expect(thrown).toBeInstanceOf(Error);
-			expect((thrown as Error).message).toBe(
-				'validator "headers" must be a Standard Schema',
-			);
+			expect((thrown as Error).message).toBe('validator "headers" must be a Standard Schema');
 			expect((thrown as Error).stack).toContain("validator.test.ts");
 			expect((thrown as Error).stack).not.toContain("compile.ts");
 		});
@@ -1629,12 +1376,9 @@ describe("core/validator", () => {
 		it("should accept a callable Standard Schema", async () => {
 			const query = Object.assign(() => undefined, schema());
 			const app = new Cudenix(
-				new Module().route(
-					"GET",
-					"/a",
-					(context) => ok(context.request.query),
-					{ validator: { request: { query } } },
-				),
+				new Module().route("GET", "/a", (context) => ok(context.request.query), {
+					validator: { request: { query } },
+				}),
 			);
 			const result = await app.fetch(request("/a?a=v1"));
 
@@ -1647,22 +1391,17 @@ describe("core/validator", () => {
 				new Module()
 					.validator({ request: { body: optional, query: schema() } })
 					.validator({ request: { cookies: optional } })
-					.route(
-						"POST",
-						"/a",
-						(context) => ok(context.request.query),
-						{ validator: { request: { headers: optional } } },
-					),
+					.route("POST", "/a", (context) => ok(context.request.query), {
+						validator: { request: { headers: optional } },
+					}),
 			);
-			const result = await app.fetch(
-				request("/a?a=v1", { method: "POST" }),
-			);
+			const result = await app.fetch(request("/a?a=v1", { method: "POST" }));
 
 			expect(result.status).toBe(200);
 			expect(await result.json()).toEqual({ a: "v1" });
-			expect(
-				appState(app.compile()).methods.POST!.endpoints[0]!.chain,
-			).toEqual([expect.objectContaining({ keys: ["query"] })]);
+			expect(appState(app.compile()).methods.POST!.endpoints[0]!.chain).toEqual([
+				expect.objectContaining({ keys: ["query"] }),
+			]);
 		});
 	});
 
@@ -1692,9 +1431,7 @@ describe("core/validator", () => {
 
 		it("should keep a static route prebuilt when its validator has no keys", async () => {
 			const app = new Cudenix(
-				new Module().route("GET", "/a", ok("v1"), {
-					validator: { request: {} },
-				}),
+				new Module().route("GET", "/a", ok("v1"), { validator: { request: {} } }),
 			).compile();
 
 			const endpoint = appState(app).methods.GET!.endpoints[0]!;
@@ -1709,20 +1446,13 @@ describe("core/validator", () => {
 	describe("per-route validator", () => {
 		it("should validate through the route's own validator option", async () => {
 			await using server = serveApp(
-				new Module().route(
-					"GET",
-					"/a",
-					(context) => ok(context.request.query.v),
-					{
-						validator: {
-							request: {
-								query: schema<{ v: string }>({
-									map: () => ({ v: "routeval" }),
-								}),
-							},
+				new Module().route("GET", "/a", (context) => ok(context.request.query.v), {
+					validator: {
+						request: {
+							query: schema<{ v: string }>({ map: () => ({ v: "routeval" }) }),
 						},
 					},
-				),
+				}),
 			);
 
 			const result = await server.fetch("/a");
@@ -1801,9 +1531,7 @@ describe("core/validator", () => {
 					.route("POST", "/b", () => ok("v2")),
 			);
 
-			const grouped = await app.fetch(
-				request("/v1/a", { method: "POST" }),
-			);
+			const grouped = await app.fetch(request("/v1/a", { method: "POST" }));
 			const sibling = await app.fetch(request("/b", { method: "POST" }));
 
 			expect(grouped.status).toBe(422);
@@ -1829,9 +1557,7 @@ describe("core/validator", () => {
 			const app = new Cudenix(
 				new Module()
 					.route("POST", "/a", () => ok("v1"))
-					.use(
-						new Module().validator({ request: { body: reject() } }),
-					)
+					.use(new Module().validator({ request: { body: reject() } }))
 					.route("POST", "/b", () => ok("v2")),
 			);
 

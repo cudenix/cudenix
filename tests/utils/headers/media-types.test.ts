@@ -21,13 +21,7 @@ const PATTERNS = [
 			"text/event-stream \t;x",
 			"text/event-stream, text/plain",
 		],
-		[
-			"text/event-streams",
-			"text/event-stream-x",
-			" text/event-stream",
-			"text/plain",
-			"",
-		],
+		["text/event-streams", "text/event-stream-x", " text/event-stream", "text/plain", ""],
 	],
 	[
 		"JSON_MEDIA_TYPE",
@@ -113,8 +107,6 @@ describe("media types", () => {
 
 	it("should spell TEXT_PLAIN_TYPE as the Fetch default for a string body", () => {
 		expect(TEXT_PLAIN_TYPE).toBe("text/plain;charset=utf-8");
-		expect(new Blob(["v1"], { type: TEXT_PLAIN_TYPE }).type).toBe(
-			TEXT_PLAIN_TYPE,
-		);
+		expect(new Blob(["v1"], { type: TEXT_PLAIN_TYPE }).type).toBe(TEXT_PLAIN_TYPE);
 	});
 });

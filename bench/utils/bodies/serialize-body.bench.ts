@@ -1,12 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import {
-	type BenchScenario,
-	instancesOf,
-	runBench,
-	sourceOf,
-} from "../../harness";
+import { type BenchScenario, instancesOf, runBench, sourceOf } from "../../harness";
 
 interface Input {
 	readonly body: unknown;
@@ -46,20 +41,13 @@ const record = (keys: number, i: number): Record<string, unknown> => {
 	for (let k = 0; k < keys; k++) {
 		const field = `${FIELDS[k % FIELDS.length]!}${k < FIELDS.length ? "" : String(k)}`;
 
-		body[field] =
-			k % 5 === 0
-				? i + k
-				: k % 7 === 3
-					? [`sku-${i}`, k]
-					: `value ${i}-${k}`;
+		body[field] = k % 5 === 0 ? i + k : k % 7 === 3 ? [`sku-${i}`, k] : `value ${i}-${k}`;
 	}
 
 	return body;
 };
 
-const AVATAR = new File([new Uint8Array(256).fill(7)], "avatar.png", {
-	type: "image/png",
-});
+const AVATAR = new File([new Uint8Array(256).fill(7)], "avatar.png", { type: "image/png" });
 
 const form = (i: number): FormData => {
 	const data = new FormData();
@@ -74,31 +62,23 @@ const form = (i: number): FormData => {
 const wrap = (bodies: readonly unknown[]): Input[] =>
 	bodies.map((body) => ({ body, headers: new Headers(), result: undefined }));
 
-const fresh = (
-	make: (i: number) => unknown,
-): BenchScenario<Input>["inputs"] => {
+const fresh = (make: (i: number) => unknown): BenchScenario<Input>["inputs"] => {
 	const bodies = Array.from({ length: BATCH }, (_, i) => make(i));
 
 	return () => wrap(bodies);
 };
 
-const reused = (
-	count: number,
-	make: (i: number) => unknown,
-): BenchScenario<Input>["inputs"] => {
+const reused = (count: number, make: (i: number) => unknown): BenchScenario<Input>["inputs"] => {
 	const list = wrap(Array.from({ length: count }, (_, i) => make(i)));
 
 	return () => list;
 };
 
 const plain = (value: unknown): unknown =>
-	value instanceof File
-		? `file ${value.name} ${String(value.size)} ${value.type}`
-		: value;
+	value instanceof File ? `file ${value.name} ${String(value.size)} ${value.type}` : value;
 
 // the base sends a list without [] after its name
-const unlisted = (name: string): string =>
-	name.endsWith("[]") ? name.slice(0, -2) : name;
+const unlisted = (name: string): string => (name.endsWith("[]") ? name.slice(0, -2) : name);
 
 await runBench<Subject, Input>({
 	normalize: (output) => {
@@ -108,11 +88,9 @@ await runBench<Subject, Input>({
 			headers: [...headers],
 			result:
 				result instanceof FormData
-					? [
-							...(result as unknown as Iterable<
-								readonly [string, unknown]
-							>),
-						].map(([key, value]) => [unlisted(key), plain(value)])
+					? [...(result as unknown as Iterable<readonly [string, unknown]>)].map(
+							([key, value]) => [unlisted(key), plain(value)],
+						)
 					: result,
 		};
 	},
@@ -120,10 +98,7 @@ await runBench<Subject, Input>({
 		{ inputs: fresh((i) => record(2, i)), name: "JSON 2 keys" },
 		{ inputs: fresh((i) => record(10, i)), name: "JSON 10 keys" },
 		{ inputs: fresh((i) => record(30, i)), name: "JSON 30 keys" },
-		{
-			inputs: fresh((i) => `Order ${i} was received at the warehouse.`),
-			name: "string",
-		},
+		{ inputs: fresh((i) => `Order ${i} was received at the warehouse.`), name: "string" },
 		{ inputs: reused(PASSTHROUGH_BATCH, form), name: "FormData" },
 		{
 			inputs: reused(BATCH, (i) => ({

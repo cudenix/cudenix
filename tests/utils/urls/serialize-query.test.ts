@@ -15,22 +15,15 @@ describe("serializeQuery", () => {
 		});
 
 		it("should prefix the first pair with ? and join the rest with &", () => {
-			expect(serializeQuery({ a: "v1", b: "v2", c: "v3" })).toBe(
-				"?a=v1&b=v2&c=v3",
-			);
+			expect(serializeQuery({ a: "v1", b: "v2", c: "v3" })).toBe("?a=v1&b=v2&c=v3");
 		});
 
 		it("should start with ? when the first keys are omitted", () => {
-			expect(serializeQuery({ a: undefined, b: null, c: "v1" })).toBe(
-				"?c=v1",
-			);
+			expect(serializeQuery({ a: undefined, b: null, c: "v1" })).toBe("?c=v1");
 		});
 
 		it("should keep the insertion order of the own keys", () => {
-			const query = Object.create({ inherited: "v0" }) as Record<
-				string,
-				unknown
-			>;
+			const query = Object.create({ inherited: "v0" }) as Record<string, unknown>;
 
 			query.b = "v1";
 			query.a = "v2";
@@ -79,22 +72,16 @@ describe("serializeQuery", () => {
 
 	describe("errors", () => {
 		it("should throw a URIError on a lone surrogate", () => {
-			expect(() =>
-				serializeQuery({ a: String.fromCharCode(0xd8_00) }),
-			).toThrow(URIError);
+			expect(() => serializeQuery({ a: String.fromCharCode(0xd8_00) })).toThrow(URIError);
 		});
 
 		it("should throw a RangeError on an invalid Date", () => {
-			expect(() => serializeQuery({ a: new Date(Number.NaN) })).toThrow(
-				RangeError,
-			);
+			expect(() => serializeQuery({ a: new Date(Number.NaN) })).toThrow(RangeError);
 		});
 	});
 
 	describe("round trip through parseQuery", () => {
-		it.each<
-			[query: Record<string, unknown>, parsed: Record<string, unknown>]
-		>([
+		it.each<[query: Record<string, unknown>, parsed: Record<string, unknown>]>([
 			[{ a: "v1" }, { a: "v1" }],
 			[{ a: "" }, { a: "" }],
 			[{ a: "& = ? # + % /" }, { a: "& = ? # + % /" }],
@@ -109,10 +96,7 @@ describe("serializeQuery", () => {
 			[{ a: [] }, { a: [] }],
 			[{ a: ["v1"] }, { a: ["v1"] }],
 			[{ a: [1, "v1", true, null] }, { a: [1, "v1", true, null] }],
-			[
-				{ a: { b: { c: [1, { d: "&?#" }] } } },
-				{ a: { b: { c: [1, { d: "&?#" }] } } },
-			],
+			[{ a: { b: { c: [1, { d: "&?#" }] } } }, { a: { b: { c: [1, { d: "&?#" }] } } }],
 			[{ a: new Date(0) }, { a: "1970-01-01T00:00:00.000Z" }],
 			[{ a: undefined, b: null, c: "v1" }, { c: "v1" }],
 			[{ a: "[1]" }, { a: "[1]" }],
@@ -125,9 +109,7 @@ describe("serializeQuery", () => {
 			[{ a: "{x}" }, { a: "{x}" }],
 			[{ a: '"v1"' }, { a: '"v1"' }],
 		])("should round-trip %p", (query, parsed) => {
-			expect(parseQuery(`http://x/p${serializeQuery(query)}`)).toEqual(
-				parsed,
-			);
+			expect(parseQuery(`http://x/p${serializeQuery(query)}`)).toEqual(parsed);
 		});
 	});
 });

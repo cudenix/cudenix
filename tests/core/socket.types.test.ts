@@ -3,34 +3,21 @@ import { describe, expect, expectTypeOf, it } from "bun:test";
 import { Cudenix } from "@/core/cudenix";
 import { type AnyModule, Module } from "@/core/module";
 import { fail, ok } from "@/core/reply";
-import {
-	publish,
-	type Socket,
-	type SocketMessages,
-	type Topic,
-	topic,
-} from "@/core/socket";
+import { publish, type Socket, type SocketMessages, type Topic, topic } from "@/core/socket";
 
 import { schema } from "../helpers/schema";
 
 const ChatIn = schema<{ text: string }, { draft?: boolean; text: string }>();
-const ChatOut = schema<
-	{ at: Date; text: string },
-	{ at: string; text: string }
->();
+const ChatOut = schema<{ at: Date; text: string }, { at: string; text: string }>();
 
 const Room = topic("room", ChatOut);
 
-const sendPong = (socket: Socket<"ping" | "pong", unknown>): number =>
-	socket.send("pong");
+const sendPong = (socket: Socket<"ping" | "pong", unknown>): number => socket.send("pong");
 
 const greet = (
 	socket: Socket<
 		string,
-		{
-			readonly request: { params: { room: string } };
-			readonly store: NonNullable<unknown>;
-		}
+		{ readonly request: { params: { room: string } }; readonly store: NonNullable<unknown> }
 	>,
 ): number => socket.send(socket.data.request.params.room);
 
@@ -52,32 +39,18 @@ describe("core/socket types", () => {
 						close(socket, code, reason) {
 							expectTypeOf(code).toEqualTypeOf<number>();
 							expectTypeOf(reason).toEqualTypeOf<string>();
-							expectTypeOf(
-								socket.data.request.params.room,
-							).toEqualTypeOf<string>();
+							expectTypeOf(socket.data.request.params.room).toEqualTypeOf<string>();
 						},
 						drain(socket) {
-							expectTypeOf(
-								socket.getBufferedAmount(),
-							).toEqualTypeOf<number>();
+							expectTypeOf(socket.getBufferedAmount()).toEqualTypeOf<number>();
 						},
 						incoming: ChatIn,
 						message(socket, message) {
-							expectTypeOf(message).toEqualTypeOf<{
-								text: string;
-							}>();
-							expectTypeOf(
-								socket.data.request.params.room,
-							).toEqualTypeOf<string>();
-							expectTypeOf(
-								socket.data.request.query.since,
-							).toEqualTypeOf<number>();
-							expectTypeOf(
-								socket.data.store.user.id,
-							).toEqualTypeOf<string>();
-							expectTypeOf(socket.data.store.seen).toEqualTypeOf<
-								Set<string>
-							>();
+							expectTypeOf(message).toEqualTypeOf<{ text: string }>();
+							expectTypeOf(socket.data.request.params.room).toEqualTypeOf<string>();
+							expectTypeOf(socket.data.request.query.since).toEqualTypeOf<number>();
+							expectTypeOf(socket.data.store.user.id).toEqualTypeOf<string>();
+							expectTypeOf(socket.data.store.seen).toEqualTypeOf<Set<string>>();
 							expectTypeOf(
 								socket.send({ at: "x", text: message.text }),
 							).toEqualTypeOf<number>();
@@ -85,36 +58,17 @@ describe("core/socket types", () => {
 								socket.publish(Room, { at: "x", text: "y" }),
 							).toEqualTypeOf<number>();
 							expectTypeOf(
-								socket.cork(
-									(corked) => corked.data.store.user.id,
-								),
+								socket.cork((corked) => corked.data.store.user.id),
 							).toEqualTypeOf<string>();
-							expectTypeOf(socket.raw).toEqualTypeOf<
-								Bun.ServerWebSocket<unknown>
+							expectTypeOf(socket.raw).toEqualTypeOf<Bun.ServerWebSocket<unknown>>();
+							expectTypeOf(socket.subscriptions).toEqualTypeOf<string[]>();
+							expectTypeOf(socket.subscribe(Room)).toEqualTypeOf<boolean>();
+							expectTypeOf(socket.unsubscribe(Room)).toEqualTypeOf<boolean>();
+							expectTypeOf(socket.isSubscribed(Room)).toEqualTypeOf<boolean>();
+							expectTypeOf<Parameters<typeof socket.close>>().toEqualTypeOf<
+								[code?: number | undefined, reason?: string | undefined]
 							>();
-							expectTypeOf(socket.subscriptions).toEqualTypeOf<
-								string[]
-							>();
-							expectTypeOf(
-								socket.subscribe(Room),
-							).toEqualTypeOf<boolean>();
-							expectTypeOf(
-								socket.unsubscribe(Room),
-							).toEqualTypeOf<boolean>();
-							expectTypeOf(
-								socket.isSubscribed(Room),
-							).toEqualTypeOf<boolean>();
-							expectTypeOf<
-								Parameters<typeof socket.close>
-							>().toEqualTypeOf<
-								[
-									code?: number | undefined,
-									reason?: string | undefined,
-								]
-							>();
-							expectTypeOf<
-								ReturnType<typeof socket.terminate>
-							>().toBeVoid();
+							expectTypeOf<ReturnType<typeof socket.terminate>>().toBeVoid();
 
 							// @ts-expect-error - the outgoing input needs at as a string
 							socket.send({ at: new Date(), text: "y" });
@@ -137,9 +91,7 @@ describe("core/socket types", () => {
 								>
 							>();
 							expectTypeOf(socket.data.request).toEqualTypeOf<
-								{ params: { room: string } } & {
-									query: { since: number };
-								}
+								{ params: { room: string } } & { query: { since: number } }
 							>();
 							expectTypeOf(socket.data.store).toEqualTypeOf<
 								{ seen: Set<string> } & { user: { id: string } }
@@ -149,12 +101,7 @@ describe("core/socket types", () => {
 					},
 					{
 						validator: {
-							request: {
-								query: schema<
-									{ since: number },
-									{ since: string }
-								>(),
-							},
+							request: { query: schema<{ since: number }, { since: string }>() },
 						},
 					},
 				);
@@ -164,14 +111,10 @@ describe("core/socket types", () => {
 			new Module().ws("/echo", {
 				message(socket, message) {
 					expectTypeOf(message).toEqualTypeOf<unknown>();
-					expectTypeOf<
-						Parameters<typeof socket.send>
-					>().toEqualTypeOf<
+					expectTypeOf<Parameters<typeof socket.send>>().toEqualTypeOf<
 						[message: unknown, compress?: boolean | undefined]
 					>();
-					expectTypeOf(socket.data.request).toEqualTypeOf<
-						NonNullable<unknown>
-					>();
+					expectTypeOf(socket.data.request).toEqualTypeOf<NonNullable<unknown>>();
 				},
 			});
 		});
@@ -182,9 +125,7 @@ describe("core/socket types", () => {
 			const rooms = new Module().ws("/rooms/:room", { open: greet });
 
 			expectTypeOf<
-				NonNullable<
-					(typeof rooms)["~routes"]
-				>["rooms"][":room"]["ws"]["request"]
+				NonNullable<(typeof rooms)["~routes"]>["rooms"][":room"]["ws"]["request"]
 			>().toEqualTypeOf<{ params: { room: string } }>();
 		});
 
@@ -196,38 +137,26 @@ describe("core/socket types", () => {
 					{ incoming: ChatIn, outgoing: ChatOut },
 					{
 						validator: {
-							request: {
-								query: schema<
-									{ since: number },
-									{ since: string }
-								>(),
-							},
+							request: { query: schema<{ since: number }, { since: string }>() },
 						},
 					},
 				);
 
-			type Leaf = NonNullable<
-				(typeof rooms)["~routes"]
-			>["rooms"][":room"]["ws"];
+			type Leaf = NonNullable<(typeof rooms)["~routes"]>["rooms"][":room"]["ws"];
 
 			expectTypeOf<Leaf["method"]>().toEqualTypeOf<"WS">();
 			expectTypeOf<Leaf["request"]>().toEqualTypeOf<
 				{ params: { room: string } } & { query: { since: string } }
 			>();
 			expectTypeOf<Leaf["response"]>().toEqualTypeOf<
-				SocketMessages<
-					{ draft?: boolean; text: string },
-					{ at: Date; text: string }
-				>
+				SocketMessages<{ draft?: boolean; text: string }, { at: Date; text: string }>
 			>();
 		});
 
 		it("should type an untyped socket as unknown messages", () => {
 			const echo = new Module().ws("/echo", {});
 
-			expectTypeOf<
-				NonNullable<(typeof echo)["~routes"]>["echo"]["ws"]
-			>().toEqualTypeOf<{
+			expectTypeOf<NonNullable<(typeof echo)["~routes"]>["echo"]["ws"]>().toEqualTypeOf<{
 				method: "WS";
 				request: NonNullable<unknown>;
 				response: SocketMessages<unknown, unknown>;
@@ -235,9 +164,7 @@ describe("core/socket types", () => {
 		});
 
 		it("should share a branch with a GET on the same path", () => {
-			const shared = new Module()
-				.ws("/chat", {})
-				.route("GET", "/chat", ok("history"));
+			const shared = new Module().ws("/chat", {}).route("GET", "/chat", ok("history"));
 
 			type Branch = NonNullable<(typeof shared)["~routes"]>["chat"];
 
@@ -251,9 +178,7 @@ describe("core/socket types", () => {
 				(group) =>
 					group.ws("/live/:id", {
 						message(socket) {
-							expectTypeOf(
-								socket.data.request.params.id,
-							).toEqualTypeOf<string>();
+							expectTypeOf(socket.data.request.params.id).toEqualTypeOf<string>();
 						},
 					}),
 				{ prefix: "/v1" },
@@ -268,9 +193,7 @@ describe("core/socket types", () => {
 				>["api"]["v1"]["live"][":id"]["ws"]["request"]
 			>().toEqualTypeOf<{ params: { id: string } }>();
 			expectTypeOf<
-				NonNullable<
-					(typeof used)["~routes"]
-				>["outer"]["inner"]["feed"]["ws"]["method"]
+				NonNullable<(typeof used)["~routes"]>["outer"]["inner"]["feed"]["ws"]["method"]
 			>().toEqualTypeOf<"WS">();
 		});
 	});
@@ -299,9 +222,9 @@ describe("core/socket types", () => {
 				Topic<{ at: string; text: string }, { at: Date; text: string }>
 			>();
 			expectTypeOf(topic("room")).toEqualTypeOf<Topic<unknown>>();
-			expectTypeOf<
-				Parameters<typeof publish<{ a: string }>>[2]
-			>().toEqualTypeOf<{ a: string }>();
+			expectTypeOf<Parameters<typeof publish<{ a: string }>>[2]>().toEqualTypeOf<{
+				a: string;
+			}>();
 		});
 	});
 
@@ -330,12 +253,7 @@ describe("core/socket types", () => {
 				.ws("/chat/:id", {
 					open(socket) {
 						socket.subscribe(Chats);
-						socket.subscribe(
-							topic(
-								`room:${socket.data.request.params.id}`,
-								Chat,
-							),
-						);
+						socket.subscribe(topic(`room:${socket.data.request.params.id}`, Chat));
 						// @ts-expect-error - a chat socket cannot receive prices
 						socket.subscribe(Prices);
 						// @ts-expect-error - an untyped topic carries unknown messages
@@ -381,8 +299,7 @@ describe("core/socket types", () => {
 			new Module().ws("/arrow", {
 				incoming: Kinds,
 				// @ts-expect-error - the handler would miss the "b" messages the schema lets through
-				message: (_socket, message: { kind: "a"; text: string }) =>
-					message.kind,
+				message: (_socket, message: { kind: "a"; text: string }) => message.kind,
 			});
 		});
 
@@ -412,15 +329,12 @@ describe("core/socket types", () => {
 			void (() =>
 				pingOnly.cork(
 					// @ts-expect-error - the socket only declares "ping"
-					(socket: Socket<"ping" | "pong", unknown>) =>
-						socket.send("pong"),
+					(socket: Socket<"ping" | "pong", unknown>) => socket.send("pong"),
 				));
 			expectTypeOf<Socket<"ping", unknown>>().not.toExtend<
 				Socket<"ping" | "pong", unknown>
 			>();
-			expectTypeOf<Socket<"ping" | "pong", unknown>>().toExtend<
-				Socket<"ping", unknown>
-			>();
+			expectTypeOf<Socket<"ping" | "pong", unknown>>().toExtend<Socket<"ping", unknown>>();
 		});
 	});
 
@@ -468,32 +382,21 @@ describe("core/socket types", () => {
 		it("should reject a websocket route after a body validator, and only then", () => {
 			expectTypeOf(
 				new Module()
-					.validator({
-						request: { body: schema<{ name: string }>() },
-					})
+					.validator({ request: { body: schema<{ name: string }>() } })
 					.ws("/chat", {}),
-			).toEqualTypeOf<{
-				"a websocket route cannot follow a body validator": "/chat";
-			}>();
+			).toEqualTypeOf<{ "a websocket route cannot follow a body validator": "/chat" }>();
 			expectTypeOf(
 				new Module()
-					.validator({
-						request: { headers: schema<{ a: string }>() },
-					})
+					.validator({ request: { headers: schema<{ a: string }>() } })
 					.ws("/chat", {}),
-			).not.toHaveProperty(
-				"a websocket route cannot follow a body validator",
-			);
-			expectTypeOf(
-				(new Module() as AnyModule).ws("/chat", {}),
-			).not.toHaveProperty(
+			).not.toHaveProperty("a websocket route cannot follow a body validator");
+			expectTypeOf((new Module() as AnyModule).ws("/chat", {})).not.toHaveProperty(
 				"a websocket route cannot follow a body validator",
 			);
 		});
 
 		it("should reject a used module whose websocket route follows a body validator", () => {
-			const useError =
-				"a GET, HEAD, TRACE or websocket route cannot follow a body validator";
+			const useError = "a GET, HEAD, TRACE or websocket route cannot follow a body validator";
 			const withBody = new Module().validator({
 				request: { body: schema<{ name: string }>() },
 			});
@@ -503,9 +406,7 @@ describe("core/socket types", () => {
 			).toEqualTypeOf<{ [useError]: "live" }>();
 			expectTypeOf(
 				new Module()
-					.validator({
-						request: { headers: schema<{ a: string }>() },
-					})
+					.validator({ request: { headers: schema<{ a: string }>() } })
 					.use(new Module().ws("/chat", {})),
 			).not.toHaveProperty(useError);
 		});
@@ -538,26 +439,24 @@ describe("core/socket types", () => {
 			expectTypeOf(
 				new Module().ws("/a", { incoming: schema<{ at?: Date }>() }),
 			).toHaveProperty(wireError);
+			expectTypeOf(new Module().ws("/a", { incoming: schema<ArrayBuffer>() })).toHaveProperty(
+				wireError,
+			);
+			expectTypeOf(new Module().ws("/a", { incoming: schema<Blob>() })).toHaveProperty(
+				wireError,
+			);
 			expectTypeOf(
-				new Module().ws("/a", { incoming: schema<ArrayBuffer>() }),
+				new Module().ws("/a", { incoming: schema<Map<string, string>>() }),
 			).toHaveProperty(wireError);
-			expectTypeOf(
-				new Module().ws("/a", { incoming: schema<Blob>() }),
-			).toHaveProperty(wireError);
-			expectTypeOf(
-				new Module().ws("/a", {
-					incoming: schema<Map<string, string>>(),
-				}),
-			).toHaveProperty(wireError);
-			expectTypeOf(
-				new Module().ws("/a", { incoming: schema<Set<string>>() }),
-			).toHaveProperty(wireError);
+			expectTypeOf(new Module().ws("/a", { incoming: schema<Set<string>>() })).toHaveProperty(
+				wireError,
+			);
 			expectTypeOf(
 				new Module().ws("/a", { incoming: schema<{ n: bigint }>() }),
 			).toHaveProperty(wireError);
-			expectTypeOf(
-				new Module().ws("/a", { incoming: schema<undefined>() }),
-			).toHaveProperty(wireError);
+			expectTypeOf(new Module().ws("/a", { incoming: schema<undefined>() })).toHaveProperty(
+				wireError,
+			);
 		});
 
 		it("should accept an incoming schema that the wire can deliver", () => {
@@ -566,9 +465,7 @@ describe("core/socket types", () => {
 				text: string;
 			}
 
-			expectTypeOf(
-				new Module().ws("/a", { incoming: schema<Chat>() }),
-			).toExtend<AnyModule>();
+			expectTypeOf(new Module().ws("/a", { incoming: schema<Chat>() })).toExtend<AnyModule>();
 			expectTypeOf(
 				new Module().ws("/a", { incoming: schema<Uint8Array>() }),
 			).toExtend<AnyModule>();
@@ -582,50 +479,34 @@ describe("core/socket types", () => {
 				new Module().ws("/a", { incoming: schema<Date | string>() }),
 			).toExtend<AnyModule>();
 			expectTypeOf(
-				new Module().ws("/a", {
-					incoming: schema<ArrayBuffer | Uint8Array>(),
-				}),
+				new Module().ws("/a", { incoming: schema<ArrayBuffer | Uint8Array>() }),
+			).toExtend<AnyModule>();
+			expectTypeOf(
+				new Module().ws("/a", { incoming: schema<Uint8Array<ArrayBuffer>>() }),
+			).toExtend<AnyModule>();
+			expectTypeOf(
+				new Module().ws("/a", { incoming: schema<InstanceType<typeof Uint8Array>>() }),
 			).toExtend<AnyModule>();
 			expectTypeOf(
 				new Module().ws("/a", {
-					incoming: schema<Uint8Array<ArrayBuffer>>(),
-				}),
-			).toExtend<AnyModule>();
-			expectTypeOf(
-				new Module().ws("/a", {
-					incoming: schema<InstanceType<typeof Uint8Array>>(),
-				}),
-			).toExtend<AnyModule>();
-			expectTypeOf(
-				new Module().ws("/a", {
-					incoming: schema<
-						{ kind: "a"; n: number } | { kind: "b" }
-					>(),
+					incoming: schema<{ kind: "a"; n: number } | { kind: "b" }>(),
 				}),
 			).toExtend<AnyModule>();
 			expectTypeOf(
 				new Module().ws("/a", { incoming: schema<[string, number]>() }),
 			).toExtend<AnyModule>();
 			expectTypeOf(
-				new Module().ws("/a", {
-					incoming: schema<Record<string, number>>(),
-				}),
+				new Module().ws("/a", { incoming: schema<Record<string, number>>() }),
 			).toExtend<AnyModule>();
 		});
 
 		it("should reject an outgoing schema that carries a bigint", () => {
 			expectTypeOf(
 				new Module().ws("/a", { outgoing: schema<{ id: bigint }>() }),
-			).toEqualTypeOf<{
-				"an outgoing schema cannot carry a bigint: JSON has none": "/a";
-			}>();
+			).toEqualTypeOf<{ "an outgoing schema cannot carry a bigint: JSON has none": "/a" }>();
 			expectTypeOf(
-				new Module().ws("/a", {
-					outgoing: schema<{ page: { ids: bigint[] } }>(),
-				}),
-			).toHaveProperty(
-				"an outgoing schema cannot carry a bigint: JSON has none",
-			);
+				new Module().ws("/a", { outgoing: schema<{ page: { ids: bigint[] } }>() }),
+			).toHaveProperty("an outgoing schema cannot carry a bigint: JSON has none");
 			expectTypeOf(
 				new Module().ws("/a", { outgoing: schema<{ at: Date }>() }),
 			).toExtend<AnyModule>();
@@ -636,10 +517,7 @@ describe("core/socket types", () => {
 
 		it("should accept any as an incoming or outgoing schema", () => {
 			expectTypeOf(
-				new Module().ws("/a", {
-					incoming: schema<any>(),
-					outgoing: schema<any>(),
-				}),
+				new Module().ws("/a", { incoming: schema<any>(), outgoing: schema<any>() }),
 			).toExtend<AnyModule>();
 		});
 

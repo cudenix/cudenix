@@ -6,21 +6,11 @@ import type { MaybePromise } from "@/utils/types/maybe-promise";
 
 export type AnyCudenix = Cudenix<AnyModule>;
 
-export type Transport = (
-	request: Request,
-	init: BunFetchRequestInit,
-) => MaybePromise<Response>;
+export type Transport = (request: Request, init: BunFetchRequestInit) => MaybePromise<Response>;
 
 export const APP_ORIGIN = "http://localhost";
 
-const BUN_FETCH_OPTIONS = [
-	"protocol",
-	"proxy",
-	"session",
-	"tls",
-	"unix",
-	"verbose",
-] as const;
+const BUN_FETCH_OPTIONS = ["protocol", "proxy", "session", "tls", "unix", "verbose"] as const;
 
 export class OwnedRequest extends Request {
 	declare origin: Request | undefined;
@@ -39,10 +29,7 @@ export class OwnedRequest extends Request {
 					? (this.controller = new AbortController()).signal
 					: origin.signal;
 
-			this.linked = AbortSignal.any([
-				Reflect.get(Request.prototype, "signal", this),
-				own,
-			]);
+			this.linked = AbortSignal.any([Reflect.get(Request.prototype, "signal", this), own]);
 		}
 
 		return this.linked;
@@ -56,19 +43,13 @@ Object.defineProperty(OwnedRequest.prototype, "signal", {
 });
 
 const isRedirect = (status: number): boolean =>
-	status === 301 ||
-	status === 302 ||
-	status === 303 ||
-	status === 307 ||
-	status === 308;
+	status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 
 const ignore = (): void => {
 	// a cancel that rejects leaves nothing to release
 };
 
-const bunOptionsOf = (
-	init: BunFetchRequestInit,
-): BunFetchRequestInit | undefined => {
+const bunOptionsOf = (init: BunFetchRequestInit): BunFetchRequestInit | undefined => {
 	let options: Record<string, unknown> | undefined;
 
 	for (let i = 0; i < BUN_FETCH_OPTIONS.length; i++) {
@@ -86,9 +67,7 @@ const bunOptionsOf = (
 
 const REDIRECTED = { value: true };
 
-const decompressionFormat = (
-	coding: string,
-): Bun.CompressionFormat | undefined => {
+const decompressionFormat = (coding: string): Bun.CompressionFormat | undefined => {
 	switch (coding) {
 		case "br": {
 			return "brotli";
@@ -139,10 +118,7 @@ const decode = (response: Response): Response => {
 	});
 };
 
-const fetchInMemory = (
-	app: AnyCudenix,
-	request: Request,
-): MaybePromise<Response> => {
+const fetchInMemory = (app: AnyCudenix, request: Request): MaybePromise<Response> => {
 	IN_MEMORY_REQUESTS.add(request);
 
 	return app.fetch(request);
@@ -181,9 +157,7 @@ const followIfRedirect = async (
 	init: BunFetchRequestInit,
 	response: Response,
 ): Promise<Response> =>
-	isRedirect(response.status)
-		? follow(app, request, init, response)
-		: response;
+	isRedirect(response.status) ? follow(app, request, init, response) : response;
 
 const guardBody = (response: Response, signal: AbortSignal): Response => {
 	// Bun drops the implicit content-type of a FormData, Blob or URLSearchParams body once body is read first
@@ -194,10 +168,11 @@ const guardBody = (response: Response, signal: AbortSignal): Response => {
 		return response;
 	}
 
-	const guarded = new Response(
-		body.pipeThrough(new TransformStream(), { signal }),
-		{ headers, status, statusText },
-	);
+	const guarded = new Response(body.pipeThrough(new TransformStream(), { signal }), {
+		headers,
+		status,
+		statusText,
+	});
 
 	if (redirected) {
 		markRedirected(guarded, url);
@@ -206,18 +181,13 @@ const guardBody = (response: Response, signal: AbortSignal): Response => {
 	return guarded;
 };
 
-const abortable = (
-	pending: Promise<Response>,
-	signal: AbortSignal,
-): Promise<Response> => {
+const abortable = (pending: Promise<Response>, signal: AbortSignal): Promise<Response> => {
 	const { promise, reject } = Promise.withResolvers<never>();
 	const abort = (): void => {
 		reject(signal.reason as Error);
 	};
 	const settled = pending
-		.then((response) =>
-			signal.aborted ? response : guardBody(response, signal),
-		)
+		.then((response) => (signal.aborted ? response : guardBody(response, signal)))
 		.finally(() => {
 			signal.removeEventListener("abort", abort);
 		});
@@ -245,9 +215,7 @@ export const urlTransport: Transport = (request, init) => {
 	options.redirect = "manual";
 
 	return fetch(request, options).then(async (response) =>
-		isRedirect(response.status)
-			? follow(undefined, request, init, response)
-			: response,
+		isRedirect(response.status) ? follow(undefined, request, init, response) : response,
 	);
 };
 
@@ -279,9 +247,7 @@ export const appTransport =
 
 			const response = decode(returned);
 
-			return isRedirect(response.status)
-				? follow(app, request, init, response)
-				: response;
+			return isRedirect(response.status) ? follow(app, request, init, response) : response;
 		}
 
 		return abortable(

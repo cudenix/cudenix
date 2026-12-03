@@ -128,10 +128,9 @@ const firstOffender = (
 const developerLiterals = Object.keys(DEVELOPER_REGEXPS).filter((key) => {
 	const file = key.slice(0, key.indexOf("#"));
 
-	return regExpSites(
-		file,
-		readFileSync(`${import.meta.dir}/../${file}`, "utf8"),
-	).some((site) => site.key === key && site.source !== undefined);
+	return regExpSites(file, readFileSync(`${import.meta.dir}/../${file}`, "utf8")).some(
+		(site) => site.key === key && site.source !== undefined,
+	);
 });
 
 const checked: [string, ClientRegExp][] = [

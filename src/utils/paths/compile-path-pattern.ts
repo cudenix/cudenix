@@ -29,16 +29,12 @@ const OPTIONAL_REST_RANK = 4;
 const STATIC_RANK = 0;
 const STATIC_SEGMENT_SYNTAX = /[^!-~]|["#$()*+.<>?[\]^`{|}]/gu;
 
-const bothCases = (letter: string): string =>
-	`[${letter}${letter.toLowerCase()}]`;
+const bothCases = (letter: string): string => `[${letter}${letter.toLowerCase()}]`;
 
 const escapeStaticCharacter = (character: string): string =>
 	REGEXP_SYNTAX.includes(character)
 		? `\\${character}`
-		: encodeURIComponent(character.toWellFormed()).replaceAll(
-				HEX_LETTER,
-				bothCases,
-			);
+		: encodeURIComponent(character.toWellFormed()).replaceAll(HEX_LETTER, bothCases);
 
 const rejectDotSegment = (path: string, content: string): void => {
 	if (DOT_SEGMENT.test(content)) {
@@ -84,9 +80,7 @@ export const compilePathPattern = (
 		let segment: string;
 
 		if (content === "*") {
-			throw new Error(
-				`route path "${path}" uses "*"; use ...name or ...name?`,
-			);
+			throw new Error(`route path "${path}" uses "*"; use ...name or ...name?`);
 		}
 
 		if (first === 58 || (first === 46 && content.startsWith("..."))) {
@@ -94,21 +88,15 @@ export const compilePathPattern = (
 			const name = content.slice(isRest ? 3 : 1);
 
 			if (!PARAM_NAME.test(name)) {
-				throw new Error(
-					`route path "${path}" has an invalid param name "${name}"`,
-				);
+				throw new Error(`route path "${path}" has an invalid param name "${name}"`);
 			}
 
 			if (isRest && paramFlags.includes(PARAM_FLAG_REST)) {
-				throw new Error(
-					`route path "${path}" has more than one rest param`,
-				);
+				throw new Error(`route path "${path}" has more than one rest param`);
 			}
 
 			if (paramKeys.includes(name)) {
-				throw new Error(
-					`route path "${path}" repeats the param name "${name}"`,
-				);
+				throw new Error(`route path "${path}" repeats the param name "${name}"`);
 			}
 
 			paramFlags.push(isRest ? PARAM_FLAG_REST : PARAM_FLAG_NONE);
@@ -199,6 +187,4 @@ export const toStrictPattern = (pattern: string): string =>
 	pattern
 		.replace(REST_CAPTURE, () => strictCapture(REST_BARE))
 		.replace(REST_TAIL_CAPTURE, () => strictCapture(REST_TAIL_BARE))
-		.replace(REST_INNER_TAIL_CAPTURE, () =>
-			strictCapture(REST_INNER_TAIL_BARE),
-		);
+		.replace(REST_INNER_TAIL_CAPTURE, () => strictCapture(REST_INNER_TAIL_BARE));

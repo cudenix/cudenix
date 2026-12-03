@@ -116,10 +116,7 @@ const render = (shape: Shape, form: Form): string => {
 		return `const ${shape.name} = function (${shape.parameters}) { ${shape.body} };\n${accessors === "" ? "" : `Object.defineProperties(${shape.name}.prototype, {\n${accessors}});\n`}`;
 	}
 
-	const fields =
-		form === "class"
-			? shape.fields.map((field) => `\t${field};\n`).join("")
-			: "";
+	const fields = form === "class" ? shape.fields.map((field) => `\t${field};\n`).join("") : "";
 	const accessors = shape.accessors
 		.map(
 			(accessor) =>
@@ -135,10 +132,7 @@ const exposing = (operations: string): string =>
 return OPS;
 `;
 
-const cached = (
-	name: string,
-	create: (index: number) => unknown,
-): BenchScenario<unknown> => {
+const cached = (name: string, create: (index: number) => unknown): BenchScenario<unknown> => {
 	let inputs: undefined | unknown[];
 
 	return {
@@ -157,8 +151,7 @@ const cached = (
 	};
 };
 
-const createRequest = (index: number): Request =>
-	new Request(`http://localhost/users/${index}`);
+const createRequest = (index: number): Request => new Request(`http://localhost/users/${index}`);
 
 const createContent = (index: number): { id: number } => ({ id: index });
 
@@ -187,25 +180,19 @@ const describe = (output: unknown): unknown => {
 		return [...output];
 	}
 
-	if (
-		output instanceof Request ||
-		typeof output !== "object" ||
-		output === null
-	) {
+	if (output instanceof Request || typeof output !== "object" || output === null) {
 		return output;
 	}
 
-	return Object.entries(output as Readonly<Record<string, unknown>>).map(
-		([key, value]) => [key, describe(value)],
-	);
+	return Object.entries(output as Readonly<Record<string, unknown>>).map(([key, value]) => [
+		key,
+		describe(value),
+	]);
 };
 
 const variant = (
 	form: Form,
-): {
-	load: (root: string, copy: string) => Scenarios;
-	readonly name: Form;
-} => ({
+): { load: (root: string, copy: string) => Scenarios; readonly name: Form } => ({
 	load: (_root, copy) => instantiate(SOURCES[form], copy) as Scenarios,
 	name: form,
 });
@@ -247,10 +234,5 @@ await runBench<Scenarios, unknown>({
 	scenarios: SCENARIOS,
 	target: (subject, scenario) => subject[scenario.name],
 	title: "prototype vs class",
-	variants: [
-		variant("current"),
-		variant("class"),
-		variant("class declare"),
-		variant("literal"),
-	],
+	variants: [variant("current"), variant("class"), variant("class declare"), variant("literal")],
 });

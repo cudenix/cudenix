@@ -88,10 +88,7 @@ const arrayToSetAt = (threshold: number): readonly Replacement[] => [
 	],
 ];
 
-const parser = (
-	name: string,
-	replacements: readonly Replacement[],
-): BenchVariant<Subject> => ({
+const parser = (name: string, replacements: readonly Replacement[]): BenchVariant<Subject> => ({
 	decided: replacements.length > 0,
 	load: (root, copy) => {
 		const source = patch(sourceOf(root, FILES, "parseQuery"), replacements);
@@ -101,10 +98,7 @@ const parser = (
 	name,
 });
 
-const urls = (
-	make: (i: number) => string,
-	count = 64,
-): BenchScenario<string>["inputs"] => {
+const urls = (make: (i: number) => string, count = 64): BenchScenario<string>["inputs"] => {
 	const list = Array.from({ length: count }, (_, i) => make(i));
 
 	return () => list;
@@ -124,15 +118,9 @@ const repeated = (keys: number, times: number, i: number): string => {
 
 await runBench<Subject, string>({
 	scenarios: [
+		{ inputs: urls((i) => `http://localhost:3000/products/${i}`, 512), name: "no query" },
 		{
-			inputs: urls((i) => `http://localhost:3000/products/${i}`, 512),
-			name: "no query",
-		},
-		{
-			inputs: urls(
-				(i) =>
-					`http://localhost:3000/search?q=bun+framework&page=${i}&sort=desc`,
-			),
+			inputs: urls((i) => `http://localhost:3000/search?q=bun+framework&page=${i}&sort=desc`),
 			name: "3 params",
 		},
 		{

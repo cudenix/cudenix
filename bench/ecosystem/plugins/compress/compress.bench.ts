@@ -104,9 +104,7 @@ const LARGE_JSON = JSON.stringify(LARGE);
 const HUGE = makePayload(64_000);
 const HTML = `<!doctype html><main>${"<p>hello world</p>".repeat(150)}</main>`;
 const PNG = new Uint8Array(16_000).map((_, i) => (i * 7919) % 251);
-const WASM = new Uint8Array(16_000).map((_, i) =>
-	i % 64 < 40 ? i % 7 : (i * 31) % 251,
-);
+const WASM = new Uint8Array(16_000).map((_, i) => (i % 64 < 40 ? i % 7 : (i * 31) % 251));
 const TOKENS = Array.from({ length: 64 }, (_, i) =>
 	new TextEncoder().encode(`token ${i} ${"lorem ipsum ".repeat(4)}`),
 );
@@ -133,16 +131,10 @@ const scenario = (
 	const requests = encodings.map(
 		(encoding) =>
 			new Request(`${ORIGIN}${path}`, {
-				headers:
-					encoding === undefined
-						? {}
-						: { "accept-encoding": encoding },
+				headers: encoding === undefined ? {} : { "accept-encoding": encoding },
 			}),
 	);
-	const inputs = Array.from(
-		{ length: BATCH },
-		(_, i) => requests[i % requests.length]!,
-	);
+	const inputs = Array.from({ length: BATCH }, (_, i) => requests[i % requests.length]!);
 
 	return { inputs: () => inputs, name, path };
 };
@@ -152,12 +144,7 @@ const SCENARIOS: readonly Scenario[] = [
 	scenario("no accept-encoding 17B JSON", "/small", [undefined]),
 	scenario("17B JSON Chrome", "/small", [CHROME]),
 	scenario("300B JSON Chrome", "/below-300", [CHROME]),
-	scenario("300B JSON 4 browsers alternating", "/below-300", [
-		CHROME,
-		SAFARI,
-		FIREFOX,
-		CURL,
-	]),
+	scenario("300B JSON 4 browsers alternating", "/below-300", [CHROME, SAFARI, FIREFOX, CURL]),
 	scenario("1KB JSON under threshold Chrome", "/below-threshold", [CHROME]),
 	scenario("16KB JSON gzip", "/large", ["gzip"]),
 	scenario("64KB JSON gzip", "/huge", ["gzip"]),
@@ -201,9 +188,7 @@ const createApp = (subject: Subject, target: Scenario): App => {
 				? empty.middleware(plugin)
 				: empty.use(plugin);
 	const live = (withPlugin as InstanceType<Api["Module"]>)
-		.route("GET", "/wasm", () =>
-			ok(new Blob([WASM], { type: "application/wasm" })),
-		)
+		.route("GET", "/wasm", () => ok(new Blob([WASM], { type: "application/wasm" })))
 		.route("GET", "/tokens", () =>
 			ok(
 				new Response(tokenStream(), {
@@ -224,14 +209,9 @@ const createApp = (subject: Subject, target: Scenario): App => {
 
 			return ok(LARGE);
 		})
-		.route("GET", "/blob", () =>
-			ok(new Blob([LARGE_JSON], { type: "application/json" })),
-		)
+		.route("GET", "/blob", () => ok(new Blob([LARGE_JSON], { type: "application/json" })))
 		.route("GET", "/html", (context) => {
-			context.response.headers.set(
-				"content-type",
-				"text/html; charset=utf-8",
-			);
+			context.response.headers.set("content-type", "text/html; charset=utf-8");
 
 			return ok(HTML);
 		})
@@ -243,9 +223,7 @@ const createApp = (subject: Subject, target: Scenario): App => {
 				new Response(
 					new ReadableStream({
 						start(controller) {
-							controller.enqueue(
-								new TextEncoder().encode(LARGE_JSON),
-							);
+							controller.enqueue(new TextEncoder().encode(LARGE_JSON));
 							controller.close();
 						},
 					}),
@@ -257,18 +235,9 @@ const createApp = (subject: Subject, target: Scenario): App => {
 	return new Cudenix(module).compile();
 };
 
-const dependenciesOf = async (
-	root: string,
-	api: Api,
-): Promise<Record<string, unknown>> => ({
-	...(await importRoot<Record<string, unknown>>(
-		root,
-		"src/core/response.ts",
-	)),
-	...(await importRoot<Record<string, unknown>>(
-		root,
-		"src/utils/headers/select-encoding.ts",
-	)),
+const dependenciesOf = async (root: string, api: Api): Promise<Record<string, unknown>> => ({
+	...(await importRoot<Record<string, unknown>>(root, "src/core/response.ts")),
+	...(await importRoot<Record<string, unknown>>(root, "src/utils/headers/select-encoding.ts")),
 	...(await importRoot<Record<string, unknown>>(root, "src/core/reply.ts")),
 	brotliCompressSync,
 	constants,
@@ -381,8 +350,7 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 	},
 	{
 		decided: true,
-		load: (root, copy) =>
-			load(root, copy, [["const vary = !below;", "const vary = !0;"]]),
+		load: (root, copy) => load(root, copy, [["const vary = !below;", "const vary = !0;"]]),
 		name: "vary typed",
 	},
 	{
@@ -429,23 +397,13 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 	{
 		decided: true,
 		load: (root, copy) =>
-			load(
-				root,
-				copy,
-				[[BELOW, `${estimate("threshold")}${SERIALIZE_TWICE}`]],
-				JSON_BOUND,
-			),
+			load(root, copy, [[BELOW, `${estimate("threshold")}${SERIALIZE_TWICE}`]], JSON_BOUND),
 		name: "estimate bound",
 	},
 	{
 		decided: true,
 		load: (root, copy) =>
-			load(
-				root,
-				copy,
-				[[BELOW, `${estimate("threshold")}${BELOW}`]],
-				JSON_BOUND,
-			),
+			load(root, copy, [[BELOW, `${estimate("threshold")}${BELOW}`]], JSON_BOUND),
 		name: "estimate + reuse",
 	},
 	{
@@ -454,12 +412,7 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 			load(
 				root,
 				copy,
-				[
-					[
-						BELOW,
-						`${estimate("(threshold < 128 ? threshold : 128)")}${BELOW}`,
-					],
-				],
+				[[BELOW, `${estimate("(threshold < 128 ? threshold : 128)")}${BELOW}`]],
 				JSON_BOUND,
 			),
 		name: "estimate 128 + reuse",
@@ -488,9 +441,7 @@ const decode = (output: Output): string => {
 		return new TextDecoder().decode(Bun.zstdDecompressSync(bytes));
 	}
 
-	return new TextDecoder().decode(
-		encoding === "br" ? brotliDecompressSync(bytes) : bytes,
-	);
+	return new TextDecoder().decode(encoding === "br" ? brotliDecompressSync(bytes) : bytes);
 };
 
 const essenceOf = (type: null | string): string | undefined =>
@@ -537,10 +488,6 @@ await runBench<Subject, Request>({
 	},
 	time: 200,
 	title: "compress",
-	variants: [
-		{ load: (root, copy) => load(root, copy), name: "current" },
-		NONE,
-		...DECIDED,
-	],
+	variants: [{ load: (root, copy) => load(root, copy), name: "current" }, NONE, ...DECIDED],
 	warmupTime: 50,
 });

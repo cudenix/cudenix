@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	importRoot,
-	perScenario,
-	runBench,
-} from "../../harness";
+import { type BenchScenario, importRoot, perScenario, runBench } from "../../harness";
 
 type Api = typeof import("@/index");
 
@@ -24,10 +19,7 @@ const SHAPES: Readonly<Record<string, (group: number) => string[]>> = {
 		`/v1/items${String(group)}/:id/meta`,
 		`/v1/items${String(group)}/:id/:view?`,
 	],
-	tenant: (group) => [
-		`/:tenant/r${String(group)}/all`,
-		`/:tenant/r${String(group)}/:id?`,
-	],
+	tenant: (group) => [`/:tenant/r${String(group)}/all`, `/:tenant/r${String(group)}/:id?`],
 };
 
 const SIZES = [10, 30, 100];
@@ -54,9 +46,11 @@ const declare = (api: Api, name: string): unknown => {
 
 const load = async (root: string, copy: string): Promise<Subject> => {
 	const api = await importRoot<Api>(root, "src/index.ts", copy);
-	const { compileRoute } = await importRoot<{
-		compileRoute: (declared: unknown) => unknown;
-	}>(root, "src/core/compile/compile.ts", copy);
+	const { compileRoute } = await importRoot<{ compileRoute: (declared: unknown) => unknown }>(
+		root,
+		"src/core/compile/compile.ts",
+		copy,
+	);
 	const { flatten } = await importRoot<{
 		flatten: (module: unknown, modules: unknown[]) => unknown[];
 	}>(root, "src/core/compile/flatten.ts", copy);
@@ -67,8 +61,8 @@ const load = async (root: string, copy: string): Promise<Subject> => {
 	);
 
 	return perScenario((name) => {
-		const compiled: Compiled = flatten(declare(api, name), []).map(
-			(declared) => compileRoute(declared),
+		const compiled: Compiled = flatten(declare(api, name), []).map((declared) =>
+			compileRoute(declared),
 		);
 
 		return (): string => {

@@ -10,13 +10,7 @@ const parseForm = (text: string): Record<string, unknown> =>
 const parseSearch = (text: string): Record<string, unknown> =>
 	parseUrlencoded(text, 0, text.length, true);
 
-const inheritedKeys = [
-	"__proto__",
-	"constructor",
-	"toString",
-	"hasOwnProperty",
-	"valueOf",
-];
+const inheritedKeys = ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf"];
 
 const searchParams = (text: string): Record<string, unknown> => {
 	const params: Record<string, unknown> = {};
@@ -39,10 +33,7 @@ const searchParams = (text: string): Record<string, unknown> => {
 describe("parseUrlencoded", () => {
 	describe("range", () => {
 		it("should parse only the pairs between start and end", () => {
-			expect(parseUrlencoded("/a?b=v1&c=v2#d=v3", 3, 12, true)).toEqual({
-				b: "v1",
-				c: "v2",
-			});
+			expect(parseUrlencoded("/a?b=v1&c=v2#d=v3", 3, 12, true)).toEqual({ b: "v1", c: "v2" });
 		});
 
 		it("should cut a value at end even without a separator", () => {
@@ -92,33 +83,25 @@ describe("parseUrlencoded", () => {
 		it.each([
 			["form", parseForm],
 			["query", parseSearch],
-		])(
-			"should return a dictionary without a prototype in %s mode",
-			(_, parse) => {
-				expect(Object.getPrototypeOf(parse("a=v1"))).toBeNull();
-				expect(Object.getPrototypeOf(parse(""))).toBeNull();
-			},
-		);
+		])("should return a dictionary without a prototype in %s mode", (_, parse) => {
+			expect(Object.getPrototypeOf(parse("a=v1"))).toBeNull();
+			expect(Object.getPrototypeOf(parse(""))).toBeNull();
+		});
 
-		it.each(inheritedKeys)(
-			"should keep `%s` as an own key in both modes",
-			(key) => {
-				for (const parse of [parseForm, parseSearch]) {
-					const result = parse(`${key}=v1&a=v2`);
+		it.each(inheritedKeys)("should keep `%s` as an own key in both modes", (key) => {
+			for (const parse of [parseForm, parseSearch]) {
+				const result = parse(`${key}=v1&a=v2`);
 
-					expect(Object.keys(result)).toEqual([key, "a"]);
-					expect(
-						Object.getOwnPropertyDescriptor(result, key),
-					).toEqual({
-						configurable: true,
-						enumerable: true,
-						value: "v1",
-						writable: true,
-					});
-					expect(Object.getPrototypeOf(result)).toBeNull();
-				}
-			},
-		);
+				expect(Object.keys(result)).toEqual([key, "a"]);
+				expect(Object.getOwnPropertyDescriptor(result, key)).toEqual({
+					configurable: true,
+					enumerable: true,
+					value: "v1",
+					writable: true,
+				});
+				expect(Object.getPrototypeOf(result)).toBeNull();
+			}
+		});
 
 		it.each(inheritedKeys)(
 			"should collect a repeated `%s` into an own array in both modes",
@@ -127,11 +110,7 @@ describe("parseUrlencoded", () => {
 					const result = parse(`${key}=v1&${key}=v2&${key}=v3`);
 
 					expect(Object.keys(result)).toEqual([key]);
-					expect(Reflect.get(result, key)).toEqual([
-						"v1",
-						"v2",
-						"v3",
-					]);
+					expect(Reflect.get(result, key)).toEqual(["v1", "v2", "v3"]);
 					expect(Object.getPrototypeOf(result)).toBeNull();
 				}
 			},
@@ -144,18 +123,12 @@ describe("parseUrlencoded", () => {
 			);
 
 			for (const parse of [parseForm, parseSearch]) {
-				parse(
-					inheritedKeys
-						.flatMap((key) => [`${key}=v1`, `${key}=v2`])
-						.join("&"),
-				);
+				parse(inheritedKeys.flatMap((key) => [`${key}=v1`, `${key}=v2`]).join("&"));
 			}
 
 			expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(names);
 			expect(
-				names.map((name) =>
-					Object.getOwnPropertyDescriptor(Object.prototype, name),
-				),
+				names.map((name) => Object.getOwnPropertyDescriptor(Object.prototype, name)),
 			).toEqual(descriptors);
 		});
 
@@ -165,10 +138,7 @@ describe("parseUrlencoded", () => {
 		])(
 			"should parse 64 000 distinct keys repeated twice in linear time in %s mode",
 			(_, parse) => {
-				const pairs = Array.from(
-					{ length: 64_000 },
-					(_unused, i) => `k${i}=v`,
-				).join("&");
+				const pairs = Array.from({ length: 64_000 }, (_unused, i) => `k${i}=v`).join("&");
 				const text = `${pairs}&${pairs}`;
 				const started = performance.now();
 				const result = parse(text);
@@ -215,12 +185,9 @@ describe("parseUrlencoded", () => {
 			["a=v1&a=[1]&a=[2]", { a: ["v1", [1], [2]] }],
 			['a={"b":1}&a={"b":2}', { a: [{ b: 1 }, { b: 2 }] }],
 			["a=[1]&b=[2]&b=v1&a=v2", { a: [[1], "v2"], b: [[2], "v1"] }],
-		])(
-			"should keep JSON values apart from repetition in %p",
-			(text, expected) => {
-				expect(parseSearch(text)).toEqual(expected);
-			},
-		);
+		])("should keep JSON values apart from repetition in %p", (text, expected) => {
+			expect(parseSearch(text)).toEqual(expected);
+		});
 	});
 
 	describe("form mode", () => {
@@ -237,10 +204,7 @@ describe("parseUrlencoded", () => {
 		});
 
 		it("should leave JSON-shaped values as strings", () => {
-			expect(parseForm('a={"b":1}&c=[1,2]')).toEqual({
-				a: '{"b":1}',
-				c: "[1,2]",
-			});
+			expect(parseForm('a={"b":1}&c=[1,2]')).toEqual({ a: '{"b":1}', c: "[1,2]" });
 		});
 
 		it("should match URLSearchParams on generated bodies", () => {
@@ -273,9 +237,7 @@ describe("parseUrlencoded", () => {
 					text += fragments[Math.floor(next() * fragments.length)];
 				}
 
-				if (
-					!Bun.deepEquals(parseForm(text), searchParams(text), true)
-				) {
+				if (!Bun.deepEquals(parseForm(text), searchParams(text), true)) {
 					differences.push(text);
 				}
 			}

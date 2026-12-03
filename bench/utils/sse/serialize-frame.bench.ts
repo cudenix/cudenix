@@ -64,17 +64,12 @@ const REPLACE_ALL_EVENT: readonly Replacement[] = [
 	[EVENT_CHECK, 'event.replaceAll(UNSAFE, "") !== event'],
 ];
 
-const INCLUDES_EVENT: readonly Replacement[] = [
-	[EVENT_CHECK, includesBreak("event")],
-];
+const INCLUDES_EVENT: readonly Replacement[] = [[EVENT_CHECK, includesBreak("event")]];
 
 const NO_FAST_PATH: readonly Replacement[] = [[FAST_PATH, ""]];
 
 const CONCATENATION: readonly Replacement[] = [
-	[
-		DATA_RETURN,
-		String.raw`return "data: " + (JSON.stringify(frame.data) ?? "null") + "\n\n";`,
-	],
+	[DATA_RETURN, String.raw`return "data: " + (JSON.stringify(frame.data) ?? "null") + "\n\n";`],
 	[STRIPPED_ID_FIELD, `fields += "id: " + ${ID_STRIP} + "\\n";`],
 	[
 		`fields += \`id: \${id}
@@ -91,10 +86,7 @@ const CONCATENATION: readonly Replacement[] = [
 \`;`,
 		`fields += "retry: " + (${RETRY_FIELD}) + "\\n";`,
 	],
-	[
-		FIELDS_RETURN,
-		String.raw`return fields + "data: " + (data ?? "null") + "\n\n";`,
-	],
+	[FIELDS_RETURN, String.raw`return fields + "data: " + (data ?? "null") + "\n\n";`],
 	[
 		RETURN_RETURN,
 		String.raw`return "event: return\ndata: " + (JSON.stringify(value) ?? "null") + "\n\n";`,
@@ -162,10 +154,7 @@ const record = (i: number): unknown => ({
 	total: 12.5 + i,
 });
 
-const batch = (
-	size: number,
-	build: (i: number) => unknown,
-): BenchScenario<unknown>["inputs"] => {
+const batch = (size: number, build: (i: number) => unknown): BenchScenario<unknown>["inputs"] => {
 	const list = Array.from({ length: size }, (_, i) => build(i));
 
 	return () => list;
@@ -176,26 +165,15 @@ const load =
 	(root: string, copy: string): Subject => {
 		const source = patch(sourceOf(root, FILE, EXPORTS), replacements);
 
-		return {
-			caps: source.includes("MAX_RETRY"),
-			make: instancesOf(source, copy),
-		};
+		return { caps: source.includes("MAX_RETRY"), make: instancesOf(source, copy) };
 	};
 
 await runBench<Subject, unknown>({
 	check: (output) =>
-		typeof output === "string" && output.endsWith("\n\n")
-			? undefined
-			: "not a frame",
+		typeof output === "string" && output.endsWith("\n\n") ? undefined : "not a frame",
 	scenarios: [
-		{
-			inputs: batch(BATCH, (i) => ({ data: record(i) })),
-			name: "data object",
-		},
-		{
-			inputs: batch(BATCH, (i) => ({ data: `token ${i}` })),
-			name: "data string",
-		},
+		{ inputs: batch(BATCH, (i) => ({ data: record(i) })), name: "data object" },
+		{ inputs: batch(BATCH, (i) => ({ data: `token ${i}` })), name: "data string" },
 		{
 			inputs: batch(BATCH, (i) => ({
 				data: record(i),
@@ -228,10 +206,7 @@ await runBench<Subject, unknown>({
 			name: "event only",
 		},
 		{
-			inputs: batch(BATCH, (i) => ({
-				data: i,
-				retry: i % 2 === 0 ? 1e21 : Infinity,
-			})),
+			inputs: batch(BATCH, (i) => ({ data: i, retry: i % 2 === 0 ? 1e21 : Infinity })),
 			name: CAPPED_RETRY,
 		},
 		{
@@ -264,21 +239,9 @@ await runBench<Subject, unknown>({
 	title: "serializeFrame",
 	variants: [
 		{ load: load([]), name: "current" },
-		{
-			decided: true,
-			load: load(NO_FAST_PATH),
-			name: "no data-only fast path",
-		},
-		{
-			decided: true,
-			load: load(CONCATENATION),
-			name: "string concatenation",
-		},
-		{
-			decided: true,
-			load: load(DATA_LINE_HELPER),
-			name: "data line helper",
-		},
+		{ decided: true, load: load(NO_FAST_PATH), name: "no data-only fast path" },
+		{ decided: true, load: load(CONCATENATION), name: "string concatenation" },
+		{ decided: true, load: load(DATA_LINE_HELPER), name: "data line helper" },
 		{ load: load(REPLACE_ALL_EVENT), name: "replaceAll event check" },
 		{ load: load(INCLUDES_EVENT), name: "includes event check" },
 		{ load: load(MATH_MIN_RETRY), name: "Math.min retry" },
@@ -301,9 +264,7 @@ await runBench<Subject, unknown>({
 		},
 		{
 			decided: true,
-			load: load(
-				gate(String.raw`/[^\u0001-\u0009\u000B\u000C\u000E-\u007F]/u`),
-			),
+			load: load(gate(String.raw`/[^\u0001-\u0009\u000B\u000C\u000E-\u007F]/u`)),
 			name: "negated gate with u",
 		},
 	],

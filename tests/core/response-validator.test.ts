@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test";
 
 import { Context } from "@/core/context";
 import { Cudenix } from "@/core/cudenix";
@@ -38,18 +30,11 @@ const PUBLIC = { createdAt: "1970-01-01T00:00:00.000Z", id: "1" };
 const publicUser = (async?: "resolved" | "suspended") =>
 	schema<{ createdAt: string; id: string }, Row>({
 		async,
-		map: ({ createdAt, id }) => ({
-			createdAt: createdAt.toISOString(),
-			id,
-		}),
+		map: ({ createdAt, id }) => ({ createdAt: createdAt.toISOString(), id }),
 	});
 
 const rejecting = (async?: "resolved" | "suspended") =>
-	schema({
-		async,
-		check: () => false,
-		issues: [{ message: "bad", path: [{ key: "id" }] }],
-	});
+	schema({ async, check: () => false, issues: [{ message: "bad", path: [{ key: "id" }] }] });
 
 const thrown = (run: () => unknown): unknown => {
 	try {
@@ -77,16 +62,12 @@ const users = (async?: "resolved" | "suspended"): AnyModule =>
 			"GET",
 			"/users/:id",
 			({ request: { params } }) =>
-				params.id === "0"
-					? fail({ reason: "missing" as const }, { status: 404 })
-					: ok(ROW),
+				params.id === "0" ? fail({ reason: "missing" as const }, { status: 404 }) : ok(ROW),
 			{
 				validator: {
 					response: {
 						200: publicUser(async),
-						404: schema<{ reason: "missing" }>({
-							map: () => ({ reason: "missing" }),
-						}),
+						404: schema<{ reason: "missing" }>({ map: () => ({ reason: "missing" }) }),
 					},
 				},
 			},
@@ -135,14 +116,7 @@ const sseApp = (
 
 				return ending === "ok" ? ok(ROW) : fail(ROW, { status: 404 });
 			},
-			{
-				validator: {
-					response: {
-						200: publicUser(async),
-						404: publicUser(async),
-					},
-				},
-			},
+			{ validator: { response: { 200: publicUser(async), 404: publicUser(async) } } },
 		),
 	);
 
@@ -164,9 +138,7 @@ describe("core/response-validator", () => {
 		it("should skip a route without schemas, with an empty object or with only undefined values", () => {
 			expect(readResponses(undefined)).toBeUndefined();
 			expect(readResponses({})).toBeUndefined();
-			expect(readResponses({ 200: undefined, 99: undefined })).toBe(
-				undefined,
-			);
+			expect(readResponses({ 200: undefined, 99: undefined })).toBe(undefined);
 		});
 
 		it("should read ~standard once per status into a prototype-less table", () => {
@@ -181,11 +153,7 @@ describe("core/response-validator", () => {
 					return standard;
 				},
 			};
-			const bound = readResponses({
-				200: counted,
-				204: undefined,
-				404: counted,
-			})!;
+			const bound = readResponses({ 200: counted, 204: undefined, 404: counted })!;
 
 			expect(reads).toBe(2);
 			expect(Object.getPrototypeOf(bound)).toBeNull();
@@ -195,9 +163,7 @@ describe("core/response-validator", () => {
 
 		it("should read a callable Standard Schema", () => {
 			const { "~standard": standard } = schema();
-			const callable = Object.assign(() => undefined, {
-				"~standard": standard,
-			});
+			const callable = Object.assign(() => undefined, { "~standard": standard });
 
 			expect(readResponses({ 200: callable })![200]).toBe(standard);
 		});
@@ -226,12 +192,8 @@ describe("core/response-validator", () => {
 			const standards = readResponses({ 200: rejecting() })!;
 			const stream = new ReadableStream();
 
-			expect(
-				validateReply(contextWith(undefined), standards),
-			).toBeUndefined();
-			expect(
-				validateReply(contextWith(stream), standards),
-			).toBeUndefined();
+			expect(validateReply(contextWith(undefined), standards)).toBeUndefined();
+			expect(validateReply(contextWith(stream), standards)).toBeUndefined();
 		});
 
 		it("should keep the reply when the schema returns the same value", () => {
@@ -249,23 +211,16 @@ describe("core/response-validator", () => {
 			void validateReply(context, readResponses({ 409: publicUser() })!);
 
 			expect(context.response.content).toBeInstanceOf(Reply);
-			expect(context.response.content).toEqual(
-				fail(PUBLIC, { status: 409 }),
-			);
+			expect(context.response.content).toEqual(fail(PUBLIC, { status: 409 }));
 		});
 
 		it("should validate an already resolved schema without a promise", () => {
 			const context = contextWith(ok(ROW));
 
 			expect(
-				validateReply(
-					context,
-					readResponses({ 200: publicUser("resolved") })!,
-				),
+				validateReply(context, readResponses({ 200: publicUser("resolved") })!),
 			).toBeUndefined();
-			expect(
-				(context.response.content as Reply<unknown>).content,
-			).toEqual(PUBLIC);
+			expect((context.response.content as Reply<unknown>).content).toEqual(PUBLIC);
 		});
 
 		it("should return a promise for a suspended schema", async () => {
@@ -279,32 +234,23 @@ describe("core/response-validator", () => {
 
 			await pending;
 
-			expect(
-				(context.response.content as Reply<unknown>).content,
-			).toEqual(PUBLIC);
+			expect((context.response.content as Reply<unknown>).content).toEqual(PUBLIC);
 		});
 
 		it("should throw with the status, method, route and normalized issues", () => {
 			const error = thrown(() =>
-				validateReply(
-					contextWith(ok({ id: 1 })),
-					readResponses({ 200: rejecting() })!,
-				),
+				validateReply(contextWith(ok({ id: 1 })), readResponses({ 200: rejecting() })!),
 			) as Error;
 
 			expect(error).toBeInstanceOf(Error);
-			expect(error.message).toBe(
-				'response 200 of "GET /a" does not match its schema',
-			);
+			expect(error.message).toBe('response 200 of "GET /a" does not match its schema');
 			expect(error.cause).toEqual([{ message: "bad", path: ["id"] }]);
 		});
 
 		it("should unstage the rejected reply before throwing", () => {
 			const context = contextWith(ok({ id: 1 }));
 
-			thrown(() =>
-				validateReply(context, readResponses({ 200: rejecting() })!),
-			);
+			thrown(() => validateReply(context, readResponses({ 200: rejecting() })!));
 
 			expect(context.response.content).toBeUndefined();
 		});
@@ -320,10 +266,7 @@ describe("core/response-validator", () => {
 				});
 				const context = contextWith(ok(body));
 				const pending = Promise.try(() =>
-					validateReply(
-						context,
-						readResponses({ 200: rejecting(async) })!,
-					),
+					validateReply(context, readResponses({ 200: rejecting(async) })!),
 				);
 
 				await pending.catch(() => undefined);
@@ -339,13 +282,9 @@ describe("core/response-validator", () => {
 				context,
 				readResponses({ 200: rejecting("suspended") })!,
 			) as Promise<void>;
-			const error = (await pending.catch(
-				(error_: unknown) => error_,
-			)) as Error;
+			const error = (await pending.catch((error_: unknown) => error_)) as Error;
 
-			expect(error.message).toBe(
-				'response 200 of "GET /a" does not match its schema',
-			);
+			expect(error.message).toBe('response 200 of "GET /a" does not match its schema');
 			expect(context.response.content).toBeUndefined();
 		});
 	});
@@ -363,13 +302,9 @@ describe("core/response-validator", () => {
 		it("should validate a sync and an already resolved schema", () => {
 			const same = ok({ id: "1" });
 
-			expect(
-				validateStaticReply(
-					same,
-					readResponses({ 200: schema() })!,
-					"GET /a",
-				),
-			).toBe(same);
+			expect(validateStaticReply(same, readResponses({ 200: schema() })!, "GET /a")).toBe(
+				same,
+			);
 			expect(
 				validateStaticReply(
 					ok(ROW),
@@ -380,22 +315,13 @@ describe("core/response-validator", () => {
 		});
 
 		it("should defer a pending schema to the request and swallow its later rejection", async () => {
-			const later =
-				Promise.withResolvers<StandardSchemaV1.Result<unknown>>();
+			const later = Promise.withResolvers<StandardSchemaV1.Result<unknown>>();
 			const pending: StandardSchemaV1 = {
-				"~standard": {
-					validate: () => later.promise,
-					vendor: "test",
-					version: 1,
-				},
+				"~standard": { validate: () => later.promise, vendor: "test", version: 1 },
 			};
 
 			expect(
-				validateStaticReply(
-					ok("v1"),
-					readResponses({ 200: pending })!,
-					"GET /a",
-				),
+				validateStaticReply(ok("v1"), readResponses({ 200: pending })!, "GET /a"),
 			).toBeUndefined();
 
 			later.reject(new Error("late"));
@@ -438,15 +364,10 @@ describe("core/response-validator", () => {
 		it("should leave a status without a schema untouched", async () => {
 			const app = new Cudenix(users());
 
-			const result = await app.fetch(
-				request("/users", { method: "POST" }),
-			);
+			const result = await app.fetch(request("/users", { method: "POST" }));
 
 			expect(result.status).toBe(201);
-			expect(await result.json()).toEqual({
-				...ROW,
-				createdAt: ROW.createdAt.toISOString(),
-			});
+			expect(await result.json()).toEqual({ ...ROW, createdAt: ROW.createdAt.toISOString() });
 		});
 
 		it("should answer the same over the network", async () => {
@@ -559,27 +480,21 @@ describe("core/response-validator", () => {
 						module
 							.middleware(() => fail("no", { status: 401 }))
 							.route("GET", "/m", () => ok("v1"), {
-								validator: {
-									response: unchecked({ 401: check }),
-								},
+								validator: { response: unchecked({ 401: check }) },
 							}),
 					)
 					.group((module) =>
 						module
 							.store(() => fail("no", { status: 403 }))
 							.route("GET", "/s", () => ok("v1"), {
-								validator: {
-									response: unchecked({ 403: check }),
-								},
+								validator: { response: unchecked({ 403: check }) },
 							}),
 					)
 					.route("GET", "/v", () => ok("v1"), validators),
 			);
 
 			const responses = await Promise.all(
-				["/m", "/s", "/v"].map(async (path) =>
-					app.fetch(request(path)),
-				),
+				["/m", "/s", "/v"].map(async (path) => app.fetch(request(path))),
 			);
 			const statuses = responses.map((response) => response.status);
 
@@ -588,12 +503,10 @@ describe("core/response-validator", () => {
 		});
 
 		it("should answer the boundary's fail or an empty 500 when the reply does not match", async () => {
-			const guarded = await new Cudenix(
-				mismatchRoute(withBoundary(new Module())),
-			).fetch(request("/a"));
-			const bare = await new Cudenix(mismatchRoute(new Module())).fetch(
+			const guarded = await new Cudenix(mismatchRoute(withBoundary(new Module()))).fetch(
 				request("/a"),
 			);
+			const bare = await new Cudenix(mismatchRoute(new Module())).fetch(request("/a"));
 
 			expect(guarded.status).toBe(500);
 			expect(await guarded.text()).toBe("boom");
@@ -650,9 +563,7 @@ describe("core/response-validator", () => {
 			const failed = await app.fetch(request("/b", { method: "HEAD" }));
 
 			expect(head.status).toBe(200);
-			expect(head.headers.get("content-type")).toBe(
-				get.headers.get("content-type"),
-			);
+			expect(head.headers.get("content-type")).toBe(get.headers.get("content-type"));
 			expect(await head.text()).toBe("");
 			expect(failed.status).toBe(500);
 			expect((errors.mock.calls[0]![0] as Error).message).toBe(
@@ -664,15 +575,11 @@ describe("core/response-validator", () => {
 			const check = schema({ check: () => false });
 			const app = new Cudenix(
 				new Module().route("GET", "/a", () => ok("v1"), {
-					validator: {
-						response: unchecked({ 200: check, 204: check }),
-					},
+					validator: { response: unchecked({ 200: check, 204: check }) },
 				}),
 			);
 
-			const result = await app.fetch(
-				request("/a", { method: "OPTIONS" }),
-			);
+			const result = await app.fetch(request("/a", { method: "OPTIONS" }));
 
 			expect(result.status).toBe(204);
 			expect(check.inputs).toEqual([]);
@@ -680,9 +587,7 @@ describe("core/response-validator", () => {
 
 		it("should behave like a route without schemas for an empty response object", async () => {
 			const app = new Cudenix(
-				new Module().route("GET", "/a", () => ok("v1"), {
-					validator: { response: {} },
-				}),
+				new Module().route("GET", "/a", () => ok("v1"), { validator: { response: {} } }),
 			).compile();
 
 			const result = app.fetch(request("/a"));
@@ -723,9 +628,7 @@ describe("core/response-validator", () => {
 			expect(endpoint.response).toBeInstanceOf(Response);
 			expect(await first.json()).toEqual(PUBLIC);
 			expect(await second.json()).toEqual(PUBLIC);
-			expect(head.headers.get("content-type")).toBe(
-				"application/json;charset=utf-8",
-			);
+			expect(head.headers.get("content-type")).toBe("application/json;charset=utf-8");
 			expect(seen.inputs).toHaveLength(1);
 		});
 
@@ -772,9 +675,7 @@ describe("core/response-validator", () => {
 
 						return next();
 					})
-					.route("GET", "/a", ok(ROW), {
-						validator: { response: { 200: seen } },
-					})
+					.route("GET", "/a", ok(ROW), { validator: { response: { 200: seen } } })
 					.route("GET", "/b", ok({ id: "1" }), {
 						validator: { response: { 200: same } },
 					}),
@@ -794,40 +695,32 @@ describe("core/response-validator", () => {
 
 		it.each([
 			["without a chain", (module: AnyModule) => module],
-			[
-				"behind a chain",
-				(module: AnyModule) => module.middleware((_, next) => next()),
-			],
-		])(
-			"should validate per request when the schema stays pending %s",
-			async (_, upstream) => {
-				const seen = publicUser("suspended");
-				const app = new Cudenix(
-					upstream(new Module()).route("GET", "/a", ok(ROW), {
-						validator: { response: { 200: seen } },
-					}),
-				);
+			["behind a chain", (module: AnyModule) => module.middleware((_, next) => next())],
+		])("should validate per request when the schema stays pending %s", async (_, upstream) => {
+			const seen = publicUser("suspended");
+			const app = new Cudenix(
+				upstream(new Module()).route("GET", "/a", ok(ROW), {
+					validator: { response: { 200: seen } },
+				}),
+			);
 
-				const first = await app.fetch(request("/a"));
-				const second = await app.fetch(request("/a"));
+			const first = await app.fetch(request("/a"));
+			const second = await app.fetch(request("/a"));
 
-				expect(await first.json()).toEqual(PUBLIC);
-				expect(await second.json()).toEqual(PUBLIC);
-				expect(seen.inputs).toHaveLength(3);
-			},
-		);
+			expect(await first.json()).toEqual(PUBLIC);
+			expect(await second.json()).toEqual(PUBLIC);
+			expect(seen.inputs).toHaveLength(3);
+		});
 
 		it("should throw the same error from compile, listen and the first fetch", () => {
 			const message =
 				'static route "GET /a" does not match its response schema for status 404';
 
 			expect(() => staticMismatch().compile()).toThrow(message);
-			expect(() =>
-				staticMismatch().listen({ hostname: "127.0.0.1", port: 0 }),
-			).toThrow(message);
-			expect(() => staticMismatch().fetch(request("/a"))).toThrow(
+			expect(() => staticMismatch().listen({ hostname: "127.0.0.1", port: 0 })).toThrow(
 				message,
 			);
+			expect(() => staticMismatch().fetch(request("/a"))).toThrow(message);
 		});
 	});
 
@@ -849,15 +742,9 @@ describe("core/response-validator", () => {
 					async function* () {
 						yield { data: 1 };
 					},
-					{
-						validator: {
-							response: { 200: { "~standard": {} } } as never,
-						},
-					},
+					{ validator: { response: { 200: { "~standard": {} } } as never } },
 				),
-			).toThrow(
-				"response schema for status 200 must be a Standard Schema",
-			);
+			).toThrow("response schema for status 200 must be a Standard Schema");
 		});
 
 		it("should ignore a response schema whose value is undefined", async () => {
@@ -868,8 +755,7 @@ describe("core/response-validator", () => {
 			expect(await result.text()).toBe("v1");
 			expect(
 				Object.keys(
-					appState(app.compile()).methods.GET!.endpoints[0]!.route
-						.validator!.responses!,
+					appState(app.compile()).methods.GET!.endpoints[0]!.route.validator!.responses!,
 				),
 			).toEqual(["404"]);
 		});
@@ -878,10 +764,7 @@ describe("core/response-validator", () => {
 			const module = new Module();
 
 			expect(() =>
-				module.validator({
-					request: {},
-					response: { 200: schema() },
-				} as never),
+				module.validator({ request: {}, response: { 200: schema() } } as never),
 			).toThrow(
 				"a module validator takes request schemas only; declare response schemas on the route",
 			);
@@ -933,12 +816,7 @@ describe("core/response-validator", () => {
 							response: {
 								200: schema({
 									check: () => false,
-									issues: [
-										{
-											message: "bad id",
-											path: [{ key: "id" }],
-										},
-									],
+									issues: [{ message: "bad id", path: [{ key: "id" }] }],
 								}),
 							},
 						},
@@ -953,9 +831,7 @@ describe("core/response-validator", () => {
 
 			const error = errors.mock.calls[0]![0] as Error;
 
-			expect(error.message).toBe(
-				'response 200 of "GET /events" does not match its schema',
-			);
+			expect(error.message).toBe('response 200 of "GET /events" does not match its schema');
 			expect(error.cause).toEqual([{ message: "bad id", path: ["id"] }]);
 		});
 	});

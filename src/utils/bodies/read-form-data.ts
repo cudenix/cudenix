@@ -1,15 +1,10 @@
 const isList = (name: string): boolean => {
 	const last = name.length - 1;
 
-	return (
-		last > 1 &&
-		name.charCodeAt(last) === 93 &&
-		name.charCodeAt(last - 1) === 91
-	);
+	return last > 1 && name.charCodeAt(last) === 93 && name.charCodeAt(last - 1) === 91;
 };
 
-const toList = (value: unknown): unknown[] =>
-	Array.isArray(value) ? value : [value];
+const toList = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value]);
 
 const foldLists = (
 	json: Readonly<Record<string, unknown>>,
@@ -24,10 +19,7 @@ const foldLists = (
 		const value = list ? toList(json[name]) : json[name];
 		const current = fields[key];
 
-		fields[key] =
-			current === undefined
-				? value
-				: [...toList(current), ...toList(value)];
+		fields[key] = current === undefined ? value : [...toList(current), ...toList(value)];
 	}
 
 	return fields;

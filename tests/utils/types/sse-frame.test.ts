@@ -1,10 +1,6 @@
 import { describe, expectTypeOf, it } from "bun:test";
 
-import type {
-	AnySSEFrame,
-	SSEEventName,
-	SSEFrame,
-} from "@/utils/types/sse-frame";
+import type { AnySSEFrame, SSEEventName, SSEFrame } from "@/utils/types/sse-frame";
 
 describe("SSEFrame", () => {
 	it("should default the event to 'message' and require only `data`", () => {
@@ -18,9 +14,7 @@ describe("SSEFrame", () => {
 
 	it("should take unknown data without parameters", () => {
 		expectTypeOf<SSEFrame["data"]>().toEqualTypeOf<unknown>();
-		expectTypeOf<SSEFrame["event"]>().toEqualTypeOf<
-			"message" | undefined
-		>();
+		expectTypeOf<SSEFrame["event"]>().toEqualTypeOf<"message" | undefined>();
 	});
 
 	it("should type raw `data` and `event` from its parameters", () => {
@@ -55,8 +49,6 @@ describe("SSEEventName", () => {
 	});
 
 	it("should keep a wide string so that it can be rejected", () => {
-		expectTypeOf<
-			SSEEventName<{ data: 1; event: string }>
-		>().toEqualTypeOf<string>();
+		expectTypeOf<SSEEventName<{ data: 1; event: string }>>().toEqualTypeOf<string>();
 	});
 });

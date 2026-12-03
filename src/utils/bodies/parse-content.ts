@@ -7,17 +7,14 @@ import {
 } from "@/utils/headers/media-types";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 
-const TEXTUAL_MEDIA_TYPE =
-	/^application\/(?:xml|javascript|ecmascript)[\t ]*(?:[,;]|$)/i;
+const TEXTUAL_MEDIA_TYPE = /^application\/(?:xml|javascript|ecmascript)[\t ]*(?:[,;]|$)/i;
 const XML_SUFFIX_MEDIA_TYPE = /^[^\t ,;]*\+xml[\t ]*(?:[,;]|$)/iu;
 
 let UTF8: TextDecoder | undefined;
 
-const emptyToUndefined = (text: string): string | undefined =>
-	text === "" ? undefined : text;
+const emptyToUndefined = (text: string): string | undefined => (text === "" ? undefined : text);
 
-const toSearchParams = (text: string): URLSearchParams =>
-	new URLSearchParams(text);
+const toSearchParams = (text: string): URLSearchParams => new URLSearchParams(text);
 
 // an untyped body in memory may be bytes: text() would replace what is not UTF-8, so only a lossless decode is text
 const untyped = (bytes: Uint8Array): unknown => {

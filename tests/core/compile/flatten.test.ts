@@ -8,10 +8,7 @@ import { ok } from "@/core/reply";
 import { fetchText } from "../../helpers/fetch-text";
 import { appState, serveApp, type ServedApp } from "../../helpers/serve-app";
 
-const statusOf = async (
-	server: ServedApp,
-	path: `/${string}`,
-): Promise<number> => {
+const statusOf = async (server: ServedApp, path: `/${string}`): Promise<number> => {
 	const result = await server.fetch(path);
 
 	return result.status;
@@ -45,9 +42,7 @@ describe("core/compile/flatten", () => {
 		});
 
 		it("should serve the routes of one module used in two groups", async () => {
-			const routes = new Module().route("GET", "/x", (context) =>
-				ok(context.route),
-			);
+			const routes = new Module().route("GET", "/x", (context) => ok(context.route));
 
 			await using server = serveApp(
 				new Module()
@@ -62,20 +57,8 @@ describe("core/compile/flatten", () => {
 		it("should keep the prefix of a used module out of what the parent declares after it", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module({ prefix: "/a" }).route(
-							"GET",
-							"/x",
-							ok("a"),
-						),
-					)
-					.use(
-						new Module({ prefix: "/b" }).route(
-							"GET",
-							"/x",
-							ok("b"),
-						),
-					)
+					.use(new Module({ prefix: "/a" }).route("GET", "/x", ok("a")))
+					.use(new Module({ prefix: "/b" }).route("GET", "/x", ok("b")))
 					.route("GET", "/health", ok("health")),
 			);
 
@@ -92,9 +75,7 @@ describe("core/compile/flatten", () => {
 			const declared = flatten(
 				new Module()
 					.use(guardLink)
-					.use(
-						new Module().use(storeLink).route("GET", "/a", ok("a")),
-					)
+					.use(new Module().use(storeLink).route("GET", "/a", ok("a")))
 					.route("GET", "/b", ok("b")),
 				[],
 			);
@@ -113,9 +94,7 @@ describe("core/compile/flatten", () => {
 			const child = new Module().route("GET", "/b", ok("b"));
 			const root = new Module()
 				.use(child)
-				.group((group) => group.route("GET", "/c", ok("c")), {
-					prefix: "/g",
-				});
+				.group((group) => group.route("GET", "/c", ok("c")), { prefix: "/g" });
 			const modules: ModuleState[] = [];
 
 			flatten(root, modules);
@@ -128,9 +107,7 @@ describe("core/compile/flatten", () => {
 
 		it("should throw when a group callback returns another module", () => {
 			const foreign = new Module().route("GET", "/x", ok("x"));
-			const app = new Cudenix(
-				new Module().group(() => foreign, { prefix: "/admin" }),
-			);
+			const app = new Cudenix(new Module().group(() => foreign, { prefix: "/admin" }));
 
 			expect(() => app.compile()).toThrow(
 				'group "/admin" callback must return the module it receives',
@@ -144,16 +121,8 @@ describe("core/compile/flatten", () => {
 				new Module({ prefix: "/v1/" })
 					.route("GET", "/", ok("root"))
 					.route("GET", "//a//b/", ok("ab"))
-					.use(
-						new Module({ prefix: "//users//" }).route(
-							"GET",
-							"/me",
-							ok("me"),
-						),
-					)
-					.group((group) => group.route("GET", "/x", ok("x")), {
-						prefix: "/admin/",
-					}),
+					.use(new Module({ prefix: "//users//" }).route("GET", "/me", ok("me")))
+					.group((group) => group.route("GET", "/x", ok("x")), { prefix: "/admin/" }),
 				[],
 			);
 
@@ -169,26 +138,18 @@ describe("core/compile/flatten", () => {
 			await using server = serveApp(
 				new Module({ prefix: "/v1/" })
 					.route("GET", "//a", (context) => ok(context.route))
-					.group(
-						(group) =>
-							group.route("GET", "/:id/", (context) =>
-								ok(context.route),
-							),
-						{ prefix: "/users//" },
-					),
+					.group((group) => group.route("GET", "/:id/", (context) => ok(context.route)), {
+						prefix: "/users//",
+					}),
 			);
 
 			expect(await fetchText(server, "/v1/a")).toBe("/v1/a");
-			expect(await fetchText(server, "/v1/users/7/")).toBe(
-				"/v1/users/:id/",
-			);
+			expect(await fetchText(server, "/v1/users/7/")).toBe("/v1/users/:id/");
 		});
 
 		it("should keep a route under a prefix with a trailing slash in Bun's table", async () => {
 			await using server = serveApp(
-				new Module({ prefix: "/v1/" }).route("GET", "/a", () =>
-					ok("a"),
-				),
+				new Module({ prefix: "/v1/" }).route("GET", "/a", () => ok("a")),
 			);
 
 			expect(appState(server.app).routes["/v1/a"]).toBeDefined();
@@ -199,27 +160,15 @@ describe("core/compile/flatten", () => {
 
 		it("should throw for a backslash in a route or in a prefix", () => {
 			for (const [module, path] of [
+				[new Module().route("GET", String.raw`/a\b` as "/a", ok("v1")), String.raw`/a\b`],
 				[
-					new Module().route(
-						"GET",
-						String.raw`/a\b` as "/a",
-						ok("v1"),
-					),
-					String.raw`/a\b`,
-				],
-				[
-					new Module({ prefix: "/v1\\" as "/v1" }).route(
-						"GET",
-						"/a",
-						ok("v1"),
-					),
+					new Module({ prefix: "/v1\\" as "/v1" }).route("GET", "/a", ok("v1")),
 					String.raw`/v1\/a`,
 				],
 				[
-					new Module().group(
-						(group) => group.route("GET", "/a", ok("v1")),
-						{ prefix: String.raw`/g\h` as "/g" },
-					),
+					new Module().group((group) => group.route("GET", "/a", ok("v1")), {
+						prefix: String.raw`/g\h` as "/g",
+					}),
 					String.raw`/g\h/a`,
 				],
 			] as const) {

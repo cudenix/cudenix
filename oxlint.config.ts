@@ -47,10 +47,7 @@ export default defineConfig({
 			],
 			rules: { "eslint/require-unicode-regexp": "off" },
 		},
-		{
-			files: ["src/utils/cookies/parse-cookies.ts"],
-			rules: { "eslint/no-bitwise": "off" },
-		},
+		{ files: ["src/utils/cookies/parse-cookies.ts"], rules: { "eslint/no-bitwise": "off" } },
 		{
 			files: ["tests/**"],
 			rules: {
@@ -77,20 +74,11 @@ export default defineConfig({
 		},
 		{
 			files: ["scripts/**"],
-			rules: {
-				"node/no-process-env": "off",
-				"unicorn/no-process-exit": "off",
-			},
+			rules: { "node/no-process-env": "off", "unicorn/no-process-exit": "off" },
 		},
-		{
-			files: ["*.config.ts"],
-			rules: { "import/no-default-export": "off" },
-		},
+		{ files: ["*.config.ts"], rules: { "import/no-default-export": "off" } },
 		{ files: ["**/*.d.ts"], rules: { "import/unambiguous": "off" } },
-		{
-			files: ["tests/**/*.types.test.ts"],
-			rules: { "unicorn/prefer-string-raw": "off" },
-		},
+		{ files: ["tests/**/*.types.test.ts"], rules: { "unicorn/prefer-string-raw": "off" } },
 	],
 	plugins: ["import", "node", "oxc", "promise", "typescript", "unicorn"],
 	rules: {
@@ -223,10 +211,7 @@ export default defineConfig({
 		"typescript/prefer-literal-enum-member": "error",
 		"typescript/prefer-optional-chain": "error",
 		"typescript/prefer-readonly-parameter-types": "off",
-		"typescript/strict-boolean-expressions": [
-			"error",
-			{ allowNullableString: true },
-		],
+		"typescript/strict-boolean-expressions": ["error", { allowNullableString: true }],
 		"typescript/use-unknown-in-catch-callback-variable": "error",
 		"unicorn/empty-brace-spaces": "off",
 		"unicorn/filename-case": ["error", { case: "kebabCase" }],

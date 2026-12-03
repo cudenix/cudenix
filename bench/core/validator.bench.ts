@@ -108,14 +108,10 @@ const createRequest = (scenario: Scenario): Request => {
 	});
 };
 
-const defineScenario = (
-	name: string,
-	options: Omit<Scenario, "inputs" | "name">,
-): Scenario => {
+const defineScenario = (name: string, options: Omit<Scenario, "inputs" | "name">): Scenario => {
 	const created: Scenario = {
 		...options,
-		inputs: () =>
-			Array.from({ length: BATCH }, () => createRequest(created)),
+		inputs: () => Array.from({ length: BATCH }, () => createRequest(created)),
 		name,
 	};
 
@@ -239,9 +235,7 @@ const publicOnly = (value: unknown): StandardSchemaV1.Result<{ a: string }> =>
 		? { value: { a: (value as Record<string, string>).a! } }
 		: { issues: [{ message: "a must be a string" }] };
 
-const createResponseSchema = (
-	isAsync = false,
-): StandardSchemaV1<unknown, { a: string }> => ({
+const createResponseSchema = (isAsync = false): StandardSchemaV1<unknown, { a: string }> => ({
 	"~standard": {
 		validate: isAsync
 			? (value): Promise<StandardSchemaV1.Result<{ a: string }>> =>
@@ -263,10 +257,8 @@ const createSchema = <Key extends string>(
 	key: Key,
 	timing: Timing = "sync",
 ): StandardSchemaV1<unknown, Record<Key, string>> => {
-	let validate: StandardSchemaV1.Props<
-		unknown,
-		Record<Key, string>
-	>["validate"] = (value) => check(key, value);
+	let validate: StandardSchemaV1.Props<unknown, Record<Key, string>>["validate"] = (value) =>
+		check(key, value);
 
 	if (timing === "resolved") {
 		validate = (value) => Promise.resolve(check(key, value));
@@ -289,10 +281,7 @@ const createApp = (subject: Subject): App => {
 			"GET",
 			"/module/query/:x?",
 			(context) =>
-				ok({
-					q: context.request.query.q,
-					token: context.request.headers["x-token"],
-				}),
+				ok({ q: context.request.query.q, token: context.request.headers["x-token"] }),
 			{ validator: { request: { query: createSchema("q") } } },
 		);
 	const same = (module: AnyModule): AnyModule =>
@@ -301,18 +290,13 @@ const createApp = (subject: Subject): App => {
 			.route(
 				"GET",
 				"/same/query/:x?",
-				(context) =>
-					ok({
-						q: (context.request.query as Record<string, string>).q,
-					}),
+				(context) => ok({ q: (context.request.query as Record<string, string>).q }),
 				{ validator: { request: { query: createSchema("page") } } },
 			);
 	const responses = (
 		schema: StandardSchemaV1,
 	): { validator: { response: { 200: StandardSchemaV1 } } } | undefined =>
-		subject.responses
-			? { validator: { response: { 200: schema } } }
-			: undefined;
+		subject.responses ? { validator: { response: { 200: schema } } } : undefined;
 	const answers = new Module()
 		.route(
 			"GET",
@@ -332,16 +316,11 @@ const createApp = (subject: Subject): App => {
 			() => fail("no", { status: 404 }),
 			responses(createResponseSchema()) as never,
 		)
-		.route("GET", "/response/control/:x?", () =>
-			ok({ a: "v1", secret: "s" }),
-		);
+		.route("GET", "/response/control/:x?", () => ok({ a: "v1", secret: "s" }));
 	const routes = new Module()
-		.route(
-			"GET",
-			"/query/:x?",
-			(context) => ok({ q: context.request.query.q }),
-			{ validator: { request: { query: createSchema("q") } } },
-		)
+		.route("GET", "/query/:x?", (context) => ok({ q: context.request.query.q }), {
+			validator: { request: { query: createSchema("q") } },
+		})
 		.route(
 			"GET",
 			"/slots/:x?",
@@ -361,38 +340,18 @@ const createApp = (subject: Subject): App => {
 				},
 			},
 		)
-		.route(
-			"POST",
-			"/body/:x?",
-			(context) => ok({ name: context.request.body.name }),
-			{ validator: { request: { body: createSchema("name") } } },
-		)
-		.route(
-			"GET",
-			"/params/:id/:x?",
-			(context) => ok({ id: context.request.params.id }),
-			{ validator: { request: { params: createSchema("id") } } },
-		)
-		.route(
-			"GET",
-			"/resolved/:x?",
-			(context) => ok({ q: context.request.query.q }),
-			{
-				validator: {
-					request: { query: createSchema("q", "resolved") },
-				},
-			},
-		)
-		.route(
-			"GET",
-			"/suspended/:x?",
-			(context) => ok({ q: context.request.query.q }),
-			{
-				validator: {
-					request: { query: createSchema("q", "suspended") },
-				},
-			},
-		)
+		.route("POST", "/body/:x?", (context) => ok({ name: context.request.body.name }), {
+			validator: { request: { body: createSchema("name") } },
+		})
+		.route("GET", "/params/:id/:x?", (context) => ok({ id: context.request.params.id }), {
+			validator: { request: { params: createSchema("id") } },
+		})
+		.route("GET", "/resolved/:x?", (context) => ok({ q: context.request.query.q }), {
+			validator: { request: { query: createSchema("q", "resolved") } },
+		})
+		.route("GET", "/suspended/:x?", (context) => ok({ q: context.request.query.q }), {
+			validator: { request: { query: createSchema("q", "suspended") } },
+		})
 		.use(answers)
 		.group(same)
 		.use(guarded);
@@ -449,18 +408,11 @@ const loadSubject = async (root: string, copy: string): Promise<Subject> => {
 	const responses = existsSync(path.join(root, RESPONSES));
 
 	return existsSync(path.join(root, PLUGIN))
-		? {
-				api,
-				plugins: await importRoot<LegacyPlugins>(root, PLUGIN, copy),
-				responses,
-			}
+		? { api, plugins: await importRoot<LegacyPlugins>(root, PLUGIN, copy), responses }
 		: { api, responses };
 };
 
-const variant = (
-	name: string,
-	replacements: readonly Replacement[],
-): BenchVariant<Subject> => ({
+const variant = (name: string, replacements: readonly Replacement[]): BenchVariant<Subject> => ({
 	decided: true,
 	load: loadSubject,
 	name,
@@ -513,10 +465,7 @@ const WEAK_MAP = [
 	],
 	["(request as RawHolder)[raw] = body;", "raw.set(request, body);"],
 	["(request as RawHolder)[raw] = parsed;", "raw.set(request, parsed);"],
-	[
-		"standard.validate((request as RawHolder)[raw])",
-		"standard.validate(raw.get(request))",
-	],
+	["standard.validate((request as RawHolder)[raw])", "standard.validate(raw.get(request))"],
 	["shared[key] ??= Symbol(key);", "shared[key] ??= new WeakMap();"],
 ] as const satisfies readonly Replacement[];
 
@@ -651,8 +600,7 @@ await runBench<Subject, Request>({
 			return app.fetch;
 		}
 
-		return (request): Promise<Response> | Response =>
-			app.fallback(request, FAKE_SERVER);
+		return (request): Promise<Response> | Response => app.fallback(request, FAKE_SERVER);
 	},
 	time: 300,
 	title: "cudenix validators",

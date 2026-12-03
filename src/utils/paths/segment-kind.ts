@@ -4,5 +4,4 @@ export const isStaticSegment = (segment: string): boolean =>
 	!segment.startsWith(":") && !segment.startsWith("...");
 
 export const isKeyableSegment = (segment: string | undefined): boolean =>
-	segment === undefined ||
-	(isStaticSegment(segment) && PLAIN_SEGMENT.test(segment));
+	segment === undefined || (isStaticSegment(segment) && PLAIN_SEGMENT.test(segment));

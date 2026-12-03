@@ -33,19 +33,14 @@ const createEntries = (
 	unmarked: ReadonlySet<number> = new Set(),
 ): RouterEntry[] =>
 	paths.map((path, index) => {
-		const { bare, paramFlags, paramKeys, pattern } =
-			compilePathPattern(path);
+		const { bare, paramFlags, paramKeys, pattern } = compilePathPattern(path);
 		const isMarked = !unmarked.has(index);
 
 		return {
 			chain: [],
 			createDispatch: isMarked
 				? (endpoint: Endpoint): Endpoint["dispatch"] =>
-						((
-							request: Request,
-							_server: unknown,
-							match?: RegExpExecArray,
-						) => ({
+						((request: Request, _server: unknown, match?: RegExpExecArray) => ({
 							index,
 							params:
 								paramKeys.length === 0
@@ -68,13 +63,10 @@ const resolve = (methodData: MethodData, url: string): Hit =>
 
 const reference = (paths: readonly string[], url: string): Hit => {
 	for (let index = 0; index < paths.length; index++) {
-		const { paramFlags, paramKeys, pattern } = compilePathPattern(
-			paths[index]!,
+		const { paramFlags, paramKeys, pattern } = compilePathPattern(paths[index]!);
+		const match = new RegExp(`^(?:https?:\\/\\/[^\\s\\/]+)?(?:${pattern})(?![^?#])`, "u").exec(
+			url,
 		);
-		const match = new RegExp(
-			`^(?:https?:\\/\\/[^\\s\\/]+)?(?:${pattern})(?![^?#])`,
-			"u",
-		).exec(url);
 
 		if (match !== null) {
 			return {
@@ -83,11 +75,7 @@ const reference = (paths: readonly string[], url: string): Hit => {
 					paramKeys.length === 0
 						? undefined
 						: parseParams(
-								{
-									matchOffset: 1,
-									paramFlags,
-									paramKeys,
-								} as Endpoint,
+								{ matchOffset: 1, paramFlags, paramKeys } as Endpoint,
 								{ url } as Request,
 								match,
 							),
@@ -100,17 +88,12 @@ const reference = (paths: readonly string[], url: string): Hit => {
 
 const STATIC_WORDS = ["a", "b", "users", "v1", "café", "x.y", "item-1"];
 
-const createTable = (
-	shape: string,
-	size: number,
-	next: () => number,
-): string[] => {
+const createTable = (shape: string, size: number, next: () => number): string[] => {
 	const paths = new Set<string>();
 
 	while (paths.size < size) {
 		const index = paths.size;
-		const pick = (list: readonly string[]): string =>
-			list[Math.floor(next() * list.length)]!;
+		const pick = (list: readonly string[]): string => list[Math.floor(next() * list.length)]!;
 		const tail = [
 			pick(STATIC_WORDS),
 			`:p${index}`,
@@ -151,40 +134,25 @@ const createTable = (
 
 const sampleValue = (segment: string, next: () => number): string => {
 	if (segment.startsWith("...")) {
-		return Array.from(
-			{ length: 1 + Math.floor(next() * 3) },
-			(_, i) => `s${i}%20`,
-		).join("/");
+		return Array.from({ length: 1 + Math.floor(next() * 3) }, (_, i) => `s${i}%20`).join("/");
 	}
 
 	if (segment.startsWith(":")) {
 		return next() < 0.5 ? "v" : "caf%C3%A9";
 	}
 
-	return segment === "café"
-		? next() < 0.5
-			? "caf%C3%A9"
-			: "caf%c3%a9"
-		: segment;
+	return segment === "café" ? (next() < 0.5 ? "caf%C3%A9" : "caf%c3%a9") : segment;
 };
 
 const createUrls = (paths: readonly string[], next: () => number): string[] => {
-	const urls = [
-		`${ORIGIN}/`,
-		`${ORIGIN}/nope`,
-		`${ORIGIN}/api/v1/nope/x`,
-		"/r1",
-	];
+	const urls = [`${ORIGIN}/`, `${ORIGIN}/nope`, `${ORIGIN}/api/v1/nope/x`, "/r1"];
 
 	for (const path of paths) {
 		const segments = path.split("/").slice(1);
 		const built = segments
 			.filter((segment) => !(segment.endsWith("?") && next() < 0.5))
 			.map((segment) =>
-				sampleValue(
-					segment.endsWith("?") ? segment.slice(0, -1) : segment,
-					next,
-				),
+				sampleValue(segment.endsWith("?") ? segment.slice(0, -1) : segment, next),
 			)
 			.join("/");
 
@@ -224,13 +192,7 @@ const createApp = (): Cudenix<AnyModule> => {
 
 describe("core/compile/router", () => {
 	describe("partition", () => {
-		for (const shape of [
-			"distinct",
-			"api",
-			"dynamic-first",
-			"served",
-			"param-prefix",
-		]) {
+		for (const shape of ["distinct", "api", "dynamic-first", "served", "param-prefix"]) {
 			for (const size of [10, 50, 200]) {
 				it(`should resolve every url of a ${shape} table of ${size} routes like one anchored RegExp`, () => {
 					const next = random(size * 7 + shape.length);
@@ -243,11 +205,7 @@ describe("core/compile/router", () => {
 						}
 					}
 
-					const full = createMethodData(
-						"GET",
-						createEntries(paths),
-						miss,
-					);
+					const full = createMethodData("GET", createEntries(paths), miss);
 					const methodData = createMethodData(
 						"GET",
 						createEntries(paths, unmarked),
@@ -256,9 +214,7 @@ describe("core/compile/router", () => {
 					);
 
 					if (shape !== "dynamic-first" || size !== 50) {
-						expect(methodData.buckets !== undefined).toBe(
-							size >= 50,
-						);
+						expect(methodData.buckets !== undefined).toBe(size >= 50);
 					}
 
 					for (const url of createUrls(paths, next)) {
@@ -274,18 +230,12 @@ describe("core/compile/router", () => {
 		it("should keep a table under 48 captures on the anchored RegExp", () => {
 			const paths = Array.from({ length: 47 }, (_, i) => `/r${i}`);
 
-			expect(
-				createMethodData("GET", createEntries(paths), miss).buckets,
-			).toBe(undefined);
+			expect(createMethodData("GET", createEntries(paths), miss).buckets).toBe(undefined);
 		});
 
 		it("should partition a table of 48 captures whose largest bucket is at most half", () => {
 			const paths = Array.from({ length: 48 }, (_, i) => `/r${i}`);
-			const methodData = createMethodData(
-				"GET",
-				createEntries(paths),
-				miss,
-			);
+			const methodData = createMethodData("GET", createEntries(paths), miss);
 
 			expect(methodData.buckets?.size).toBe(48);
 			expect(resolve(methodData, `${ORIGIN}/r47`).index).toBe(47);
@@ -293,27 +243,14 @@ describe("core/compile/router", () => {
 		});
 
 		it("should partition a table whose largest bucket holds more than half when it still drops 48 captures", () => {
-			const everywhere = Array.from(
-				{ length: 30 },
-				(_, i) => `/:x/e${i}`,
-			);
+			const everywhere = Array.from({ length: 30 }, (_, i) => `/:x/e${i}`);
 			const kept = createMethodData(
 				"GET",
-				createEntries([
-					...everywhere,
-					...Array.from({ length: 30 }, (_, i) => `/k${i}`),
-				]),
+				createEntries([...everywhere, ...Array.from({ length: 30 }, (_, i) => `/k${i}`)]),
 				miss,
 			);
-			const paths = [
-				...everywhere,
-				...Array.from({ length: 60 }, (_, i) => `/k${i}`),
-			];
-			const partitioned = createMethodData(
-				"GET",
-				createEntries(paths),
-				miss,
-			);
+			const paths = [...everywhere, ...Array.from({ length: 60 }, (_, i) => `/k${i}`)];
+			const partitioned = createMethodData("GET", createEntries(paths), miss);
 
 			expect(kept.buckets).toBeUndefined();
 			expect(partitioned.buckets?.size).toBe(60);
@@ -330,42 +267,24 @@ describe("core/compile/router", () => {
 				...Array.from({ length: 10 }, (_, i) => `/r${i}`),
 			];
 
-			expect(
-				createMethodData("GET", createEntries(paths), miss).buckets,
-			).toBe(undefined);
+			expect(createMethodData("GET", createEntries(paths), miss).buckets).toBe(undefined);
 		});
 
 		it("should key a table by its first diverging static segment", () => {
 			const paths = Array.from({ length: 48 }, (_, i) => `/api/v1/r${i}`);
-			const methodData = createMethodData(
-				"GET",
-				createEntries(paths),
-				miss,
-			);
+			const methodData = createMethodData("GET", createEntries(paths), miss);
 
 			expect(methodData.depth).toBe(2);
-			expect(resolve(methodData, `${ORIGIN}/api/v1/r3?x=/r4`).index).toBe(
-				3,
-			);
+			expect(resolve(methodData, `${ORIGIN}/api/v1/r3?x=/r4`).index).toBe(3);
 			expect(resolve(methodData, `${ORIGIN}/api`)).toEqual(MISS);
 		});
 
 		it("should give routes found in every bucket their own capture offsets", () => {
-			const paths = [
-				...Array.from({ length: 30 }, (_, i) => `/r${i}/:a`),
-				"/:x/:y/:z",
-			];
-			const methodData = createMethodData(
-				"GET",
-				createEntries(paths),
-				miss,
-			);
+			const paths = [...Array.from({ length: 30 }, (_, i) => `/r${i}/:a`), "/:x/:y/:z"];
+			const methodData = createMethodData("GET", createEntries(paths), miss);
 
 			expect(methodData.buckets).toBeDefined();
-			expect(resolve(methodData, `${ORIGIN}/r7/v`)).toEqual({
-				index: 7,
-				params: { a: "v" },
-			});
+			expect(resolve(methodData, `${ORIGIN}/r7/v`)).toEqual({ index: 7, params: { a: "v" } });
 			expect(resolve(methodData, `${ORIGIN}/r7/v/w`)).toEqual({
 				index: 30,
 				params: { x: "r7", y: "v", z: "w" },
@@ -378,11 +297,7 @@ describe("core/compile/router", () => {
 
 		it("should answer a url of an unknown key without a route found everywhere as a miss", () => {
 			const paths = Array.from({ length: 48 }, (_, i) => `/r${i}`);
-			const methodData = createMethodData(
-				"GET",
-				createEntries(paths),
-				miss,
-			);
+			const methodData = createMethodData("GET", createEntries(paths), miss);
 
 			expect(resolve(methodData, `${ORIGIN}/unknown`)).toEqual(MISS);
 		});
@@ -419,10 +334,7 @@ describe("core/compile/router", () => {
 		it("should partition a 64 KiB table even when one bucket holds most of its captures", () => {
 			const large = [
 				...natives(3000),
-				...Array.from(
-					{ length: 10 },
-					(_, i) => `/api/v1/big/r${i}/:id`,
-				),
+				...Array.from({ length: 10 }, (_, i) => `/api/v1/big/r${i}/:id`),
 			];
 			const unmarked = new Set(large.keys().filter((i) => i < 3000));
 			const served = createMethodData(
@@ -440,15 +352,8 @@ describe("core/compile/router", () => {
 		});
 
 		it("should resolve a table that starts with a param by the static after it", () => {
-			const paths = Array.from(
-				{ length: 48 },
-				(_, i) => `/:tenant/r${i}`,
-			);
-			const methodData = createMethodData(
-				"GET",
-				createEntries(paths),
-				miss,
-			);
+			const paths = Array.from({ length: 48 }, (_, i) => `/:tenant/r${i}`);
+			const methodData = createMethodData("GET", createEntries(paths), miss);
 
 			expect(methodData.depth).toBe(1);
 			expect(resolve(methodData, `${ORIGIN}/acme/r47`)).toEqual({
@@ -459,48 +364,28 @@ describe("core/compile/router", () => {
 		});
 
 		it.each([
-			[
-				"a shorter required-param route second",
-				["/:a/:b", "/:c"],
-				["/u", "/u/v", "/u/k3"],
-			],
+			["a shorter required-param route second", ["/:a/:b", "/:c"], ["/u", "/u/v", "/u/k3"]],
 			[
 				"a rest route between required-param routes",
 				["/:a/x", "/...rest", "/:b/y"],
 				["/u/x/extra", "/u/x", "/u", "/u/k7"],
 			],
-		])(
-			"should resolve a table with %s like one anchored RegExp",
-			(_, head, urls) => {
-				const paths = [
-					...head,
-					...Array.from(
-						{ length: 50 },
-						(_filler, i) => `/:f${i}/k${i}`,
-					),
-				];
-				const methodData = createMethodData(
-					"GET",
-					createEntries(paths),
-					miss,
-				);
+		])("should resolve a table with %s like one anchored RegExp", (_, head, urls) => {
+			const paths = [...head, ...Array.from({ length: 50 }, (_filler, i) => `/:f${i}/k${i}`)];
+			const methodData = createMethodData("GET", createEntries(paths), miss);
 
-				for (const url of urls) {
-					expect({
-						url,
-						...resolve(methodData, `${ORIGIN}${url}`),
-					}).toEqual({ url, ...reference(paths, `${ORIGIN}${url}`) });
-				}
-			},
-		);
+			for (const url of urls) {
+				expect({ url, ...resolve(methodData, `${ORIGIN}${url}`) }).toEqual({
+					url,
+					...reference(paths, `${ORIGIN}${url}`),
+				});
+			}
+		});
 
 		it("should leave the RegExp of each bucket to its first request", () => {
 			const methodData = createMethodData(
 				"GET",
-				createEntries([
-					...Array.from({ length: 30 }, (_, i) => `/r${i}/:a`),
-					"/:x/:y/:z",
-				]),
+				createEntries([...Array.from({ length: 30 }, (_, i) => `/r${i}/:a`), "/:x/:y/:z"]),
 				miss,
 			);
 			const compiled = (): string[] =>
@@ -510,13 +395,8 @@ describe("core/compile/router", () => {
 
 			expect([compiled(), methodData.regexp]).toEqual([[], undefined]);
 			expect(resolve(methodData, `${ORIGIN}/r7/v`).index).toBe(7);
-			expect([compiled(), methodData.regexp]).toEqual([
-				["r7"],
-				undefined,
-			]);
-			expect(find(methodData, `${ORIGIN}/r3/v/w`)?.path).toBe(
-				"/:x/:y/:z",
-			);
+			expect([compiled(), methodData.regexp]).toEqual([["r7"], undefined]);
+			expect(find(methodData, `${ORIGIN}/r3/v/w`)?.path).toBe("/:x/:y/:z");
 			expect(find(methodData, `${ORIGIN}/q/v/w`)?.path).toBe("/:x/:y/:z");
 			expect(compiled()).toEqual(["r3", "r7"]);
 			expect(methodData.regexp).toBeInstanceOf(RegExp);
@@ -527,20 +407,14 @@ describe("core/compile/router", () => {
 				i === 0 ? "/:tenant?/r0" : `/:tenant/r${i}`,
 			);
 
-			expect(
-				createMethodData("GET", createEntries(paths), miss).buckets,
-			).toBeUndefined();
+			expect(createMethodData("GET", createEntries(paths), miss).buckets).toBeUndefined();
 		});
 	});
 
 	describe("backtracking", () => {
 		it("should reject a 16 KiB url against a rest after 20 optional params within 50 ms", () => {
 			const path = `/x${Array.from({ length: 20 }, (_, i) => `/:o${i}?`).join("")}/...rest`;
-			const methodData = createMethodData(
-				"GET",
-				createEntries([path]),
-				miss,
-			);
+			const methodData = createMethodData("GET", createEntries([path]), miss);
 			const url = `${ORIGIN}/x/${"a/".repeat(8192)}`;
 			const started = performance.now();
 
@@ -557,9 +431,7 @@ describe("core/compile/router", () => {
 			["/api/files/a/b", "rest a+b"],
 			["/api/r3/7", "r3"],
 		])("should answer GET %s with %j", async (path, body) => {
-			const response = await createApp().fetch(
-				new Request(`${ORIGIN}${path}`),
-			);
+			const response = await createApp().fetch(new Request(`${ORIGIN}${path}`));
 
 			expect(response.status).toBe(200);
 			expect(await response.text()).toBe(body);
@@ -574,11 +446,7 @@ describe("core/compile/router", () => {
 
 				for (const size of [8, 120]) {
 					const paths = createTable(shape, size, next);
-					const methodData = createMethodData(
-						"GET",
-						createEntries(paths),
-						miss,
-					);
+					const methodData = createMethodData("GET", createEntries(paths), miss);
 
 					for (const url of createUrls(paths, next)) {
 						const found = find(methodData, url);
@@ -597,17 +465,9 @@ describe("core/compile/router", () => {
 		it("should delegate a hit on an unmarked entry to the full table", () => {
 			const paths = ["/a/:id", "/b/...rest"];
 			const full = createMethodData("GET", createEntries(paths), miss);
-			const served = createMethodData(
-				"GET",
-				createEntries(paths, new Set([0])),
-				miss,
-				full,
-			);
+			const served = createMethodData("GET", createEntries(paths, new Set([0])), miss, full);
 
-			expect(resolve(served, `${ORIGIN}/a/7`)).toEqual({
-				index: 0,
-				params: { id: "7" },
-			});
+			expect(resolve(served, `${ORIGIN}/a/7`)).toEqual({ index: 0, params: { id: "7" } });
 			expect(resolve(served, `${ORIGIN}/b/x/y`)).toEqual({
 				index: 1,
 				params: { rest: ["x", "y"] },

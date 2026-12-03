@@ -11,15 +11,15 @@ interface Leaf<Method> {
 describe("core/route types", () => {
 	describe("ParseRoute", () => {
 		it("should put the root route on the method key, without an index segment", () => {
-			expectTypeOf<
-				ParseRoute<"GET", "/", { a: 1 }, { b: 2 }>
-			>().toEqualTypeOf<Record<"get", Leaf<"GET">>>();
+			expectTypeOf<ParseRoute<"GET", "/", { a: 1 }, { b: 2 }>>().toEqualTypeOf<
+				Record<"get", Leaf<"GET">>
+			>();
 		});
 
 		it("should keep /index as a segment of its own", () => {
-			expectTypeOf<
-				ParseRoute<"POST", "/index", { a: 1 }, { b: 2 }>
-			>().toEqualTypeOf<Record<"index", Record<"post", Leaf<"POST">>>>();
+			expectTypeOf<ParseRoute<"POST", "/index", { a: 1 }, { b: 2 }>>().toEqualTypeOf<
+				Record<"index", Record<"post", Leaf<"POST">>>
+			>();
 		});
 
 		it("should give a trailing slash an empty segment", () => {
@@ -29,9 +29,9 @@ describe("core/route types", () => {
 		});
 
 		it("should put a websocket route on the ws key", () => {
-			expectTypeOf<
-				ParseRoute<"WS", "/chat", { a: 1 }, { b: 2 }>["chat"]
-			>().toEqualTypeOf<Record<"ws", Leaf<"WS">>>();
+			expectTypeOf<ParseRoute<"WS", "/chat", { a: 1 }, { b: 2 }>["chat"]>().toEqualTypeOf<
+				Record<"ws", Leaf<"WS">>
+			>();
 		});
 	});
 
@@ -43,15 +43,15 @@ describe("core/route types", () => {
 			expectTypeOf<
 				MergeRoutes<Root, Child>["users"]["get"]["method"]
 			>().toEqualTypeOf<"GET">();
-			expectTypeOf<
-				MergeRoutes<Root, Child>["users"]["get"]["get"]
-			>().toEqualTypeOf<Leaf<"GET">>();
+			expectTypeOf<MergeRoutes<Root, Child>["users"]["get"]["get"]>().toEqualTypeOf<
+				Leaf<"GET">
+			>();
 			expectTypeOf<
 				MergeRoutes<Child, Root>["users"]["get"]["method"]
 			>().toEqualTypeOf<"GET">();
-			expectTypeOf<
-				MergeRoutes<Child, Root>["users"]["get"]["get"]
-			>().toEqualTypeOf<Leaf<"GET">>();
+			expectTypeOf<MergeRoutes<Child, Root>["users"]["get"]["get"]>().toEqualTypeOf<
+				Leaf<"GET">
+			>();
 		});
 	});
 });

@@ -22,8 +22,7 @@ interface Subject {
 const FILE = "src/utils/websockets/decode-message.ts";
 const BATCH = 256;
 const BINARY_BATCH = 4096;
-const PASSTHROUGH =
-	'(message) => typeof message === "string" ? decodeMessage(message) : message';
+const PASSTHROUGH = '(message) => typeof message === "string" ? decodeMessage(message) : message';
 
 const variant = (
 	name: string,
@@ -50,8 +49,7 @@ const scenario = (
 };
 
 await runBench<Subject, Message>({
-	normalize: (output) =>
-		typeof output === "symbol" ? output.description : output,
+	normalize: (output) => (typeof output === "symbol" ? output.description : output),
 	scenarios: [
 		scenario("JSON text", BATCH, (i) =>
 			JSON.stringify({
@@ -61,9 +59,7 @@ await runBench<Subject, Message>({
 				type: "chat",
 			}),
 		),
-		scenario("invalid text", BATCH, (i) =>
-			i % 2 === 0 ? `hola ${i}` : `{"seq":${i}`,
-		),
+		scenario("invalid text", BATCH, (i) => (i % 2 === 0 ? `hola ${i}` : `{"seq":${i}`)),
 		scenario("Buffer", BINARY_BATCH, (i) => Buffer.alloc(64, i % 256)),
 		scenario("ArrayBuffer", BINARY_BATCH, () => new ArrayBuffer(64), true),
 	],

@@ -4,9 +4,7 @@ import type { MergePaths } from "@/utils/types/merge-paths";
 
 describe("MergePaths", () => {
 	it("should join a prefix and a path, keeping their segment markers", () => {
-		expectTypeOf<
-			MergePaths<"/a/b", "/:p1/...r1">
-		>().toEqualTypeOf<"/a/b/:p1/...r1">();
+		expectTypeOf<MergePaths<"/a/b", "/:p1/...r1">>().toEqualTypeOf<"/a/b/:p1/...r1">();
 	});
 
 	it("should return the other operand when one is the root", () => {
@@ -23,9 +21,7 @@ describe("MergePaths", () => {
 	});
 
 	it("should collapse runs of slashes anywhere in either operand", () => {
-		expectTypeOf<
-			MergePaths<"/a//b", "/c///d">
-		>().toEqualTypeOf<"/a/b/c/d">();
+		expectTypeOf<MergePaths<"/a//b", "/c///d">>().toEqualTypeOf<"/a/b/c/d">();
 		expectTypeOf<MergePaths<"/a///", "///b">>().toEqualTypeOf<"/a/b">();
 		expectTypeOf<MergePaths<"/a", "/b//">>().toEqualTypeOf<"/a/b/">();
 		expectTypeOf<MergePaths<"/a", "//b">>().toEqualTypeOf<"/a/b">();
@@ -38,9 +34,7 @@ describe("MergePaths", () => {
 	});
 
 	it("should keep backslashes as literal characters", () => {
-		expectTypeOf<
-			MergePaths<"/a\\b", "/c\\d">
-		>().toEqualTypeOf<"/a\\b/c\\d">();
+		expectTypeOf<MergePaths<"/a\\b", "/c\\d">>().toEqualTypeOf<"/a\\b/c\\d">();
 		expectTypeOf<MergePaths<"/", "/b\\">>().toEqualTypeOf<"/b\\">();
 	});
 
@@ -51,12 +45,8 @@ describe("MergePaths", () => {
 	});
 
 	it("should keep the root case of an operand that is not a literal", () => {
-		expectTypeOf<MergePaths<`/${string}`, "/b">>().toEqualTypeOf<
-			"/b" | `/${string}/b`
-		>();
-		expectTypeOf<MergePaths<"/a", `/${string}`>>().toEqualTypeOf<
-			"/a" | `/a/${string}`
-		>();
+		expectTypeOf<MergePaths<`/${string}`, "/b">>().toEqualTypeOf<"/b" | `/${string}/b`>();
+		expectTypeOf<MergePaths<"/a", `/${string}`>>().toEqualTypeOf<"/a" | `/a/${string}`>();
 	});
 
 	it("should reject operands without a leading slash", () => {

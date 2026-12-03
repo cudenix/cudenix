@@ -35,9 +35,7 @@ type JsonifyObject<T extends object> = {
 			: [Exclude<T[K], Dropped>] extends [never]
 				? never
 				: K
-	]: NonNullable<unknown> extends Pick<T, K>
-		? Jsonify<T[K]>
-		: JsonifyValue<T[K]>;
+	]: NonNullable<unknown> extends Pick<T, K> ? Jsonify<T[K]> : JsonifyValue<T[K]>;
 };
 
 type JsonifyValue<T> = T extends Dropped ? undefined : Jsonify<T>;

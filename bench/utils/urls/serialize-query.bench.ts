@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Query = Readonly<Record<string, unknown>>;
 
@@ -34,9 +29,7 @@ const serializeQuery = (query) => {
 	return search === "" ? "" : "?" + search;
 };`;
 
-const queries = (
-	make: (i: number) => Query,
-): BenchScenario<Query>["inputs"] => {
+const queries = (make: (i: number) => Query): BenchScenario<Query>["inputs"] => {
 	const list = Array.from({ length: BATCH }, (_, i) => make(i));
 
 	return () => list;
@@ -55,14 +48,7 @@ await runBench<Subject, Query>({
 	},
 	scenarios: [
 		{ inputs: queries(() => ({})), name: "empty" },
-		{
-			inputs: queries((i) => ({
-				page: i,
-				q: "bun framework",
-				sort: "desc",
-			})),
-			name: "3 keys",
-		},
+		{ inputs: queries((i) => ({ page: i, q: "bun framework", sort: "desc" })), name: "3 keys" },
 		{
 			inputs: queries((i) => ({
 				active: i % 2 === 0,
@@ -86,10 +72,7 @@ await runBench<Subject, Query>({
 		},
 		{
 			inputs: queries((i) => ({
-				filter: {
-					price: { max: 200 + (i % 10), min: 10 },
-					stock: true,
-				},
+				filter: { price: { max: 200 + (i % 10), min: 10 }, stock: true },
 				ids: [i, i + 1, i + 2],
 				q: "shoes",
 				tags: ["[sale]", "{new}"],
@@ -115,9 +98,7 @@ await runBench<Subject, Query>({
 	target: (create, scenario) => create(scenario.name),
 	title: "serializeQuery",
 	variants: [
-		sourceVariant("current", (root) =>
-			sourceOf(root, FILE, "serializeQuery"),
-		),
+		sourceVariant("current", (root) => sourceOf(root, FILE, "serializeQuery")),
 		sourceVariant(
 			"URLSearchParams (escapes [ and {)",
 			() => `${SEARCH_PARAMS}\nreturn serializeQuery;`,

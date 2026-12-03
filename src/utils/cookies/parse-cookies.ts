@@ -106,10 +106,7 @@ export const parseCookies = (header: string): Record<string, string> => {
 
 			name = names[slot]!;
 
-			if (
-				name.length !== nameLength ||
-				!header.startsWith(name, nameStart)
-			) {
+			if (name.length !== nameLength || !header.startsWith(name, nameStart)) {
 				name = header.slice(nameStart, nameEnd);
 
 				if (nameLength <= NAME_CACHE_MAX_LENGTH) {
@@ -128,9 +125,7 @@ export const parseCookies = (header: string): Record<string, string> => {
 
 		const value = header.slice(valueStart, valueEnd);
 		const decoded =
-			percentIndex !== -1 && percentIndex < valueEnd
-				? percentDecode(value)
-				: value;
+			percentIndex !== -1 && percentIndex < valueEnd ? percentDecode(value) : value;
 
 		// a plain assignment would call the inherited __proto__ setter
 		if (name === "__proto__") {

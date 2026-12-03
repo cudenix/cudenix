@@ -11,12 +11,8 @@ import {
 
 const args = process.argv.slice(2);
 const rootArgument = args.find((arg) => !arg.startsWith("--"));
-const baseArgument = args
-	.find((arg) => arg.startsWith("--base="))
-	?.slice("--base=".length);
-const appsArgument = args
-	.find((arg) => arg.startsWith("--apps="))
-	?.slice("--apps=".length);
+const baseArgument = args.find((arg) => arg.startsWith("--base="))?.slice("--base=".length);
+const appsArgument = args.find((arg) => arg.startsWith("--apps="))?.slice("--apps=".length);
 const identity = args.includes("--identity");
 
 if (rootArgument === undefined) {
@@ -30,8 +26,7 @@ if (identity && baseArgument === undefined) {
 }
 
 const root = path.resolve(rootArgument);
-const base =
-	baseArgument === undefined ? undefined : path.resolve(baseArgument);
+const base = baseArgument === undefined ? undefined : path.resolve(baseArgument);
 const appsDirectory = path.join(import.meta.dir, "apps");
 const available = readdirSync(appsDirectory)
 	.filter((file) => file.endsWith(".ts"))
@@ -45,8 +40,7 @@ for (const name of APPS) {
 	}
 }
 
-const appFile = (name: string): string =>
-	path.join(appsDirectory, `${name}.ts`);
+const appFile = (name: string): string => path.join(appsDirectory, `${name}.ts`);
 const IDENTITY_APPS = available.filter((name) =>
 	/^export interface Usages \{/mu.test(readFileSync(appFile(name), "utf8")),
 );
@@ -59,10 +53,7 @@ const measureRoot = async (
 	const results = new Map<string, FilesMeasurement>();
 
 	for (const name of APPS) {
-		results.set(
-			name,
-			await measureFiles(target, [appFile(name)], { workdir }),
-		);
+		results.set(name, await measureFiles(target, [appFile(name)], { workdir }));
 	}
 
 	return results;
@@ -71,9 +62,7 @@ const measureRoot = async (
 await withWorkdir(async (workdir) => {
 	const current = await measureRoot(root, path.join(workdir, "current"));
 	const previous =
-		base === undefined
-			? undefined
-			: await measureRoot(base, path.join(workdir, "base"));
+		base === undefined ? undefined : await measureRoot(base, path.join(workdir, "base"));
 
 	console.log(`root: ${root}${base === undefined ? "" : `\nbase: ${base}`}`);
 	console.table(
@@ -91,8 +80,7 @@ await withWorkdir(async (workdir) => {
 				row["base marginal"] = before.marginal;
 				row["base total"] = before.instantiations;
 				row["Δ marginal"] = measurement.marginal - before.marginal;
-				row["Δ total"] =
-					measurement.instantiations - before.instantiations;
+				row["Δ total"] = measurement.instantiations - before.instantiations;
 				row["×"] = (measurement.marginal / before.marginal).toFixed(3);
 			}
 
@@ -106,9 +94,7 @@ await withWorkdir(async (workdir) => {
 	] as const) {
 		for (const [name, measurement] of results ?? []) {
 			if (measurement.errors.length > 0) {
-				console.error(
-					`${label} ${name}:\n${measurement.errors.join("\n")}`,
-				);
+				console.error(`${label} ${name}:\n${measurement.errors.join("\n")}`);
 				process.exitCode = 1;
 			}
 		}

@@ -28,8 +28,7 @@ export const calls = async () => {
 							? undefined
 							: data.success
 								? data.content.seen
-								: typeof data.content === "object" &&
-									  "reason" in data.content
+								: typeof data.content === "object" && "reason" in data.content
 									? data.content.reason
 									: data.status,
 					);

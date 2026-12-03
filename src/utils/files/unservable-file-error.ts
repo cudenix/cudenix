@@ -19,9 +19,7 @@ export const unservableFileError = (content: unknown): Error | undefined => {
 
 		if (stats.isDirectory()) {
 			return Object.assign(
-				new Error(
-					`EISDIR: illegal operation on a directory, read '${path}'`,
-				),
+				new Error(`EISDIR: illegal operation on a directory, read '${path}'`),
 				{ code: "EISDIR" },
 			);
 		}

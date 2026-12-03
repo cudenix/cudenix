@@ -2,9 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { readFormData } from "@/utils/bodies/read-form-data";
 
-const form = (
-	entries: readonly (readonly [string, Blob | string])[],
-): FormData => {
+const form = (entries: readonly (readonly [string, Blob | string])[]): FormData => {
 	const formData = new FormData();
 
 	for (const [name, value] of entries) {
@@ -83,14 +81,9 @@ describe("readFormData", () => {
 		expect(result.a).toEqual(["v1", "v3", "v2"]);
 	});
 
-	it.each(["[]", "a[", "a]", "a[0]", "a[ ]"])(
-		"should keep the name %p as it is",
-		(name) => {
-			expect(Object.keys(readFormData(form([[name, "v1"]])))).toEqual([
-				name,
-			]);
-		},
-	);
+	it.each(["[]", "a[", "a]", "a[0]", "a[ ]"])("should keep the name %p as it is", (name) => {
+		expect(Object.keys(readFormData(form([[name, "v1"]])))).toEqual([name]);
+	});
 
 	it.each<[string, string, unknown]>([
 		["without a [] name", "constructor", "v2"],
@@ -112,15 +105,11 @@ describe("readFormData", () => {
 				"constructor",
 				"toString",
 			]);
-			expect(
-				Object.getOwnPropertyDescriptor(result, "__proto__")?.value,
-			).toBe("v1");
-			expect(
-				Object.getOwnPropertyDescriptor(result, "constructor")?.value,
-			).toEqual(constructor);
-			expect(
-				Object.getOwnPropertyDescriptor(result, "toString")?.value,
-			).toBe("v3");
+			expect(Object.getOwnPropertyDescriptor(result, "__proto__")?.value).toBe("v1");
+			expect(Object.getOwnPropertyDescriptor(result, "constructor")?.value).toEqual(
+				constructor,
+			);
+			expect(Object.getOwnPropertyDescriptor(result, "toString")?.value).toBe("v3");
 			expect(({} as Record<string, unknown>).v1).toBeUndefined();
 		},
 	);

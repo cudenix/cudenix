@@ -27,9 +27,7 @@ describe("HasBigInt", () => {
 		expectTypeOf<HasBigInt<Response>>().toEqualTypeOf<false>();
 		expectTypeOf<HasBigInt<Uint8Array>>().toEqualTypeOf<false>();
 		expectTypeOf<HasBigInt<() => bigint>>().toEqualTypeOf<false>();
-		expectTypeOf<
-			HasBigInt<{ toJSON: () => bigint }>
-		>().toEqualTypeOf<false>();
+		expectTypeOf<HasBigInt<{ toJSON: () => bigint }>>().toEqualTypeOf<false>();
 		expectTypeOf<HasBigInt<unknown>>().toEqualTypeOf<false>();
 	});
 
@@ -45,9 +43,7 @@ describe("HasBigInt", () => {
 			HasBigInt<{ a: { b: { c: { d: { e: { f: { g: bigint } } } } } } }>
 		>().toEqualTypeOf<true>();
 		expectTypeOf<
-			HasBigInt<{
-				a: { b: { c: { d: { e: { f: { g: { h: bigint } } } } } } };
-			}>
+			HasBigInt<{ a: { b: { c: { d: { e: { f: { g: { h: bigint } } } } } } } }>
 		>().toEqualTypeOf<false>();
 	});
 });

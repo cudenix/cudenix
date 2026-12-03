@@ -1,4 +1,1 @@
-export {
-	compress,
-	type CompressOptions,
-} from "@/ecosystem/plugins/compress/compress";
+export { compress, type CompressOptions } from "@/ecosystem/plugins/compress/compress";

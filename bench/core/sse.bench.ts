@@ -49,10 +49,7 @@ const CHAIN = "src/core/chain.ts";
 const SSE = "src/core/sse.ts";
 const SERVED = "served";
 
-const defineScenario = (
-	name: string,
-	options: Omit<Scenario, "inputs" | "name">,
-): Scenario => ({
+const defineScenario = (name: string, options: Omit<Scenario, "inputs" | "name">): Scenario => ({
 	...options,
 	inputs: () =>
 		Array.from(
@@ -146,9 +143,7 @@ const createApp = (subject: Subject, scenario: Scenario): App => {
 	return new Cudenix(module).compile();
 };
 
-const readAll = async (
-	body: null | ReadableStream<Uint8Array>,
-): Promise<string> => {
+const readAll = async (body: null | ReadableStream<Uint8Array>): Promise<string> => {
 	if (body === null) {
 		return "";
 	}
@@ -178,9 +173,7 @@ const createHandler = (app: App, mode: string): Handler => {
 		servers.push(server);
 
 		return async (request) => {
-			const response = await httpFetch(server, "/events", {
-				method: request.method,
-			});
+			const response = await httpFetch(server, "/events", { method: request.method });
 
 			return { body: await response.text(), status: response.status };
 		};
@@ -190,10 +183,7 @@ const createHandler = (app: App, mode: string): Handler => {
 		return async (request) => {
 			const response = await app.fetch(request);
 
-			return {
-				body: await readAll(response.body),
-				status: response.status,
-			};
+			return { body: await readAll(response.body), status: response.status };
 		};
 	}
 
@@ -204,11 +194,7 @@ const createHandler = (app: App, mode: string): Handler => {
 	};
 };
 
-const handlerFor = (
-	subject: Subject,
-	scenario: Scenario,
-	mode: string,
-): Handler => {
+const handlerFor = (subject: Subject, scenario: Scenario, mode: string): Handler => {
 	const key = `${mode} ${scenario.name}`;
 	const cached = subject.handlers.get(key);
 
@@ -226,11 +212,7 @@ const handlerFor = (
 const loadSubject = async (root: string, copy: string): Promise<Subject> => {
 	const api = await importRoot<Api>(root, "src/index.ts", copy);
 
-	return {
-		api,
-		handlers: new Map(),
-		legacy: typeof api.Module.prototype.sse !== "function",
-	};
+	return { api, handlers: new Map(), legacy: typeof api.Module.prototype.sse !== "function" };
 };
 
 const variant = (
@@ -244,9 +226,7 @@ const variant = (
 	root: () => {
 		const patched = patchedRoot(currentRoot, SSE, replacements);
 
-		return chain.length === 0
-			? patched
-			: patchedRoot(patched, CHAIN, chain);
+		return chain.length === 0 ? patched : patchedRoot(patched, CHAIN, chain);
 	},
 });
 
@@ -276,8 +256,7 @@ const SELECT = "		if (!served) {";
 const KEEP_ALIVE_FOR = `export const keepAliveFor = (server: Bun.Server<unknown>): Ticker => {
 `;
 
-const SHARED_TICKER =
-	"export const keepAlive = createTicker(KEEP_ALIVE_INTERVAL);";
+const SHARED_TICKER = "export const keepAlive = createTicker(KEEP_ALIVE_INTERVAL);";
 
 const TWO_ARGUMENT_THEN = [
 	[PULL, patch(PULL, [[".then(step).catch(fail)", ".then(step, fail)"]])],
@@ -373,9 +352,7 @@ const PULLED_WHEN_SERVED = [
 	[SELECT, "		if (true) {"],
 ] as const satisfies readonly Replacement[];
 
-const DIRECT = [
-	[SELECT, "		if (false) {"],
-] as const satisfies readonly Replacement[];
+const DIRECT = [[SELECT, "		if (false) {"]] as const satisfies readonly Replacement[];
 
 const KEEP_ALIVE_IN_MEMORY = [
 	KEEP_ALIVE_FOR,
@@ -386,9 +363,7 @@ const KEEP_ALIVE_IN_MEMORY = [
 `,
 ] as const satisfies Replacement;
 
-const DIRECT_IN_MEMORY = [
-	KEEP_ALIVE_IN_MEMORY,
-] as const satisfies readonly Replacement[];
+const DIRECT_IN_MEMORY = [KEEP_ALIVE_IN_MEMORY] as const satisfies readonly Replacement[];
 
 const DIRECT_WITH_TIMERS = [
 	KEEP_ALIVE_IN_MEMORY,
@@ -501,14 +476,8 @@ const SERVED_TWO_ARGUMENT_THEN = [
 		"			void iterator.next().then(step).catch(fail);",
 		"			void iterator.next().then(step, fail);",
 	],
-	[
-		"			return written.then(next);",
-		"			return written.then(next, fail);",
-	],
-	[
-		"			void head.then(step).catch(fail);",
-		"			void head.then(step, fail);",
-	],
+	["			return written.then(next);", "			return written.then(next, fail);"],
+	["			void head.then(step).catch(fail);", "			void head.then(step, fail);"],
 ] as const satisfies readonly Replacement[];
 
 const VARIANTS: BenchVariant<Subject>[] = [
@@ -549,16 +518,11 @@ try {
 	await runBench<Subject, Request>({
 		async: true,
 		check: (output, target) => {
-			const { body, status } = output as {
-				body: readonly string[];
-				status: number;
-			};
+			const { body, status } = output as { body: readonly string[]; status: number };
 			const scenario = target as Scenario;
-			const expected =
-				scenario.method === "HEAD" ? 0 : scenario.frames.length;
+			const expected = scenario.method === "HEAD" ? 0 : scenario.frames.length;
 
-			return status === scenario.status &&
-				(status !== 200 || body.length === expected)
+			return status === scenario.status && (status !== 200 || body.length === expected)
 				? undefined
 				: `answered ${status} with ${body.length} frames`;
 		},

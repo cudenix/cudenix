@@ -58,20 +58,15 @@ describe("expandOptionalPath", () => {
 		"/a/:b?/...r?",
 		"/:p1?/:p2?/...r1?",
 		"/x/:a?/:b?/",
-	])(
-		"should match with the forms of %j exactly the urls it matches",
-		(path) => {
-			const whole = pathMatcher(path);
-			const forms = expandOptionalPath(path).map((form) =>
-				pathMatcher(form),
-			);
+	])("should match with the forms of %j exactly the urls it matches", (path) => {
+		const whole = pathMatcher(path);
+		const forms = expandOptionalPath(path).map((form) => pathMatcher(form));
 
-			for (const url of urls) {
-				expect({
-					matched: forms.some((form) => form.test(url)),
-					url,
-				}).toEqual({ matched: whole.test(url), url });
-			}
-		},
-	);
+		for (const url of urls) {
+			expect({ matched: forms.some((form) => form.test(url)), url }).toEqual({
+				matched: whole.test(url),
+				url,
+			});
+		}
+	});
 });

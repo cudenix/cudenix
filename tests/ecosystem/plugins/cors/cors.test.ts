@@ -9,10 +9,7 @@ import { cors, type CorsOptions } from "@/ecosystem/plugins/cors/cors";
 
 type CorsOrigin = NonNullable<CorsOptions["origin"]>;
 
-import {
-	CHROME_ACCEPT_ENCODING,
-	SAFARI_ACCEPT_ENCODING,
-} from "../../../helpers/accept-encoding";
+import { CHROME_ACCEPT_ENCODING, SAFARI_ACCEPT_ENCODING } from "../../../helpers/accept-encoding";
 import { HANDSHAKE, rawRequest } from "../../../helpers/raw-request";
 import { schema } from "../../../helpers/schema";
 import { serveApp } from "../../../helpers/serve-app";
@@ -34,13 +31,9 @@ const createModule = (plugin: ReturnType<typeof cors>) =>
 		.route("GET", "/declared", () => ok("get"))
 		.route("OPTIONS", "/declared", () => ok("declared"));
 
-const createApp = (plugin: ReturnType<typeof cors>) =>
-	new Cudenix(createModule(plugin)).compile();
+const createApp = (plugin: ReturnType<typeof cors>) => new Cudenix(createModule(plugin)).compile();
 
-const preflight = (
-	origin: string,
-	headers: Record<string, string> = {},
-): RequestInit => ({
+const preflight = (origin: string, headers: Record<string, string> = {}): RequestInit => ({
 	headers: { "access-control-request-method": "PUT", origin, ...headers },
 	method: "OPTIONS",
 });
@@ -50,19 +43,14 @@ const call = async (
 	path: string,
 	init: RequestInit = {},
 ): Promise<Response> => {
-	const response = await app.fetch(
-		new Request(`http://localhost${path}`, init),
-	);
+	const response = await app.fetch(new Request(`http://localhost${path}`, init));
 
 	await response.arrayBuffer();
 
 	return response;
 };
 
-const boundary = async (
-	_context: unknown,
-	next: () => Next | Promise<Next>,
-) => {
+const boundary = async (_context: unknown, next: () => Next | Promise<Next>) => {
 	try {
 		return await next();
 	} catch {
@@ -71,18 +59,12 @@ const boundary = async (
 };
 
 const corsHeaders = (response: { headers: Headers }): string[] =>
-	[...response.headers.keys()].filter((name) =>
-		name.startsWith("access-control-"),
-	);
+	[...response.headers.keys()].filter((name) => name.startsWith("access-control-"));
 
 const createCompressed = (corsFirst: boolean) => {
 	const plugins = corsFirst
-		? new Module()
-				.middleware(cors({ origin: [GOOD] }))
-				.middleware(compress())
-		: new Module()
-				.middleware(compress())
-				.middleware(cors({ origin: [GOOD] }));
+		? new Module().middleware(cors({ origin: [GOOD] })).middleware(compress())
+		: new Module().middleware(compress()).middleware(cors({ origin: [GOOD] }));
 
 	return new Cudenix(
 		plugins
@@ -95,10 +77,7 @@ const createCompressed = (corsFirst: boolean) => {
 	).compile();
 };
 
-const withEncoding = (
-	encoding: string | undefined,
-	init: RequestInit,
-): RequestInit => ({
+const withEncoding = (encoding: string | undefined, init: RequestInit): RequestInit => ({
 	...init,
 	headers: {
 		...(init.headers as Record<string, string>),
@@ -117,19 +96,13 @@ describe("ecosystem/plugins/cors/cors", () => {
 	describe("wildcard", () => {
 		it("should allow every origin without vary by default", async () => {
 			const app = createApp(cors());
-			const withOrigin = await call(app, "/data", {
-				headers: { origin: EVIL },
-			});
+			const withOrigin = await call(app, "/data", { headers: { origin: EVIL } });
 			const withoutOrigin = await call(app, "/data");
 
 			for (const response of [withOrigin, withoutOrigin]) {
 				expect(response.status).toBe(200);
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe("*");
-				expect(
-					response.headers.get("access-control-allow-credentials"),
-				).toBeNull();
+				expect(response.headers.get("access-control-allow-origin")).toBe("*");
+				expect(response.headers.get("access-control-allow-credentials")).toBeNull();
 				expect(response.headers.get("vary")).toBeNull();
 			}
 		});
@@ -137,30 +110,18 @@ describe("ecosystem/plugins/cors/cors", () => {
 		it("should refuse credentials with a wildcard origin", () => {
 			// @ts-expect-error - credentials need an explicit origin
 			expect(() => cors({ credentials: true, origin: "*" })).toThrow(
-				new TypeError(
-					'cors: credentials need an explicit origin, not "*"',
-				),
+				new TypeError('cors: credentials need an explicit origin, not "*"'),
 			);
 		});
 
 		it("should reflect any origin except null with credentials and a function that grants all", async () => {
-			const app = createApp(
-				cors({ credentials: true, origin: () => true }),
-			);
-			const reflected = await call(app, "/data", {
-				headers: { origin: EVIL },
-			});
-			const opaque = await call(app, "/data", {
-				headers: { origin: "null" },
-			});
+			const app = createApp(cors({ credentials: true, origin: () => true }));
+			const reflected = await call(app, "/data", { headers: { origin: EVIL } });
+			const opaque = await call(app, "/data", { headers: { origin: "null" } });
 			const missing = await call(app, "/data");
 
-			expect(reflected.headers.get("access-control-allow-origin")).toBe(
-				EVIL,
-			);
-			expect(
-				reflected.headers.get("access-control-allow-credentials"),
-			).toBe("true");
+			expect(reflected.headers.get("access-control-allow-origin")).toBe(EVIL);
+			expect(reflected.headers.get("access-control-allow-credentials")).toBe("true");
 
 			for (const response of [opaque, missing]) {
 				expect(corsHeaders(response)).toEqual([]);
@@ -182,23 +143,13 @@ describe("ecosystem/plugins/cors/cors", () => {
 			["a function", (origin: string) => origin === GOOD],
 		] as [string, CorsOrigin][])("should match %s", async (_, origin) => {
 			const app = createApp(cors({ origin }));
-			const allowed = await call(app, "/data", {
-				headers: { origin: GOOD },
-			});
-			const denied = await call(app, "/data", {
-				headers: { origin: EVIL },
-			});
-			const opaque = await call(app, "/data", {
-				headers: { origin: "null" },
-			});
+			const allowed = await call(app, "/data", { headers: { origin: GOOD } });
+			const denied = await call(app, "/data", { headers: { origin: EVIL } });
+			const opaque = await call(app, "/data", { headers: { origin: "null" } });
 			const missing = await call(app, "/data");
 
-			expect(allowed.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
-			expect(
-				allowed.headers.get("access-control-allow-credentials"),
-			).toBeNull();
+			expect(allowed.headers.get("access-control-allow-origin")).toBe(GOOD);
+			expect(allowed.headers.get("access-control-allow-credentials")).toBeNull();
 
 			for (const response of [denied, opaque, missing]) {
 				expect(response.status).toBe(200);
@@ -232,9 +183,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 
 			list.push(EVIL);
 
-			const response = await call(app, "/data", {
-				headers: { origin: EVIL },
-			});
+			const response = await call(app, "/data", { headers: { origin: EVIL } });
 
 			expect(corsHeaders(response)).toEqual([]);
 		});
@@ -244,19 +193,13 @@ describe("ecosystem/plugins/cors/cors", () => {
 				"an alternation",
 				/https:\/\/(?:a|b)\.example/iu,
 				["https://a.example", "https://B.example"],
-				[
-					"https://b.example.evil",
-					"https://evil.net/?https://a.example",
-				],
+				["https://b.example.evil", "https://evil.net/?https://a.example"],
 			],
 			[
 				"a subdomain pattern",
 				/https:\/\/[\w-]+\.example\.com/u,
 				["https://app.example.com"],
-				[
-					"https://app.example.com.evil.net",
-					"https://evil.net/?https://app.example.com",
-				],
+				["https://app.example.com.evil.net", "https://evil.net/?https://app.example.com"],
 			],
 			[
 				"a partial suffix",
@@ -270,19 +213,13 @@ describe("ecosystem/plugins/cors/cors", () => {
 				const app = createApp(cors({ credentials: true, origin }));
 
 				for (const requested of granted) {
-					const response = await call(app, "/data", {
-						headers: { origin: requested },
-					});
+					const response = await call(app, "/data", { headers: { origin: requested } });
 
-					expect(
-						response.headers.get("access-control-allow-origin"),
-					).toBe(requested);
+					expect(response.headers.get("access-control-allow-origin")).toBe(requested);
 				}
 
 				for (const requested of denied) {
-					const response = await call(app, "/data", {
-						headers: { origin: requested },
-					});
+					const response = await call(app, "/data", { headers: { origin: requested } });
 
 					expect(corsHeaders(response)).toEqual([]);
 				}
@@ -290,9 +227,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 		);
 
 		it("should keep the anchors and flags of an anchored RegExp", async () => {
-			const app = createApp(
-				cors({ origin: /^https:\/\/[\w-]+\.example\.com$/iu }),
-			);
+			const app = createApp(cors({ origin: /^https:\/\/[\w-]+\.example\.com$/iu }));
 			const granted = await call(app, "/data", {
 				headers: { origin: "https://API.example.com" },
 			});
@@ -313,13 +248,9 @@ describe("ecosystem/plugins/cors/cors", () => {
 			const app = createApp(cors({ origin }));
 
 			for (let i = 0; i < 3; i++) {
-				const response = await call(app, "/data", {
-					headers: { origin: GOOD },
-				});
+				const response = await call(app, "/data", { headers: { origin: GOOD } });
 
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(GOOD);
+				expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 			}
 
 			expect(origin.lastIndex).toBe(0);
@@ -330,11 +261,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 			const app = createApp(
 				cors({
 					origin: (origin, context) => {
-						seen.push([
-							origin,
-							context.route,
-							context.request.raw.method,
-						]);
+						seen.push([origin, context.route, context.request.raw.method]);
 
 						return true;
 					},
@@ -350,37 +277,22 @@ describe("ecosystem/plugins/cors/cors", () => {
 	describe("credentials and exposed headers", () => {
 		it("should send credentials with a granted origin only", async () => {
 			const app = createApp(cors({ credentials: true, origin: [GOOD] }));
-			const allowed = await call(app, "/data", {
-				headers: { origin: GOOD },
-			});
-			const denied = await call(app, "/data", {
-				headers: { origin: EVIL },
-			});
+			const allowed = await call(app, "/data", { headers: { origin: GOOD } });
+			const denied = await call(app, "/data", { headers: { origin: EVIL } });
 
-			expect(
-				allowed.headers.get("access-control-allow-credentials"),
-			).toBe("true");
+			expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
 			expect(corsHeaders(denied)).toEqual([]);
 		});
 
 		it.each([
 			["a wildcard", "*"],
 			["a listed origin", [GOOD]],
-		] as [string, CorsOrigin][])(
-			"should expose headers with %s",
-			async (_, origin) => {
-				const app = createApp(
-					cors({ exposeHeaders: ["x-total", "x-page"], origin }),
-				);
-				const response = await call(app, "/data", {
-					headers: { origin: GOOD },
-				});
+		] as [string, CorsOrigin][])("should expose headers with %s", async (_, origin) => {
+			const app = createApp(cors({ exposeHeaders: ["x-total", "x-page"], origin }));
+			const response = await call(app, "/data", { headers: { origin: GOOD } });
 
-				expect(
-					response.headers.get("access-control-expose-headers"),
-				).toBe("x-total, x-page");
-			},
-		);
+			expect(response.headers.get("access-control-expose-headers")).toBe("x-total, x-page");
+		});
 
 		it.each([
 			["any origin", undefined, undefined],
@@ -394,21 +306,15 @@ describe("ecosystem/plugins/cors/cors", () => {
 					createApp(
 						cors({
 							...(origin === undefined ? {} : { origin }),
-							...(exposeHeaders === undefined
-								? {}
-								: { exposeHeaders }),
+							...(exposeHeaders === undefined ? {} : { exposeHeaders }),
 						}),
 					),
 					"/data",
 					{ headers: { origin: GOOD } },
 				);
 
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).not.toBeNull();
-				expect(
-					response.headers.has("access-control-expose-headers"),
-				).toBe(false);
+				expect(response.headers.get("access-control-allow-origin")).not.toBeNull();
+				expect(response.headers.has("access-control-expose-headers")).toBe(false);
 			},
 		);
 	});
@@ -425,9 +331,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 					.middleware(cors({ origin: GOOD }))
 					.route("GET", "/data", () => ok(1)),
 			);
-			const response = await call(app, "/data", {
-				headers: { origin: GOOD },
-			});
+			const response = await call(app, "/data", { headers: { origin: GOOD } });
 
 			expect(response.headers.get("vary")).toBe("Cookie, Origin");
 		});
@@ -442,21 +346,14 @@ describe("ecosystem/plugins/cors/cors", () => {
 					new Module()
 						.middleware(cors({ origin: GOOD }))
 						.route("GET", "/data", (context) => {
-							context.response.headers[method](
-								"vary",
-								"Accept-Language",
-							);
+							context.response.headers[method]("vary", "Accept-Language");
 
 							return ok(1);
 						}),
 				);
-				const response = await call(app, "/data", {
-					headers: { origin: GOOD },
-				});
+				const response = await call(app, "/data", { headers: { origin: GOOD } });
 
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(GOOD);
+				expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 				expect(response.headers.get("vary")).toBe(vary);
 			},
 		);
@@ -474,11 +371,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 		const MATRIX = [true, false].flatMap((corsFirst) =>
 			ENCODINGS.map(
 				([encoding, coding]) =>
-					[
-						corsFirst ? "outside" : "inside",
-						encoding,
-						coding,
-					] as const,
+					[corsFirst ? "outside" : "inside", encoding, coding] as const,
 			),
 		);
 
@@ -498,16 +391,12 @@ describe("ecosystem/plugins/cors/cors", () => {
 				);
 
 				expect(granted.headers.get("content-encoding")).toBe(coding);
-				expect(granted.headers.get("access-control-allow-origin")).toBe(
-					GOOD,
-				);
+				expect(granted.headers.get("access-control-allow-origin")).toBe(GOOD);
 				expect(corsHeaders(denied)).toEqual([]);
 
 				for (const response of [granted, denied]) {
 					expect(response.status).toBe(200);
-					expect(response.headers.get("vary")).toBe(
-						"Origin, Accept-Encoding",
-					);
+					expect(response.headers.get("vary")).toBe("Origin, Accept-Encoding");
 				}
 			},
 		);
@@ -516,11 +405,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 			"should answer a preflight and a caught throw with CORS headers with cors %s compress for %p",
 			async (order, encoding) => {
 				const app = createCompressed(order === "outside");
-				const answered = await call(
-					app,
-					"/data",
-					withEncoding(encoding, preflight(GOOD)),
-				);
+				const answered = await call(app, "/data", withEncoding(encoding, preflight(GOOD)));
 				const caught = await app.fetch(
 					new Request(
 						"http://localhost/throws",
@@ -529,16 +414,12 @@ describe("ecosystem/plugins/cors/cors", () => {
 				);
 
 				expect([answered.status, caught.status]).toEqual([204, 500]);
-				expect(
-					answered.headers.get("access-control-allow-methods"),
-				).toBe("PUT");
+				expect(answered.headers.get("access-control-allow-methods")).toBe("PUT");
 				expect(caught.headers.get("content-encoding")).toBeNull();
 				expect(await caught.text()).toBe("boom");
 
 				for (const response of [answered, caught]) {
-					expect(
-						response.headers.get("access-control-allow-origin"),
-					).toBe(GOOD);
+					expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 				}
 			},
 		);
@@ -549,18 +430,12 @@ describe("ecosystem/plugins/cors/cors", () => {
 			const response = await call(
 				createApp(cors({ maxAge: 600, origin: [GOOD] })),
 				"/data",
-				preflight(GOOD, {
-					"access-control-request-headers": "authorization, x-token",
-				}),
+				preflight(GOOD, { "access-control-request-headers": "authorization, x-token" }),
 			);
 
 			expect(response.status).toBe(204);
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
-			expect(response.headers.get("access-control-allow-methods")).toBe(
-				"PUT",
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
+			expect(response.headers.get("access-control-allow-methods")).toBe("PUT");
 			expect(response.headers.get("access-control-allow-headers")).toBe(
 				"authorization, x-token",
 			);
@@ -573,22 +448,12 @@ describe("ecosystem/plugins/cors/cors", () => {
 		});
 
 		it("should answer a wildcard preflight without requested headers", async () => {
-			const response = await call(
-				createApp(cors()),
-				"/data",
-				preflight(GOOD),
-			);
+			const response = await call(createApp(cors()), "/data", preflight(GOOD));
 
 			expect(response.status).toBe(204);
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				"*",
-			);
-			expect(response.headers.get("access-control-allow-methods")).toBe(
-				"PUT",
-			);
-			expect(response.headers.has("access-control-allow-headers")).toBe(
-				false,
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe("*");
+			expect(response.headers.get("access-control-allow-methods")).toBe("PUT");
+			expect(response.headers.has("access-control-allow-headers")).toBe(false);
 			expect(response.headers.has("access-control-max-age")).toBe(false);
 			expect(response.headers.get("vary")).toBe(
 				"Access-Control-Request-Method, Access-Control-Request-Headers",
@@ -607,9 +472,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 				preflight(GOOD, { "access-control-request-headers": "x-a" }),
 			);
 
-			expect(response.headers.get("access-control-allow-methods")).toBe(
-				"GET, PUT",
-			);
+			expect(response.headers.get("access-control-allow-methods")).toBe("GET, PUT");
 			expect(response.headers.get("access-control-allow-headers")).toBe(
 				"content-type, x-token",
 			);
@@ -623,12 +486,8 @@ describe("ecosystem/plugins/cors/cors", () => {
 				preflight(GOOD, { "access-control-request-headers": "x-a" }),
 			);
 
-			expect(response.headers.has("access-control-allow-headers")).toBe(
-				false,
-			);
-			expect(response.headers.get("vary")).toBe(
-				"Access-Control-Request-Method",
-			);
+			expect(response.headers.has("access-control-allow-headers")).toBe(false);
+			expect(response.headers.get("vary")).toBe("Access-Control-Request-Method");
 		});
 
 		it("should allow no methods with an empty list", async () => {
@@ -638,12 +497,8 @@ describe("ecosystem/plugins/cors/cors", () => {
 				preflight(GOOD),
 			);
 
-			expect(response.headers.get("access-control-allow-methods")).toBe(
-				"",
-			);
-			expect(response.headers.get("vary")).toBe(
-				"Access-Control-Request-Headers",
-			);
+			expect(response.headers.get("access-control-allow-methods")).toBe("");
+			expect(response.headers.get("vary")).toBe("Access-Control-Request-Headers");
 		});
 
 		it("should answer a denied preflight with no CORS headers and without running the app", async () => {
@@ -691,10 +546,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 			"should pass an OPTIONS request %s to a declared route",
 			async (_, headers, origin) => {
 				const response = await createApp(cors({ origin })).fetch(
-					new Request("http://localhost/declared", {
-						headers,
-						method: "OPTIONS",
-					}),
+					new Request("http://localhost/declared", { headers, method: "OPTIONS" }),
 				);
 
 				expect(response.status).toBe(200);
@@ -708,22 +560,15 @@ describe("ecosystem/plugins/cors/cors", () => {
 		] as [string, CorsOrigin, string][])(
 			"should let a plain OPTIONS with %s reach the automatic OPTIONS with Allow",
 			async (_, origin, granted) => {
-				const response = await call(
-					createApp(cors({ origin })),
-					"/data",
-					{ headers: { origin: GOOD }, method: "OPTIONS" },
-				);
+				const response = await call(createApp(cors({ origin })), "/data", {
+					headers: { origin: GOOD },
+					method: "OPTIONS",
+				});
 
 				expect(response.status).toBe(204);
-				expect(response.headers.get("allow")).toBe(
-					"GET, HEAD, PUT, OPTIONS",
-				);
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(granted);
-				expect(
-					response.headers.has("access-control-allow-methods"),
-				).toBe(false);
+				expect(response.headers.get("allow")).toBe("GET, HEAD, PUT, OPTIONS");
+				expect(response.headers.get("access-control-allow-origin")).toBe(granted);
+				expect(response.headers.has("access-control-allow-methods")).toBe(false);
 			},
 		);
 
@@ -735,18 +580,13 @@ describe("ecosystem/plugins/cors/cors", () => {
 			async (_, origin) => {
 				const response = await createApp(cors({ origin })).fetch(
 					new Request("http://localhost/data", {
-						headers: {
-							"access-control-request-method": "PUT",
-							origin: GOOD,
-						},
+						headers: { "access-control-request-method": "PUT", origin: GOOD },
 					}),
 				);
 
 				expect(response.status).toBe(200);
 				expect(await response.json()).toEqual({ a: 1 });
-				expect(
-					response.headers.has("access-control-allow-methods"),
-				).toBe(false);
+				expect(response.headers.has("access-control-allow-methods")).toBe(false);
 			},
 		);
 
@@ -762,42 +602,26 @@ describe("ecosystem/plugins/cors/cors", () => {
 					method: "OPTIONS",
 				};
 				const automatic = await call(app, "/data", init);
-				const declared = await app.fetch(
-					new Request("http://localhost/declared", init),
-				);
+				const declared = await app.fetch(new Request("http://localhost/declared", init));
 
 				expect(automatic.status).toBe(204);
-				expect(automatic.headers.get("allow")).toBe(
-					"GET, HEAD, PUT, OPTIONS",
-				);
-				expect(
-					automatic.headers.has("access-control-allow-methods"),
-				).toBe(false);
+				expect(automatic.headers.get("allow")).toBe("GET, HEAD, PUT, OPTIONS");
+				expect(automatic.headers.has("access-control-allow-methods")).toBe(false);
 				expect(declared.status).toBe(200);
 				expect(await declared.text()).toBe("declared");
 			},
 		);
 
 		it("should answer a preflight to a missing route with a 204 and its CORS headers", async () => {
-			await using server = serveApp(
-				createModule(cors({ origin: [GOOD] })),
-			);
+			await using server = serveApp(createModule(cors({ origin: [GOOD] })));
 
 			for (const response of [
-				await call(
-					createApp(cors({ origin: [GOOD] })),
-					"/missing",
-					preflight(GOOD),
-				),
+				await call(createApp(cors({ origin: [GOOD] })), "/missing", preflight(GOOD)),
 				await server.fetch("/missing", preflight(GOOD)),
 			]) {
 				expect(response.status).toBe(204);
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(GOOD);
-				expect(
-					response.headers.get("access-control-allow-methods"),
-				).not.toBeNull();
+				expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
+				expect(response.headers.get("access-control-allow-methods")).not.toBeNull();
 			}
 		});
 
@@ -833,19 +657,13 @@ describe("ecosystem/plugins/cors/cors", () => {
 		});
 
 		it("should answer a preflight through a served app", async () => {
-			await using server = serveApp(
-				createModule(cors({ origin: [GOOD] })),
-			);
+			await using server = serveApp(createModule(cors({ origin: [GOOD] })));
 
 			const response = await server.fetch("/data", preflight(GOOD));
 
 			expect(response.status).toBe(204);
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
-			expect(response.headers.get("access-control-allow-methods")).toBe(
-				"PUT",
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
+			expect(response.headers.get("access-control-allow-methods")).toBe("PUT");
 		});
 	});
 
@@ -858,37 +676,24 @@ describe("ecosystem/plugins/cors/cors", () => {
 
 		it("should set its headers on the response of a stream", async () => {
 			const response = await new Cudenix(events).fetch(
-				new Request("http://localhost/events", {
-					headers: { origin: GOOD },
-				}),
+				new Request("http://localhost/events", { headers: { origin: GOOD } }),
 			);
 
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
-			expect(response.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
-			expect(await response.text()).toBe(
-				"data: 1\n\nevent: return\ndata: null\n\n",
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
+			expect(response.headers.get("content-type")).toBe("text/event-stream");
+			expect(await response.text()).toBe("data: 1\n\nevent: return\ndata: null\n\n");
 		});
 
 		it("should answer a preflight on a stream path", async () => {
 			await using server = serveApp(events);
 
 			const response = await server.fetch("/events", {
-				headers: {
-					"access-control-request-method": "GET",
-					origin: GOOD,
-				},
+				headers: { "access-control-request-method": "GET", origin: GOOD },
 				method: "OPTIONS",
 			});
 
 			expect(response.status).toBe(204);
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 		});
 	});
 
@@ -899,26 +704,19 @@ describe("ecosystem/plugins/cors/cors", () => {
 		] as [string, CorsOrigin, string][])(
 			"should answer a 405 with CORS headers with %s in memory",
 			async (_, origin, allowed) => {
-				const response = await call(
-					createApp(cors({ origin })),
-					"/data",
-					{ headers: { origin: GOOD }, method: "DELETE" },
-				);
+				const response = await call(createApp(cors({ origin })), "/data", {
+					headers: { origin: GOOD },
+					method: "DELETE",
+				});
 
 				expect(response.status).toBe(405);
-				expect(response.headers.get("allow")).toBe(
-					"GET, HEAD, PUT, OPTIONS",
-				);
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(allowed);
+				expect(response.headers.get("allow")).toBe("GET, HEAD, PUT, OPTIONS");
+				expect(response.headers.get("access-control-allow-origin")).toBe(allowed);
 			},
 		);
 
 		it("should answer a 405 with CORS headers through a served app", async () => {
-			await using server = serveApp(
-				createModule(cors({ origin: [GOOD] })),
-			);
+			await using server = serveApp(createModule(cors({ origin: [GOOD] })));
 
 			const response = await server.fetch("/data", {
 				headers: { origin: GOOD },
@@ -926,30 +724,20 @@ describe("ecosystem/plugins/cors/cors", () => {
 			});
 
 			expect(response.status).toBe(405);
-			expect(response.headers.get("allow")).toBe(
-				"GET, HEAD, PUT, OPTIONS",
-			);
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
+			expect(response.headers.get("allow")).toBe("GET, HEAD, PUT, OPTIONS");
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 		});
 
 		it("should answer a missing route with a 404 and CORS headers", async () => {
 			await using server = serveApp(createModule(cors()));
 
-			const served = await server.fetch("/missing", {
-				headers: { origin: GOOD },
-			});
-			const memory = await call(createApp(cors()), "/missing", {
-				headers: { origin: GOOD },
-			});
+			const served = await server.fetch("/missing", { headers: { origin: GOOD } });
+			const memory = await call(createApp(cors()), "/missing", { headers: { origin: GOOD } });
 
 			for (const response of [served, memory]) {
 				expect(response.status).toBe(404);
 				expect(await response.text()).toBe("");
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe("*");
+				expect(response.headers.get("access-control-allow-origin")).toBe("*");
 			}
 		});
 
@@ -966,16 +754,9 @@ describe("ecosystem/plugins/cors/cors", () => {
 				["/missing", "GET", 404],
 				["/health", "DELETE", 405],
 			] as const) {
-				const response = await call(app, path, {
-					headers: { origin: GOOD },
-					method,
-				});
+				const response = await call(app, path, { headers: { origin: GOOD }, method });
 
-				expect([path, response.status, corsHeaders(response)]).toEqual([
-					path,
-					status,
-					[],
-				]);
+				expect([path, response.status, corsHeaders(response)]).toEqual([path, status, []]);
 			}
 
 			const scoped = await call(app, "/data", {
@@ -984,9 +765,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 			});
 
 			expect(scoped.status).toBe(405);
-			expect(scoped.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
+			expect(scoped.headers.get("access-control-allow-origin")).toBe(GOOD);
 		});
 
 		it("should answer a missing route with CORS headers through a catch-all route", async () => {
@@ -994,18 +773,12 @@ describe("ecosystem/plugins/cors/cors", () => {
 				new Module()
 					.middleware(cors({ origin: [GOOD] }))
 					.route("GET", "/data", () => ok(1))
-					.route("GET", "/...path?", () =>
-						fail("not found", { status: 404 }),
-					),
+					.route("GET", "/...path?", () => fail("not found", { status: 404 })),
 			);
-			const response = await call(app, "/missing", {
-				headers: { origin: GOOD },
-			});
+			const response = await call(app, "/missing", { headers: { origin: GOOD } });
 
 			expect(response.status).toBe(404);
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 		});
 
 		it.each([
@@ -1022,48 +795,32 @@ describe("ecosystem/plugins/cors/cors", () => {
 					.route("GET", "/api/users", () => ok("api users"))
 					.route("GET", "/api/...path?", (context) =>
 						fail(
-							{
-								path: context.request.params.path ?? null,
-								scope: "api",
-							},
+							{ path: context.request.params.path ?? null, scope: "api" },
 							{ status: 404 },
 						),
 					)
 					.route("GET", "/...path?", (context) =>
 						fail(
-							{
-								path: context.request.params.path ?? null,
-								scope: "root",
-							},
+							{ path: context.request.params.path ?? null, scope: "root" },
 							{ status: 404 },
 						),
 					);
 				const memory = await new Cudenix(module).fetch(
-					new Request(`http://localhost${path}`, {
-						headers: { origin: GOOD },
-					}),
+					new Request(`http://localhost${path}`, { headers: { origin: GOOD } }),
 				);
 
 				await using server = serveApp(module);
 
-				const served = await rawRequest(
-					server.port,
-					path as `/${string}`,
-					{ origin: GOOD },
-				);
+				const served = await rawRequest(server.port, path as `/${string}`, {
+					origin: GOOD,
+				});
 
 				for (const { body, headers, status } of [
-					{
-						body: await memory.bytes(),
-						headers: memory.headers,
-						status: memory.status,
-					},
+					{ body: await memory.bytes(), headers: memory.headers, status: memory.status },
 					served,
 				]) {
 					expect(status).toBe(404);
-					expect(headers.get("access-control-allow-origin")).toBe(
-						GOOD,
-					);
+					expect(headers.get("access-control-allow-origin")).toBe(GOOD);
 					expect(JSON.parse(new TextDecoder().decode(body))).toEqual({
 						path: segments,
 						scope,
@@ -1105,9 +862,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 					preflight(GOOD),
 				);
 
-				expect(response.headers.get("access-control-max-age")).toBe(
-					String(maxAge),
-				);
+				expect(response.headers.get("access-control-max-age")).toBe(String(maxAge));
 			},
 		);
 
@@ -1124,9 +879,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 			"should reject the origin %p that a browser never sends when cors is created",
 			(origin) => {
 				expect(() => cors({ origin })).toThrow(TypeError);
-				expect(() => cors({ origin: [GOOD, origin] })).toThrow(
-					TypeError,
-				);
+				expect(() => cors({ origin: [GOOD, origin] })).toThrow(TypeError);
 			},
 		);
 
@@ -1138,37 +891,25 @@ describe("ecosystem/plugins/cors/cors", () => {
 			"chrome-extension://abc",
 		])("should grant the serialized origin %p", async (origin) => {
 			for (const option of [origin, [origin]]) {
-				const response = await call(
-					createApp(cors({ origin: option })),
-					"/data",
-					{ headers: { origin } },
-				);
+				const response = await call(createApp(cors({ origin: option })), "/data", {
+					headers: { origin },
+				});
 
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(origin);
+				expect(response.headers.get("access-control-allow-origin")).toBe(origin);
 			}
 		});
 
 		it("should trim option values once, as Headers does", async () => {
-			const app = createApp(
-				cors({ allowHeaders: [" x-a"], exposeHeaders: ["x-b\t"] }),
-			);
+			const app = createApp(cors({ allowHeaders: [" x-a"], exposeHeaders: ["x-b\t"] }));
 			const response = await call(
 				app,
 				"/data",
 				preflight(GOOD, { "access-control-request-headers": "x-a" }),
 			);
-			const simple = await call(app, "/data", {
-				headers: { origin: GOOD },
-			});
+			const simple = await call(app, "/data", { headers: { origin: GOOD } });
 
-			expect(response.headers.get("access-control-allow-headers")).toBe(
-				"x-a",
-			);
-			expect(simple.headers.get("access-control-expose-headers")).toBe(
-				"x-b",
-			);
+			expect(response.headers.get("access-control-allow-headers")).toBe("x-a");
+			expect(simple.headers.get("access-control-expose-headers")).toBe("x-b");
 		});
 
 		it("should replace a header staged before it and merge a staged vary", async () => {
@@ -1186,13 +927,9 @@ describe("ecosystem/plugins/cors/cors", () => {
 					.middleware(cors({ origin: [GOOD] }))
 					.route("GET", "/data", () => ok(1)),
 			);
-			const response = await call(app, "/data", {
-				headers: { origin: GOOD },
-			});
+			const response = await call(app, "/data", { headers: { origin: GOOD } });
 
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 			expect(response.headers.get("vary")).toBe("Cookie, Origin");
 		});
 
@@ -1203,27 +940,19 @@ describe("ecosystem/plugins/cors/cors", () => {
 			"should keep CORS headers on a 500 from a boundary %s cors",
 			async (_, boundaryFirst) => {
 				const base = boundaryFirst
-					? new Module()
-							.middleware(boundary)
-							.middleware(cors({ origin: [GOOD] }))
-					: new Module()
-							.middleware(cors({ origin: [GOOD] }))
-							.middleware(boundary);
+					? new Module().middleware(boundary).middleware(cors({ origin: [GOOD] }))
+					: new Module().middleware(cors({ origin: [GOOD] })).middleware(boundary);
 				const app = new Cudenix(
 					base.route("GET", "/throws", () => {
 						throw new Error("secret");
 					}),
 				);
 				const response = await app.fetch(
-					new Request("http://localhost/throws", {
-						headers: { origin: GOOD },
-					}),
+					new Request("http://localhost/throws", { headers: { origin: GOOD } }),
 				);
 
 				expect(response.status).toBe(500);
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(GOOD);
+				expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 				expect(await response.text()).not.toContain("secret");
 			},
 		);
@@ -1233,8 +962,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 				new Module()
 					.middleware(cors({ origin: [GOOD] }))
 					.middleware((context, next) => {
-						const origin =
-							context.request.raw.headers.get("origin");
+						const origin = context.request.raw.headers.get("origin");
 
 						return origin !== null && origin !== GOOD
 							? fail("forbidden origin", { status: 403 })
@@ -1242,12 +970,8 @@ describe("ecosystem/plugins/cors/cors", () => {
 					})
 					.route("GET", "/data", () => ok(1)),
 			);
-			const denied = await call(app, "/data", {
-				headers: { origin: EVIL },
-			});
-			const allowed = await call(app, "/data", {
-				headers: { origin: GOOD },
-			});
+			const denied = await call(app, "/data", { headers: { origin: EVIL } });
+			const allowed = await call(app, "/data", { headers: { origin: GOOD } });
 
 			expect([denied.status, allowed.status]).toEqual([403, 200]);
 			expect(corsHeaders(denied)).toEqual([]);
@@ -1269,15 +993,10 @@ describe("ecosystem/plugins/cors/cors", () => {
 					}),
 				);
 
-				const served = await rawRequest(server.port, "/socket", {
-					...HANDSHAKE,
-					origin,
+				const served = await rawRequest(server.port, "/socket", { ...HANDSHAKE, origin });
+				const memory = await call(new Cudenix(createSocketModule()), "/socket", {
+					headers: { ...HANDSHAKE, origin },
 				});
-				const memory = await call(
-					new Cudenix(createSocketModule()),
-					"/socket",
-					{ headers: { ...HANDSHAKE, origin } },
-				);
 
 				for (const response of [served, memory]) {
 					expect(response.status).toBe(403);
@@ -1311,29 +1030,18 @@ describe("ecosystem/plugins/cors/cors", () => {
 		});
 
 		it.each([
-			[
-				"an h2c upgrade",
-				{ connection: "Upgrade, HTTP2-Settings", upgrade: "h2c" },
-			],
-			[
-				"a websocket upgrade without a Connection token",
-				{ upgrade: "websocket" },
-			],
-		])(
-			"should pass %s from a foreign origin on to the route",
-			async (_, headers) => {
-				const app = new Cudenix(
-					new Module()
-						.middleware(cors({ origin: [GOOD] }))
-						.route("GET", "/items", () => ok("items")),
-				);
-				const response = await call(app, "/items", {
-					headers: { ...headers, origin: EVIL },
-				});
+			["an h2c upgrade", { connection: "Upgrade, HTTP2-Settings", upgrade: "h2c" }],
+			["a websocket upgrade without a Connection token", { upgrade: "websocket" }],
+		])("should pass %s from a foreign origin on to the route", async (_, headers) => {
+			const app = new Cudenix(
+				new Module()
+					.middleware(cors({ origin: [GOOD] }))
+					.route("GET", "/items", () => ok("items")),
+			);
+			const response = await call(app, "/items", { headers: { ...headers, origin: EVIL } });
 
-				expect(response.status).toBe(200);
-			},
-		);
+			expect(response.status).toBe(200);
+		});
 
 		it("should upgrade a websocket without Origin", async () => {
 			await using server = serveApp(createSocketModule());
@@ -1355,33 +1063,21 @@ describe("ecosystem/plugins/cors/cors", () => {
 
 			expect(response.status).toBe(101);
 			expect(response.headers.get("upgrade")).toBe("websocket");
-			expect(response.headers.get("access-control-allow-origin")).toBe(
-				GOOD,
-			);
+			expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
 			expect(response.headers.get("vary")).toBe("Origin");
 		});
 
 		it("should answer a preflight to a websocket path from cors", async () => {
 			await using server = serveApp(createSocketModule());
 
-			const init = preflight(GOOD, {
-				"access-control-request-method": "GET",
-			});
+			const init = preflight(GOOD, { "access-control-request-method": "GET" });
 			const served = await server.fetch("/socket", init);
-			const memory = await call(
-				new Cudenix(createSocketModule()),
-				"/socket",
-				init,
-			);
+			const memory = await call(new Cudenix(createSocketModule()), "/socket", init);
 
 			for (const response of [served, memory]) {
 				expect(response.status).toBe(204);
-				expect(
-					response.headers.get("access-control-allow-origin"),
-				).toBe(GOOD);
-				expect(
-					response.headers.get("access-control-allow-methods"),
-				).toBe("GET");
+				expect(response.headers.get("access-control-allow-origin")).toBe(GOOD);
+				expect(response.headers.get("access-control-allow-methods")).toBe("GET");
 				expect(response.headers.get("allow")).toBeNull();
 			}
 		});
@@ -1391,11 +1087,7 @@ describe("ecosystem/plugins/cors/cors", () => {
 
 			const init = { headers: { origin: GOOD } };
 			const served = await server.fetch("/socket", init);
-			const memory = await call(
-				new Cudenix(createSocketModule()),
-				"/socket",
-				init,
-			);
+			const memory = await call(new Cudenix(createSocketModule()), "/socket", init);
 
 			for (const response of [served, memory]) {
 				expect(response.status).toBe(426);

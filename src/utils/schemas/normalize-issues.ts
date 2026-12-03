@@ -9,9 +9,7 @@ const MAX_ISSUES = 64;
 
 const MAX_LENGTH = 65_536;
 
-export const normalizeIssues = (
-	issues: readonly StandardSchemaV1.Issue[],
-): ValidationIssue[] => {
+export const normalizeIssues = (issues: readonly StandardSchemaV1.Issue[]): ValidationIssue[] => {
 	const normalized: ValidationIssue[] = [];
 	const count = issues.length < MAX_ISSUES ? issues.length : MAX_ISSUES;
 

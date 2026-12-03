@@ -15,11 +15,7 @@ interface RouterSide {
 const sideOf = async (response: Response): Promise<RouterSide> => {
 	const marker = response.headers.get("x-route") ?? undefined;
 
-	return {
-		body: await response.text(),
-		...(marker ? { marker } : {}),
-		status: response.status,
-	};
+	return { body: await response.text(), ...(marker ? { marker } : {}), status: response.status };
 };
 
 export const compareRouters = async (
@@ -30,9 +26,7 @@ export const compareRouters = async (
 	const callsBefore = server.fallbackCalls();
 	const nativeResponse = await server.fetch(path, init);
 	const serverFallbackCalls = server.fallbackCalls() - callsBefore;
-	const directResponse = await server.app.fetch(
-		new Request(server.url(path), init),
-	);
+	const directResponse = await server.app.fetch(new Request(server.url(path), init));
 
 	return {
 		direct: await sideOf(directResponse),

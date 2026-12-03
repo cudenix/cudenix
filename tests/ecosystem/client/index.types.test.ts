@@ -26,9 +26,7 @@ import { schema } from "../../helpers/schema";
 
 const app = new Cudenix(
 	new Module()
-		.route("GET", "/users/:id", ({ request }) =>
-			ok({ id: request.params.id }),
-		)
+		.route("GET", "/users/:id", ({ request }) => ok({ id: request.params.id }))
 		.route("POST", "/users", ({ request }) => ok(request.body), {
 			validator: { request: { body: schema<{ name: string }>() } },
 		})
@@ -37,10 +35,7 @@ const app = new Cudenix(
 
 			return ok("done" as const);
 		})
-		.ws("/chat", {
-			incoming: schema<{ text: string }>(),
-			outgoing: schema<{ at: Date }>(),
-		}),
+		.ws("/chat", { incoming: schema<{ text: string }>(), outgoing: schema<{ at: Date }>() }),
 );
 
 const api = client(app);
@@ -65,24 +60,18 @@ describe("client index types", () => {
 	it("should name the client and the tree it returns", () => {
 		expectTypeOf(client).toEqualTypeOf<Client>();
 		expectTypeOf(api).toEqualTypeOf<ClientChain<Routes>>();
-		expectTypeOf(api.users[":id"]).toEqualTypeOf<
-			ClientChain<Routes["users"][":id"]>
-		>();
-		expectTypeOf<Parameters<typeof client>[1]>().toEqualTypeOf<
-			ClientInit | undefined
-		>();
+		expectTypeOf(api.users[":id"]).toEqualTypeOf<ClientChain<Routes["users"][":id"]>>();
+		expectTypeOf<Parameters<typeof client>[1]>().toEqualTypeOf<ClientInit | undefined>();
 	});
 
 	it("should name the options and the reply of a call", () => {
 		expectTypeOf<Parameters<typeof api.users.post>[0]>().toEqualTypeOf<
 			ClientCallOptions<Leaf<Routes["users"]["post"]>["request"]>
 		>();
-		expectTypeOf<Parameters<typeof api.users.post>[0]>().toHaveProperty(
-			"body",
-		);
-		expectTypeOf<
-			Awaited<ReturnType<(typeof api.users)[":id"]["get"]>>
-		>().toEqualTypeOf<ClientReply<UserGet["response"], "GET">>();
+		expectTypeOf<Parameters<typeof api.users.post>[0]>().toHaveProperty("body");
+		expectTypeOf<Awaited<ReturnType<(typeof api.users)[":id"]["get"]>>>().toEqualTypeOf<
+			ClientReply<UserGet["response"], "GET">
+		>();
 		expectTypeOf<
 			Extract<
 				Awaited<ReturnType<(typeof api.users)[":id"]["get"]>>,
@@ -109,26 +98,16 @@ describe("client index types", () => {
 		expectTypeOf<Success>().toEqualTypeOf<
 			ClientSSEStream<
 				{ data: { at: 1 }; event: "tick" },
-				EventsGet["response"] extends { content: { result: infer R } }
-					? R
-					: never
+				EventsGet["response"] extends { content: { result: infer R } } ? R : never
 			>
 		>();
-		expectTypeOf<
-			Success extends AsyncIterable<infer Item> ? Item : never
-		>().toEqualTypeOf<
+		expectTypeOf<Success extends AsyncIterable<infer Item> ? Item : never>().toEqualTypeOf<
 			| ClientSSEFrame<{ data: { at: 1 }; event: "tick" }>
 			| ClientSSEReturnFrame<
-					EventsGet["response"] extends {
-						content: { result: infer R };
-					}
-						? R
-						: never
+					EventsGet["response"] extends { content: { result: infer R } } ? R : never
 			  >
 		>();
-		expectTypeOf<
-			ClientSSEFrame<{ data: { at: 1 }; event: "tick" }>
-		>().toEqualTypeOf<{
+		expectTypeOf<ClientSSEFrame<{ data: { at: 1 }; event: "tick" }>>().toEqualTypeOf<{
 			readonly data: { at: 1 };
 			readonly event: "tick";
 			readonly id: string;
@@ -141,9 +120,7 @@ describe("client index types", () => {
 		expectTypeOf<ClientCallInit["headers"]>().toEqualTypeOf<
 			Record<string, string> | undefined
 		>();
-		expectTypeOf<
-			ClientSocketOptions<object>
-		>().toExtend<ClientSocketInit>();
+		expectTypeOf<ClientSocketOptions<object>>().toExtend<ClientSocketInit>();
 		expectTypeOf<ClientSocketInit["protocols"]>().toEqualTypeOf<
 			string | string[] | undefined
 		>();

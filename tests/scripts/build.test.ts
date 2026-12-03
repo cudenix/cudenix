@@ -12,12 +12,9 @@ const BUN_GLOBAL = /\bBun(?:\.|[A-Z]\w*\b)/u;
 const CLIENT_TAIL = 'export type { Jsonify } from "@/utils/types/jsonify";\n';
 const PINNED_TAIL = ': (JSON.stringify(message) ?? "null");\n';
 const CHAINED_CATCH = "\t\t\t.catch(ignore);\n";
-const CONSTRUCTED =
-	/(?<![\w$.])(?<name>[A-Za-z_$][\w$]*)=(?<value>new [A-Z]\w*\()/gu;
+const CONSTRUCTED = /(?<![\w$.])(?<name>[A-Za-z_$][\w$]*)=(?<value>new [A-Z]\w*\()/gu;
 
-const readBuilt = async (
-	extension: string,
-): Promise<[file: string, source: string][]> => {
+const readBuilt = async (extension: string): Promise<[file: string, source: string][]> => {
 	const directory = await stageBuild();
 
 	try {
@@ -90,9 +87,7 @@ describe("scripts/build", () => {
 				);
 
 				expect(code).toBe(1);
-				expect(errors).toContain(
-					"build failed: chunks without a source map",
-				);
+				expect(errors).toContain("build failed: chunks without a source map");
 			},
 			BUILD_TIMEOUT,
 		);
@@ -123,10 +118,7 @@ describe("scripts/build", () => {
 					([file, source]) =>
 						[
 							file,
-							JSON.parse(source) as {
-								sources: string[];
-								sourcesContent?: unknown[];
-							},
+							JSON.parse(source) as { sources: string[]; sourcesContent?: unknown[] },
 						] as const,
 				);
 
@@ -173,7 +165,7 @@ describe("scripts/build", () => {
 			async () => {
 				const [errors, code] = await buildPatched(
 					"scripts/build.ts",
-					'\t["src/utils/websockets/encode-message.ts", "002c23287a2ed093"],\n',
+					'\t["src/utils/websockets/encode-message.ts", "0712d7c966194eb5"],\n',
 					"",
 				);
 
@@ -231,9 +223,7 @@ describe("scripts/build", () => {
 				);
 
 				expect(code).toBe(1);
-				expect(errors).toContain(
-					"ecosystem/client/index.js: src/core/response.ts\n",
-				);
+				expect(errors).toContain("ecosystem/client/index.js: src/core/response.ts\n");
 			},
 			BUILD_TIMEOUT,
 		);
@@ -248,9 +238,7 @@ describe("scripts/build", () => {
 				);
 
 				expect(code).toBe(1);
-				expect(errors).toContain(
-					"ecosystem/client/index.js: imports bun:sqlite\n",
-				);
+				expect(errors).toContain("ecosystem/client/index.js: imports bun:sqlite\n");
 			},
 			BUILD_TIMEOUT,
 		);
@@ -318,9 +306,7 @@ describe("scripts/build", () => {
 				);
 
 				expect(code).toBe(1);
-				expect(errors).toContain(
-					"build failed: tsc --project tsconfig.build.json",
-				);
+				expect(errors).toContain("build failed: tsc --project tsconfig.build.json");
 			},
 			BUILD_TIMEOUT,
 		);
@@ -353,9 +339,7 @@ describe("scripts/build", () => {
 						.filter(
 							([, source]) =>
 								BUN_GLOBAL.test(source) &&
-								!source.startsWith(
-									'/// <reference types="bun" />\n',
-								),
+								!source.startsWith('/// <reference types="bun" />\n'),
 						)
 						.map(([file]) => file),
 				).toEqual([]);

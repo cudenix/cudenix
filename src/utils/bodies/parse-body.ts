@@ -16,10 +16,7 @@ const nonEmpty = (buffer: ArrayBuffer): ArrayBuffer | undefined =>
 const parseUrlencodedBody = (text: string): Record<string, unknown> =>
 	parseUrlencoded(text, 0, text.length, false);
 
-const parseMediaType = (
-	request: Request,
-	contentType: string,
-): Promise<unknown> => {
+const parseMediaType = (request: Request, contentType: string): Promise<unknown> => {
 	const code = contentType.charCodeAt(12);
 
 	// the known media types differ at index 12, so one char picks the only pattern left to test
@@ -33,8 +30,7 @@ const parseMediaType = (
 		}
 		case 111: {
 			if (
-				((contentType.length === 24 ||
-					contentType.charCodeAt(24) === 59) &&
+				((contentType.length === 24 || contentType.charCodeAt(24) === 59) &&
 					contentType.startsWith("application/octet-stream")) ||
 				BINARY_MEDIA_TYPE.test(contentType)
 			) {
@@ -56,11 +52,8 @@ const parseMediaType = (
 		}
 		case 120: {
 			if (
-				((contentType.length === 33 ||
-					contentType.charCodeAt(33) === 59) &&
-					contentType.startsWith(
-						"application/x-www-form-urlencoded",
-					)) ||
+				((contentType.length === 33 || contentType.charCodeAt(33) === 59) &&
+					contentType.startsWith("application/x-www-form-urlencoded")) ||
 				URLENCODED_MEDIA_TYPE.test(contentType)
 			) {
 				return request.text().then(parseUrlencodedBody);

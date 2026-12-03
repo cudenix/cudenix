@@ -5,10 +5,7 @@ import { fail, ok } from "@/core/reply";
 import { Module } from "@/index";
 import { parseQuery } from "@/utils/urls/parse-query";
 
-import {
-	compareRouters,
-	type ParityResult,
-} from "../../helpers/compare-routers";
+import { compareRouters, type ParityResult } from "../../helpers/compare-routers";
 import { rawRouters } from "../../helpers/raw-routers";
 import { appState, serveApp } from "../../helpers/serve-app";
 
@@ -28,13 +25,9 @@ describe("core/compile/compile", () => {
 					.route("GET", "/static", () => ok("static"))
 					.route("GET", "/param/:id", () => ok("param"))
 					.route("GET", "/wild/...rest", () => ok("wild"))
-					.route("GET", "/priority/...rest", () =>
-						ok("wild-priority"),
-					)
+					.route("GET", "/priority/...rest", () => ok("wild-priority"))
 					.route("GET", "/priority/:id", () => ok("param-priority"))
-					.route("GET", "/priority/fixed", () =>
-						ok("static-priority"),
-					),
+					.route("GET", "/priority/fixed", () => ok("static-priority")),
 			);
 
 			for (const [path, expected, serverFallbackCalls] of [
@@ -73,9 +66,7 @@ describe("core/compile/compile", () => {
 				["DELETE", "delete"],
 				["OPTIONS", "options"],
 			] as const) {
-				const result = await compareRouters(server, "/method", {
-					method,
-				});
+				const result = await compareRouters(server, "/method", { method });
 
 				expectSameResult(result);
 				expect(result.native.body).toBe(expected);
@@ -163,15 +154,11 @@ describe("core/compile/compile", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/opens/09:30", () => ok("static"))
-					.route("GET", "/files/:name/meta:x", (context) =>
-						ok(context.request.params),
-					)
+					.route("GET", "/files/:name/meta:x", (context) => ok(context.request.params))
 					.route("POST", "/v1/:shelf/books:batchGet", (context) =>
 						ok(context.request.params),
 					)
-					.route("GET", "/:id/v:id", (context) =>
-						ok(context.request.params),
-					),
+					.route("GET", "/:id/v:id", (context) => ok(context.request.params)),
 			);
 
 			for (const [method, path, body] of [
@@ -184,10 +171,7 @@ describe("core/compile/compile", () => {
 				const result = await compareRouters(server, path, { method });
 
 				expectSameResult(result);
-				expect(result.native).toEqual({
-					body,
-					status: body === "" ? 404 : 200,
-				});
+				expect(result.native).toEqual({ body, status: body === "" ? 404 : 200 });
 			}
 		});
 
@@ -196,9 +180,7 @@ describe("core/compile/compile", () => {
 				new Module().route("PURGE", "/custom", () => ok("purge")),
 			);
 
-			const custom = await compareRouters(server, "/custom", {
-				method: "PURGE",
-			});
+			const custom = await compareRouters(server, "/custom", { method: "PURGE" });
 
 			expectSameResult(custom);
 			expect(custom.native.body).toBe("purge");
@@ -233,10 +215,7 @@ describe("core/compile/compile", () => {
 			await using server = serveApp(module);
 
 			for (const index of [0, 31, 63]) {
-				const result = await compareRouters(
-					server,
-					`/fallback/${index}/a/b`,
-				);
+				const result = await compareRouters(server, `/fallback/${index}/a/b`);
 
 				expectSameResult(result);
 				expect(result.native.body).toBe(String(index));
@@ -247,12 +226,8 @@ describe("core/compile/compile", () => {
 		it("should resolve optional, rest, and non-terminal rest syntax identically", async () => {
 			await using server = serveApp(
 				new Module()
-					.route("GET", "/optional/:value?", (context) =>
-						ok(context.request.params),
-					)
-					.route("GET", "/rest/...values", (context) =>
-						ok(context.request.params),
-					)
+					.route("GET", "/optional/:value?", (context) => ok(context.request.params))
+					.route("GET", "/rest/...values", (context) => ok(context.request.params))
 					.route("GET", "/middle/...middle/tail", () => ok("middle")),
 			);
 
@@ -274,10 +249,7 @@ describe("core/compile/compile", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/pair/:first/:second", (context) =>
-						ok([
-							context.request.params.first,
-							context.request.params.second,
-						]),
+						ok([context.request.params.first, context.request.params.second]),
 					)
 					.route("GET", "/rest-encoded/...values", (context) =>
 						ok(context.request.params.values),
@@ -293,18 +265,13 @@ describe("core/compile/compile", () => {
 				["%A/b", '["�A","b"]', 200],
 			] as const) {
 				const named = await compareRouters(server, `/pair/${suffix}`);
-				const rest = await compareRouters(
-					server,
-					`/rest-encoded/${suffix}`,
-				);
+				const rest = await compareRouters(server, `/rest-encoded/${suffix}`);
 
 				expectSameResult(named);
 				expectSameResult(rest);
 				expect(named.native).toEqual({ body: expected, status: 200 });
 				expect(rest.native).toEqual(
-					restStatus === 200
-						? named.native
-						: { body: "", status: 404 },
+					restStatus === 200 ? named.native : { body: "", status: 404 },
 				);
 				expect(named.serverFallbackCalls).toBe(0);
 				expect(rest.serverFallbackCalls).toBe(1);
@@ -320,16 +287,11 @@ describe("core/compile/compile", () => {
 						.route("GET", "/same/:x", () => ok("first"))
 						.route("GET", "/same/:y", () => ok("second")),
 				),
-			).toThrow(
-				'duplicate route "GET /same/:y": "GET /same/:x" already matches it',
-			);
+			).toThrow('duplicate route "GET /same/:y": "GET /same/:x" already matches it');
 		});
 
 		it("should preserve specificity beyond the twenty-second segment", async () => {
-			const prefix = Array.from(
-				{ length: 22 },
-				(_, index) => `s${index}`,
-			).join("/");
+			const prefix = Array.from({ length: 22 }, (_, index) => `s${index}`).join("/");
 			const paramPath = `/${prefix}/:value` as const;
 			const staticPath = `/${prefix}/fixed` as const;
 
@@ -397,32 +359,18 @@ describe("core/compile/compile", () => {
 				}),
 			);
 
-			const result = await compareRouters(server, "/head", {
-				method: "HEAD",
-			});
+			const result = await compareRouters(server, "/head", { method: "HEAD" });
 
-			expect(result.native).toEqual({
-				body: "",
-				marker: "head",
-				status: 200,
-			});
-			expect(result.direct).toEqual({
-				body: "",
-				marker: "head",
-				status: 200,
-			});
+			expect(result.native).toEqual({ body: "", marker: "head", status: 200 });
+			expect(result.direct).toEqual({ body: "", marker: "head", status: 200 });
 			expect(result.serverFallbackCalls).toBe(0);
 		});
 
 		it("should document Bun's conditional-cache behavior for static table responses", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/cached", ok("cached")),
-			);
+			await using server = serveApp(new Module().route("GET", "/cached", ok("cached")));
 
 			const live = await server.fetch("/cached");
-			const direct = await server.app.fetch(
-				new Request(server.url("/cached")),
-			);
+			const direct = await server.app.fetch(new Request(server.url("/cached")));
 			const etag = live.headers.get("etag");
 
 			expect(live.status).toBe(direct.status);
@@ -438,9 +386,7 @@ describe("core/compile/compile", () => {
 				headers: { "if-none-match": etag },
 			});
 			const conditionalDirect = await server.app.fetch(
-				new Request(server.url("/cached"), {
-					headers: { "if-none-match": etag },
-				}),
+				new Request(server.url("/cached"), { headers: { "if-none-match": etag } }),
 			);
 
 			expect(conditionalLive.status).toBe(304);
@@ -479,18 +425,14 @@ describe("core/compile/compile", () => {
 			);
 
 			expect(native.status).toBe(200);
-			expect(native.body).toBe(
-				'{"cookie":"a=1; b=2","dup":"a, b","empty":""}',
-			);
+			expect(native.body).toBe('{"cookie":"a=1; b=2","dup":"a, b","empty":""}');
 			expect(await direct.text()).toBe(native.body);
 			expect(native.serverFallbackCalls).toBe(0);
 		});
 
 		it("should expose the same url and query for exotic raw targets", async () => {
 			await using server = serveApp(
-				new Module().route("GET", "/url", (context) =>
-					ok(context.request.raw.url),
-				),
+				new Module().route("GET", "/url", (context) => ok(context.request.raw.url)),
 			);
 
 			for (const target of [
@@ -510,9 +452,7 @@ describe("core/compile/compile", () => {
 					server,
 					`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nConnection: close\r\n\r\n`,
 				);
-				const directUrl = new Request(
-					server.url(target as `/${string}`),
-				).url;
+				const directUrl = new Request(server.url(target as `/${string}`)).url;
 
 				expect(native.status).toBe(200);
 				expect(native.body).toBe(directUrl);
@@ -523,12 +463,8 @@ describe("core/compile/compile", () => {
 		it("should decode malformed and exotic percent sequences identically", async () => {
 			await using server = serveApp(
 				new Module()
-					.route("GET", "/param/:value", (context) =>
-						ok(context.request.params),
-					)
-					.route("GET", "/rest/...values", (context) =>
-						ok(context.request.params),
-					),
+					.route("GET", "/param/:value", (context) => ok(context.request.params))
+					.route("GET", "/rest/...values", (context) => ok(context.request.params)),
 			);
 
 			for (const encoded of [
@@ -556,14 +492,8 @@ describe("core/compile/compile", () => {
 				"%C3%A9".repeat(50),
 				"%41".repeat(300),
 			]) {
-				const named = await compareRouters(
-					server,
-					`/param/${encoded}` as `/${string}`,
-				);
-				const rest = await compareRouters(
-					server,
-					`/rest/${encoded}` as `/${string}`,
-				);
+				const named = await compareRouters(server, `/param/${encoded}` as `/${string}`);
+				const rest = await compareRouters(server, `/rest/${encoded}` as `/${string}`);
 
 				expectSameResult(named);
 				expectSameResult(rest);
@@ -574,20 +504,14 @@ describe("core/compile/compile", () => {
 		});
 
 		it("should answer a derived HEAD natively with the GET status and no body", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/head", () => ok("body")),
-			);
+			await using server = serveApp(new Module().route("GET", "/head", () => ok("body")));
 
-			const result = await compareRouters(server, "/head", {
-				method: "HEAD",
-			});
+			const result = await compareRouters(server, "/head", { method: "HEAD" });
 
 			expect(result.native).toEqual({ body: "", status: 200 });
 			expect(result.direct).toEqual({ body: "", status: 200 });
 			expect(result.serverFallbackCalls).toBe(0);
-			expect(typeof appState(server.app).routes["/head"]?.HEAD).toBe(
-				"function",
-			);
+			expect(typeof appState(server.app).routes["/head"]?.HEAD).toBe("function");
 		});
 
 		it("should register TRACE and CONNECT routes in Bun's table", async () => {
@@ -597,12 +521,14 @@ describe("core/compile/compile", () => {
 					.route("CONNECT", "/connect", () => ok("connect")),
 			);
 
-			expect(
-				Object.keys(appState(server.app).routes["/trace"] ?? {}),
-			).toEqual(["TRACE", "OPTIONS"]);
-			expect(
-				Object.keys(appState(server.app).routes["/connect"] ?? {}),
-			).toEqual(["CONNECT", "OPTIONS"]);
+			expect(Object.keys(appState(server.app).routes["/trace"] ?? {})).toEqual([
+				"TRACE",
+				"OPTIONS",
+			]);
+			expect(Object.keys(appState(server.app).routes["/connect"] ?? {})).toEqual([
+				"CONNECT",
+				"OPTIONS",
+			]);
 
 			// the wire keeps the TRACE body fetch() drops
 			const trace = await rawRouters(
@@ -612,15 +538,9 @@ describe("core/compile/compile", () => {
 			const directTrace = await server.app.fetch(
 				new Request(server.url("/trace"), { method: "TRACE" }),
 			);
-			const connect = await compareRouters(server, "/connect", {
-				method: "CONNECT",
-			});
+			const connect = await compareRouters(server, "/connect", { method: "CONNECT" });
 
-			expect(trace).toEqual({
-				body: "trace",
-				serverFallbackCalls: 0,
-				status: 200,
-			});
+			expect(trace).toEqual({ body: "trace", serverFallbackCalls: 0, status: 200 });
 			expect(await directTrace.text()).toBe("trace");
 			expectSameResult(connect);
 			expect(connect.native.body).toBe("connect");
@@ -633,20 +553,13 @@ describe("core/compile/compile", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/native", () => ok("native"))
-					.route("GET", "/optional/:value?", (context) =>
-						ok(context.request.params),
-					)
+					.route("GET", "/optional/:value?", (context) => ok(context.request.params))
 					.route("PURGE", "/purge", () => ok("purge")),
 			);
 
 			for (const [request, status, body, serverFallbackCalls] of [
 				["GET /native HTTP/1.0\r\n\r\n", 200, "native", 0],
-				[
-					"GET /optional/value HTTP/1.0\r\n\r\n",
-					200,
-					'{"value":"value"}',
-					1,
-				],
+				["GET /optional/value HTTP/1.0\r\n\r\n", 200, '{"value":"value"}', 1],
 				["GET /optional?q=1 HTTP/1.0\r\n\r\n", 200, "{}", 1],
 				["PURGE /purge HTTP/1.0\r\n\r\n", 200, "purge", 1],
 				// Bun 1.4 also leaves out the origin behind a malformed Host header
@@ -687,11 +600,7 @@ describe("core/compile/compile", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/stream", ok(streamed()))
-					.route(
-						"GET",
-						"/response-stream",
-						ok(new Response(streamed())),
-					)
+					.route("GET", "/response-stream", ok(new Response(streamed())))
 					.route("GET", "/text", ok("text"))
 					.route("GET", "/json", ok({ a: 1 }))
 					.route("GET", "/blob", ok(new Blob(["blob"])))
@@ -719,10 +628,7 @@ describe("core/compile/compile", () => {
 					const result = await compareRouters(server, path);
 
 					expectSameResult(result);
-					expect(result.native).toEqual({
-						body: "streamed",
-						status: 200,
-					});
+					expect(result.native).toEqual({ body: "streamed", status: 200 });
 					expect(result.serverFallbackCalls).toBe(0);
 				}
 			}
@@ -750,42 +656,22 @@ describe("core/compile/compile", () => {
 				const module = new Module();
 
 				await using server = serveApp(
-					declare(
-						chained
-							? module.middleware((_context, next) => next())
-							: module,
-					),
+					declare(chained ? module.middleware((_context, next) => next()) : module),
 				);
 
 				for (const path of ["/stream", "/generator"] as const) {
 					for (let i = 0; i < 2; i++) {
-						const memory = await server.app.fetch(
-							new Request(server.url(path)),
-						);
+						const memory = await server.app.fetch(new Request(server.url(path)));
 						const served = await server.fetch(path);
 						const memoryHead = await server.app.fetch(
 							new Request(server.url(path), { method: "HEAD" }),
 						);
-						const servedHead = await server.fetch(path, {
-							method: "HEAD",
-						});
+						const servedHead = await server.fetch(path, { method: "HEAD" });
 
-						expect([memory.status, await memory.text()]).toEqual([
-							200,
-							"once",
-						]);
-						expect([served.status, await served.text()]).toEqual([
-							200,
-							"once",
-						]);
-						expect([
-							memoryHead.status,
-							await memoryHead.text(),
-						]).toEqual([200, ""]);
-						expect([
-							servedHead.status,
-							await servedHead.text(),
-						]).toEqual([200, ""]);
+						expect([memory.status, await memory.text()]).toEqual([200, "once"]);
+						expect([served.status, await served.text()]).toEqual([200, "once"]);
+						expect([memoryHead.status, await memoryHead.text()]).toEqual([200, ""]);
+						expect([servedHead.status, await servedHead.text()]).toEqual([200, ""]);
 					}
 				}
 			}
@@ -839,9 +725,7 @@ describe("core/compile/compile", () => {
 						ok(`native ${context.request.params.id}`),
 					)
 					.route("GET", "/files/:a/:b?", (context) =>
-						ok(
-							`fallback ${context.request.params.a} ${context.request.params.b}`,
-						),
+						ok(`fallback ${context.request.params.a} ${context.request.params.b}`),
 					)
 					.route("GET", "/:any?", () => ok("catch-all")),
 			);
@@ -864,11 +748,7 @@ describe("core/compile/compile", () => {
 					`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nConnection: close\r\n\r\n`,
 				);
 
-				expect(raw).toEqual({
-					body: "native 7",
-					serverFallbackCalls: 1,
-					status: 200,
-				});
+				expect(raw).toEqual({ body: "native 7", serverFallbackCalls: 1, status: 200 });
 			}
 		});
 
@@ -896,11 +776,11 @@ describe("core/compile/compile", () => {
 					new Request(server.url(`/${target.slice(1)}`)),
 				);
 
-				expect({
-					body: native.body,
-					status: native.status,
+				expect({ body: native.body, status: native.status, target }).toEqual({
+					body: "",
+					status: 404,
 					target,
-				}).toEqual({ body: "", status: 404, target });
+				});
 				expect(direct.status).toBe(404);
 			}
 
@@ -909,16 +789,11 @@ describe("core/compile/compile", () => {
 			const escaped = await compareRouters(server, "/param/a%5Cb");
 
 			expectSameResult(escaped);
-			expect(escaped.native).toEqual({
-				body: String.raw`a\b`,
-				status: 200,
-			});
+			expect(escaped.native).toEqual({ body: String.raw`a\b`, status: 200 });
 		});
 
 		it("should resolve normalized dot segments identically through the fallback", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/static", () => ok("static")),
-			);
+			await using server = serveApp(new Module().route("GET", "/static", () => ok("static")));
 
 			for (const [target, status, body] of [
 				["/static/../static", 200, "static"],
@@ -930,15 +805,9 @@ describe("core/compile/compile", () => {
 					server,
 					`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nConnection: close\r\n\r\n`,
 				);
-				const direct = await server.app.fetch(
-					new Request(server.url(target)),
-				);
+				const direct = await server.app.fetch(new Request(server.url(target)));
 
-				expect(native).toEqual({
-					body,
-					serverFallbackCalls: 1,
-					status,
-				});
+				expect(native).toEqual({ body, serverFallbackCalls: 1, status });
 				expect(direct.status).toBe(status);
 				expect(await direct.text()).toBe(body);
 			}

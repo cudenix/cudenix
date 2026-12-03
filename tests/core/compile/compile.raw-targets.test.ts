@@ -24,33 +24,15 @@ interface Served extends AsyncDisposable {
 const KINDS: readonly Kind[] = [
 	{ method: "GET", name: "rest", prefix: "/static", rest: true },
 	{ method: "GET", name: "tail rest", prefix: "/tail", rest: true },
-	{
-		method: "GET",
-		name: "inner rest",
-		prefix: "/inner",
-		rest: true,
-		suffix: "/edit",
-	},
+	{ method: "GET", name: "inner rest", prefix: "/inner", rest: true, suffix: "/edit" },
 	{ method: "GET", name: "static rest", prefix: "/frozen", rest: true },
 	{ method: "GET", name: "native param", prefix: "/native", rest: false },
 	{ method: "GET", name: "static param", prefix: "/still", rest: false },
 	{ method: "GET", name: "optional param", prefix: "/optional", rest: false },
 	{ method: "PURGE", name: "fallback param", prefix: "/purge", rest: false },
 	{ method: "PURGE", name: "fallback rest", prefix: "/purges", rest: true },
-	{
-		method: "GET",
-		name: "socket param",
-		prefix: "/socket",
-		rest: false,
-		upgrade: true,
-	},
-	{
-		method: "GET",
-		name: "socket rest",
-		prefix: "/sockets",
-		rest: true,
-		upgrade: true,
-	},
+	{ method: "GET", name: "socket param", prefix: "/socket", rest: false, upgrade: true },
+	{ method: "GET", name: "socket rest", prefix: "/sockets", rest: true, upgrade: true },
 ];
 
 const PARAM_VALUES = [
@@ -80,16 +62,7 @@ const REST_VALUES = [
 ];
 
 // Bun keeps the raw target as the url behind each of these, relative or with an unnormalized origin
-const INVALID_HOSTS = [
-	"",
-	"localhost/x",
-	"localhost:x",
-	"%",
-	"[",
-	"a b",
-	"a@b",
-	"localhost:99999",
-];
+const INVALID_HOSTS = ["", "localhost/x", "localhost:x", "%", "[", "a b", "a@b", "localhost:99999"];
 
 const targetsOf = (kind: Kind): string[] =>
 	(kind.rest ? REST_VALUES : PARAM_VALUES).map(
@@ -151,10 +124,7 @@ const createApp = (calls: Map<string, number>): Cudenix<AnyModule> => {
 
 const serve = (app: Cudenix<AnyModule>, mode: string): Served => {
 	const unix = socketPath();
-	const server =
-		mode === "listen"
-			? app.listen({ unix })
-			: Bun.serve({ fetch: app.fetch, unix });
+	const server = mode === "listen" ? app.listen({ unix }) : Bun.serve({ fetch: app.fetch, unix });
 
 	return {
 		async [Symbol.asyncDispose]() {
@@ -191,10 +161,7 @@ describe("core/compile/compile raw targets", () => {
 		});
 		const connection = await openRawConnection(unix);
 		const legacy = await openRawConnection(unix);
-		const read = async (
-			request: string,
-			sender = connection,
-		): Promise<string> => {
+		const read = async (request: string, sender = connection): Promise<string> => {
 			const { body } = await sender.send(request);
 
 			return new TextDecoder().decode(body);
@@ -213,27 +180,19 @@ describe("core/compile/compile raw targets", () => {
 				expect({
 					host,
 					target,
-					url: await read(
-						`GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n`,
-					),
+					url: await read(`GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n`),
 				}).toEqual({ host, target, url });
 			}
 
-			expect(await read("GET /a/../b HTTP/1.0\r\n\r\n", legacy)).toBe(
-				"/a/../b",
-			);
-			const rejected = await connection.send(
-				"GET * HTTP/1.1\r\nHost: localhost\r\n\r\n",
-			);
+			expect(await read("GET /a/../b HTTP/1.0\r\n\r\n", legacy)).toBe("/a/../b");
+			const rejected = await connection.send("GET * HTTP/1.1\r\nHost: localhost\r\n\r\n");
 
 			expect(rejected.status).toBe(400);
 			const closed = await connection
 				.send("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
 				.catch((error: unknown) => error);
 
-			expect(closed).toEqual(
-				new Error("connection closed before the response"),
-			);
+			expect(closed).toEqual(new Error("connection closed before the response"));
 		} finally {
 			connection.close();
 			legacy.close();
@@ -248,11 +207,7 @@ describe("core/compile/compile raw targets", () => {
 			await using served = serve(createApp(calls), mode);
 
 			const offenders: string[] = [];
-			const check = (
-				label: string,
-				status: number,
-				body: Uint8Array,
-			): void => {
+			const check = (label: string, status: number, body: Uint8Array): void => {
 				if (status !== 404 || body.length > 0 || calls.size > 0) {
 					offenders.push(
 						`${label} -> ${status} ${new TextDecoder().decode(body)} ${JSON.stringify([...calls])}`,
@@ -262,8 +217,7 @@ describe("core/compile/compile raw targets", () => {
 			};
 
 			for (const kind of KINDS) {
-				const methods =
-					kind.method === "GET" ? ["GET", "HEAD"] : [kind.method];
+				const methods = kind.method === "GET" ? ["GET", "HEAD"] : [kind.method];
 
 				for (const host of INVALID_HOSTS) {
 					const connection = await openRawConnection(served.unix);
@@ -271,10 +225,7 @@ describe("core/compile/compile raw targets", () => {
 					try {
 						for (const target of targetsOf(kind)) {
 							for (const method of methods) {
-								for (const form of [
-									target,
-									`http://localhost${target}`,
-								]) {
+								for (const form of [target, `http://localhost${target}`]) {
 									const isUpgrade =
 										kind.upgrade === true &&
 										method === "GET" &&
@@ -284,16 +235,10 @@ describe("core/compile/compile raw targets", () => {
 										: connection;
 
 									try {
-										const { body, status } =
-											await sender.send(
-												requestOf(
-													method,
-													form,
-													host,
-													isUpgrade,
-												),
-												method === "HEAD",
-											);
+										const { body, status } = await sender.send(
+											requestOf(method, form, host, isUpgrade),
+											method === "HEAD",
+										);
 
 										check(
 											`${kind.name} ${method} ${form} Host: ${JSON.stringify(host)}`,
@@ -323,11 +268,7 @@ describe("core/compile/compile raw targets", () => {
 								method === "HEAD",
 							);
 
-							check(
-								`${kind.name} ${method} ${target} HTTP/1.0`,
-								status,
-								body,
-							);
+							check(`${kind.name} ${method} ${target} HTTP/1.0`, status, body);
 						} finally {
 							connection.close();
 						}
@@ -342,12 +283,8 @@ describe("core/compile/compile raw targets", () => {
 	it("should still see Bun hand a raw # inside a native param", async () => {
 		const app = new Cudenix<AnyModule>(
 			new Module()
-				.route("GET", "/native/:name", (context) =>
-					ok(context.request.params.name),
-				)
-				.route("PURGE", "/native/:name", (context) =>
-					ok(context.request.params.name),
-				),
+				.route("GET", "/native/:name", (context) => ok(context.request.params.name))
+				.route("PURGE", "/native/:name", (context) => ok(context.request.params.name)),
 		);
 
 		await using served = serve(app, "listen");
@@ -368,9 +305,7 @@ describe("core/compile/compile raw targets", () => {
 			}
 		}
 
-		const memory = await app.fetch(
-			new Request("http://localhost/native/x#y"),
-		);
+		const memory = await app.fetch(new Request("http://localhost/native/x#y"));
 
 		answers.push(`app.fetch ${await memory.text()}`);
 
@@ -383,9 +318,7 @@ describe("core/compile/compile raw targets", () => {
 		await using served = serve(createApp(calls), "listen");
 
 		const connection = await openRawConnection(served.unix);
-		const read = async (
-			request: string,
-		): Promise<{ body: string; status: number }> => {
+		const read = async (request: string): Promise<{ body: string; status: number }> => {
 			const { body, status } = await connection.send(request);
 
 			return { body: new TextDecoder().decode(body), status };
@@ -407,18 +340,15 @@ describe("core/compile/compile raw targets", () => {
 					expect({
 						host,
 						target,
-						...(await read(
-							`GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n`,
-						)),
+						...(await read(`GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n`)),
 					}).toEqual({ body, host, status: 200, target });
 				}
 			}
 
-			expect(
-				await read(
-					"PURGE /purges/a/.b HTTP/1.1\r\nHost: localhost/x\r\n\r\n",
-				),
-			).toEqual({ body: '{"path":["a",".b"]}', status: 200 });
+			expect(await read("PURGE /purges/a/.b HTTP/1.1\r\nHost: localhost/x\r\n\r\n")).toEqual({
+				body: '{"path":["a",".b"]}',
+				status: 200,
+			});
 		} finally {
 			connection.close();
 		}

@@ -8,9 +8,7 @@ import { serveApp } from "../helpers/serve-app";
 describe("core/route", () => {
 	describe("function handler", () => {
 		it("should dispatch a synchronous function handler", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("sync")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("sync")));
 
 			const result = await server.fetch("/a");
 
@@ -34,9 +32,7 @@ describe("core/route", () => {
 		});
 
 		it("should resolve an asynchronous function handler that never suspends", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", async () => ok("async")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", async () => ok("async")));
 
 			const result = await server.fetch("/a");
 
@@ -50,9 +46,7 @@ describe("core/route", () => {
 					throw new Error("v1");
 				}),
 			);
-			const consoleError = spyOn(console, "error").mockReturnValue(
-				undefined,
-			);
+			const consoleError = spyOn(console, "error").mockReturnValue(undefined);
 
 			try {
 				const result = await server.fetch("/a");
@@ -66,9 +60,7 @@ describe("core/route", () => {
 
 		it("should expose the raw request to the handler", async () => {
 			await using server = serveApp(
-				new Module().route("GET", "/a", (context) =>
-					ok(context.request.raw.method),
-				),
+				new Module().route("GET", "/a", (context) => ok(context.request.raw.method)),
 			);
 
 			const result = await server.fetch("/a");
@@ -79,9 +71,7 @@ describe("core/route", () => {
 
 	describe("static handler", () => {
 		it("should accept a static ok envelope as the handler", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", ok("static")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", ok("static")));
 
 			const result = await server.fetch("/a");
 
@@ -90,9 +80,7 @@ describe("core/route", () => {
 		});
 
 		it("should accept a static fail envelope as the handler", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", fail("nope")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", fail("nope")));
 
 			const result = await server.fetch("/a");
 
@@ -103,12 +91,8 @@ describe("core/route", () => {
 
 	describe("equivalence", () => {
 		it("should produce identical responses for a static and a function handler", async () => {
-			await using fnServer = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
-			await using staticServer = serveApp(
-				new Module().route("GET", "/a", ok("v1")),
-			);
+			await using fnServer = serveApp(new Module().route("GET", "/a", () => ok("v1")));
+			await using staticServer = serveApp(new Module().route("GET", "/a", ok("v1")));
 
 			const fnResult = await fnServer.fetch("/a");
 			const staticResult = await staticServer.fetch("/a");
@@ -132,9 +116,7 @@ describe("core/route", () => {
 			const result = await server.fetch("/a");
 
 			expect(result.status).toBe(200);
-			expect(result.headers.get("content-type")).toBe(
-				"text/event-stream",
-			);
+			expect(result.headers.get("content-type")).toBe("text/event-stream");
 			expect(await result.text()).toBe(
 				'data: "frame1"\n\ndata: "frame2"\n\nevent: return\ndata: {"content":"final","status":200,"success":true}\n\n',
 			);

@@ -2,8 +2,7 @@ import { Reply } from "@/core/reply";
 
 const ignore = (): void => undefined;
 
-const returnIterator = (iterator: { return?: () => unknown }): unknown =>
-	iterator.return?.();
+const returnIterator = (iterator: { return?: () => unknown }): unknown => iterator.return?.();
 
 export const discard = (content: unknown): void => {
 	const inner: unknown = content instanceof Reply ? content.content : content;
@@ -17,11 +16,7 @@ export const discard = (content: unknown): void => {
 		if (!inner.bodyUsed) {
 			inner.body?.cancel().catch(ignore);
 		}
-	} else if (
-		typeof inner === "object" &&
-		inner !== null &&
-		Symbol.asyncIterator in inner
-	) {
+	} else if (typeof inner === "object" && inner !== null && Symbol.asyncIterator in inner) {
 		Promise.resolve(inner as { return?: () => unknown })
 			.then(returnIterator)
 			.catch(ignore);

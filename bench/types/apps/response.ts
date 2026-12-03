@@ -18,12 +18,7 @@ interface UserRow {
 	passwordHash: string;
 }
 
-const row = (): UserRow => ({
-	createdAt: new Date(0),
-	id: "1",
-	name: "a",
-	passwordHash: "x",
-});
+const row = (): UserRow => ({ createdAt: new Date(0), id: "1", name: "a", passwordHash: "x" });
 
 const publicUser = schema<
 	{ createdAt: string; id: string; name: string },
@@ -38,14 +33,7 @@ const users = new Module({ prefix: "/users" })
 			request.params.id === "0"
 				? fail({ reason: "missing" as const }, { status: 404 })
 				: ok(row()),
-		{
-			validator: {
-				response: {
-					200: publicUser,
-					404: schema<{ reason: "missing" }>(),
-				},
-			},
-		},
+		{ validator: { response: { 200: publicUser, 404: schema<{ reason: "missing" }>() } } },
 	)
 	.route("GET", "/", () => ok([row()]), {
 		validator: { response: { 200: schema<{ id: string }[], UserRow[]>() } },
@@ -53,8 +41,7 @@ const users = new Module({ prefix: "/users" })
 	.route(
 		"POST",
 		"/",
-		({ request }) =>
-			ok({ ...row(), name: request.body.name }, { status: 201 }),
+		({ request }) => ok({ ...row(), name: request.body.name }, { status: 201 }),
 		{
 			validator: {
 				request: { body: schema<{ name: string }>() },

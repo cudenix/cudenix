@@ -110,11 +110,7 @@ const observed = () => {
 
 const LATE_STREAMS: [
 	string,
-	(
-		module: AnyModule,
-		stream: ReadableStream<Uint8Array>,
-		gate: Promise<void>,
-	) => AnyModule,
+	(module: AnyModule, stream: ReadableStream<Uint8Array>, gate: Promise<void>) => AnyModule,
 ][] = [
 	[
 		"a deferred reply resolves to",
@@ -155,10 +151,7 @@ const LATE_STREAMS: [
 ];
 
 const clientTarget = (module: AnyModule): Target => {
-	const api = client(new Cudenix(module)) as unknown as Record<
-		string,
-		{ get: LooseCall }
-	>;
+	const api = client(new Cudenix(module)) as unknown as Record<string, { get: LooseCall }>;
 
 	return {
 		fallbackCalls: () => 0,
@@ -181,12 +174,7 @@ const clientTarget = (module: AnyModule): Target => {
 
 const STAGING_MODES: Pick<Mode, "name" | "open" | "path" | "target">[] = [
 	...MODES,
-	{
-		name: "client(app)",
-		open: clientTarget,
-		path: nativePath,
-		target: nativePath,
-	},
+	{ name: "client(app)", open: clientTarget, path: nativePath, target: nativePath },
 ];
 
 const stageRepresentation = (context: {
@@ -211,10 +199,7 @@ const syncBoundary = (module: AnyModule): AnyModule =>
 		}
 	});
 
-const STAGED_THROWS: [
-	string,
-	(module: AnyModule, path: `/${string}`) => AnyModule,
-][] = [
+const STAGED_THROWS: [string, (module: AnyModule, path: `/${string}`) => AnyModule][] = [
 	[
 		"a sync handler behind a sync boundary",
 		(module, path) =>
@@ -366,9 +351,7 @@ const REPLACED_STREAMS: [
 		"a timeout that answers before the first frame",
 		(module, path, watched) =>
 			module
-				.middleware(async (_, next) =>
-					Promise.race([next(), timeout()]),
-				)
+				.middleware(async (_, next) => Promise.race([next(), timeout()]))
 				.sse("GET", path, watched.stream),
 		async (result) => {
 			expect(result.status).toBe(504);
@@ -391,10 +374,7 @@ const REPLACED_STREAMS: [
 	],
 ];
 
-const expectCleanBoom = async (
-	result: Response,
-	withCors: boolean,
-): Promise<void> => {
+const expectCleanBoom = async (result: Response, withCors: boolean): Promise<void> => {
 	expect(result.status).toBe(500);
 	expect(await result.text()).toBe("boom");
 	expect(result.headers.get("content-type")).not.toBe("text/csv");
@@ -403,9 +383,7 @@ const expectCleanBoom = async (
 	expect(result.headers.get("last-modified")).toBeNull();
 	expect(result.headers.get("set-cookie")).toBeNull();
 	expect(result.headers.get("x-trace")).toBe("t1");
-	expect(result.headers.get("access-control-allow-origin")).toBe(
-		withCors ? ORIGIN : null,
-	);
+	expect(result.headers.get("access-control-allow-origin")).toBe(withCors ? ORIGIN : null);
 	expect(errors).toHaveBeenCalledTimes(0);
 };
 
@@ -846,10 +824,7 @@ const OUTSIDE_THE_CHAIN: [string, Build][] = [
 		// @ts-expect-error
 		(module, path) => module.route("GET", path, () => ok({ n: 1n })),
 	],
-	[
-		"a cyclic JSON content",
-		(module, path) => module.route("GET", path, () => ok(cyclic)),
-	],
+	["a cyclic JSON content", (module, path) => module.route("GET", path, () => ok(cyclic))],
 	[
 		"a throwing toJSON",
 		(module, path) =>
@@ -863,10 +838,7 @@ const OUTSIDE_THE_CHAIN: [string, Build][] = [
 	],
 	[
 		"an invalid status",
-		(module, path) =>
-			module.route("GET", path, () =>
-				ok("v1", { status: 1000 } as never),
-			),
+		(module, path) => module.route("GET", path, () => ok("v1", { status: 1000 } as never)),
 	],
 ];
 
@@ -883,11 +855,7 @@ const domainBoundary = () =>
 		}
 	});
 
-const mismatch = (
-	module: AnyModule,
-	routePath: `/${string}`,
-	async?: "suspended",
-): AnyModule =>
+const mismatch = (module: AnyModule, routePath: `/${string}`, async?: "suspended"): AnyModule =>
 	module.route("GET", routePath, () => ok({ id: 1 }), {
 		validator: {
 			response: {
@@ -900,10 +868,7 @@ const mismatch = (
 		},
 	});
 
-const throwingHandshake = (
-	module: AnyModule,
-	routePath: `/${string}`,
-): AnyModule =>
+const throwingHandshake = (module: AnyModule, routePath: `/${string}`): AnyModule =>
 	module
 		.store((): { never: true } => {
 			throw THROWN;
@@ -939,9 +904,7 @@ describe("core/chain errors", () => {
 		const { path, target } = mode;
 
 		it("should reach the route through this mode", async () => {
-			await using served = mode.open(
-				new Module().route("GET", path("a"), () => ok("v1")),
-			);
+			await using served = mode.open(new Module().route("GET", path("a"), () => ok("v1")));
 
 			const result = await served.fetch(target("a"));
 
@@ -950,40 +913,28 @@ describe("core/chain errors", () => {
 			expect(served.fallbackCalls()).toBe(mode.fallbackCalls);
 		});
 
-		describe.each(UPSTREAMS)(
-			"with a %s link before the throw",
-			(_, upstream) => {
-				it.each(THROW_POINTS)(
-					"should answer the boundary's fail for a throw from the %s",
-					async (_point, build, ...init: [RequestInit?]) => {
-						await using served = mode.open(
-							build(
-								upstream(withBoundary(new Module())),
-								path("a"),
-							),
-						);
+		describe.each(UPSTREAMS)("with a %s link before the throw", (_, upstream) => {
+			it.each(THROW_POINTS)(
+				"should answer the boundary's fail for a throw from the %s",
+				async (_point, build, ...init: [RequestInit?]) => {
+					await using served = mode.open(
+						build(upstream(withBoundary(new Module())), path("a")),
+					);
 
-						await expectBoom(
-							await served.fetch(target("a"), ...init),
-						);
-					},
-				);
+					await expectBoom(await served.fetch(target("a"), ...init));
+				},
+			);
 
-				it.each(THROW_POINTS)(
-					"should answer an empty 500 for a throw from the %s without a boundary",
-					async (_point, build, ...init: [RequestInit?]) => {
-						await using served = mode.open(
-							build(upstream(new Module()), path("a")),
-						);
+			it.each(THROW_POINTS)(
+				"should answer an empty 500 for a throw from the %s without a boundary",
+				async (_point, build, ...init: [RequestInit?]) => {
+					await using served = mode.open(build(upstream(new Module()), path("a")));
 
-						await expectGuard(
-							await served.fetch(target("a"), ...init),
-						);
-						expect(errors).toHaveBeenCalledWith(THROWN);
-					},
-				);
-			},
-		);
+					await expectGuard(await served.fetch(target("a"), ...init));
+					expect(errors).toHaveBeenCalledWith(THROWN);
+				},
+			);
+		});
 
 		describe("invalid staged headers", () => {
 			const INVALID_HEADERS: [string, Build][] = [
@@ -991,10 +942,7 @@ describe("core/chain errors", () => {
 					"a header value with a line break set by the handler",
 					(module, routePath) =>
 						module.route("GET", routePath, (context) => {
-							context.response.headers.set(
-								"x-a",
-								"a\r\nset-cookie: pwn=1",
-							);
+							context.response.headers.set("x-a", "a\r\nset-cookie: pwn=1");
 
 							return ok("unreached");
 						}),
@@ -1017,9 +965,7 @@ describe("core/chain errors", () => {
 			it.each(INVALID_HEADERS)(
 				"should answer the boundary's fail for %s",
 				async (_, build) => {
-					await using served = mode.open(
-						build(withBoundary(new Module()), path("a")),
-					);
+					await using served = mode.open(build(withBoundary(new Module()), path("a")));
 
 					const result = await served.fetch(target("a"));
 
@@ -1032,9 +978,7 @@ describe("core/chain errors", () => {
 			it.each(INVALID_HEADERS)(
 				"should answer an empty 500 for %s without a boundary",
 				async (_, build) => {
-					await using served = mode.open(
-						build(new Module(), path("a")),
-					);
+					await using served = mode.open(build(new Module(), path("a")));
 
 					await expectGuard(await served.fetch(target("a")));
 					expect(errors.mock.calls[0]![0]).toBeInstanceOf(TypeError);
@@ -1054,9 +998,7 @@ describe("core/chain errors", () => {
 			});
 
 			it("should answer an empty 500 for a throw in the handshake chain without a boundary", async () => {
-				await using served = mode.open(
-					throwingHandshake(new Module(), path("a")),
-				);
+				await using served = mode.open(throwingHandshake(new Module(), path("a")));
 
 				await expectGuard(await served.fetch(target("a"), handshake));
 				expect(errors).toHaveBeenCalledWith(THROWN);
@@ -1079,9 +1021,7 @@ describe("core/chain errors", () => {
 			it.each(OUTSIDE_THE_CHAIN)(
 				"should answer an empty 500 for %s despite the boundary",
 				async (_, build) => {
-					await using served = mode.open(
-						build(withBoundary(new Module()), path("a")),
-					);
+					await using served = mode.open(build(withBoundary(new Module()), path("a")));
 
 					await expectGuard(await served.fetch(target("a")));
 				},
@@ -1167,9 +1107,7 @@ describe("core/chain errors", () => {
 					const result = await served.fetch(target("a"));
 
 					expect(result.status).toBe(200);
-					expect(result.headers.get("content-type")).toBe(
-						"text/event-stream",
-					);
+					expect(result.headers.get("content-type")).toBe("text/event-stream");
 					expect(await result.text()).toBe(
 						'data: 1\n\nevent: return\ndata: {"status":500,"success":false}\n\n',
 					);
@@ -1186,9 +1124,7 @@ describe("core/chain errors", () => {
 				async (_, build, expectAnswer, gated) => {
 					const watched = watchFinally(gated);
 
-					await using served = mode.open(
-						build(new Module(), path("a"), watched),
-					);
+					await using served = mode.open(build(new Module(), path("a"), watched));
 
 					await expectAnswer(await served.fetch(target("a")));
 
@@ -1216,9 +1152,7 @@ describe("core/chain errors", () => {
 			it.each([undefined, "suspended"] as const)(
 				"should answer an empty 500 for a reply that does not match its schema without a boundary (%s)",
 				async (async) => {
-					await using served = mode.open(
-						mismatch(new Module(), path("a"), async),
-					);
+					await using served = mode.open(mismatch(new Module(), path("a"), async));
 
 					await expectGuard(await served.fetch(target("a")));
 
@@ -1227,9 +1161,7 @@ describe("core/chain errors", () => {
 					expect(error.message).toBe(
 						`response 200 of "GET ${path("a")}" does not match its schema`,
 					);
-					expect(error.cause).toEqual([
-						{ message: "bad id", path: ["id"] },
-					]);
+					expect(error.cause).toEqual([{ message: "bad id", path: ["id"] }]);
 				},
 			);
 		});
@@ -1286,173 +1218,149 @@ describe("core/chain errors", () => {
 		});
 	});
 
-	describe.each(STAGING_MODES)(
-		"what a caught failure leaves staged ($name)",
-		(mode) => {
-			const { path, target } = mode;
-			const fromOrigin = { headers: { origin: ORIGIN } };
+	describe.each(STAGING_MODES)("what a caught failure leaves staged ($name)", (mode) => {
+		const { path, target } = mode;
+		const fromOrigin = { headers: { origin: ORIGIN } };
 
-			it.each(STAGED_THROWS)(
-				"should drop the representation headers and cookies staged by %s",
-				async (name, build) => {
-					await using served = mode.open(
-						build(new Module(), path("a")),
-					);
+		it.each(STAGED_THROWS)(
+			"should drop the representation headers and cookies staged by %s",
+			async (name, build) => {
+				await using served = mode.open(build(new Module(), path("a")));
 
-					await expectCleanBoom(
-						await served.fetch(target("a"), fromOrigin),
-						name.includes("cors"),
-					);
-				},
+				await expectCleanBoom(
+					await served.fetch(target("a"), fromOrigin),
+					name.includes("cors"),
+				);
+			},
+		);
+
+		it("should keep the headers and cookies staged before a reply that replaces a settled next", async () => {
+			await using served = mode.open(
+				new Module()
+					.middleware(async (_, next) => {
+						await next();
+
+						return ok("replaced");
+					})
+					.route("GET", path("a"), (context) => {
+						stageRepresentation(context);
+
+						return ok("route");
+					}),
 			);
 
-			it("should keep the headers and cookies staged before a reply that replaces a settled next", async () => {
-				await using served = mode.open(
-					new Module()
-						.middleware(async (_, next) => {
-							await next();
+			const result = await served.fetch(target("a"));
 
-							return ok("replaced");
-						})
-						.route("GET", path("a"), (context) => {
-							stageRepresentation(context);
+			expect(await result.text()).toBe("replaced");
+			expect(result.headers.get("content-type")).toBe("text/csv");
+			expect(result.headers.get("etag")).toBe('"v1"');
+			expect(result.headers.get("set-cookie")).toStartWith("session=token");
+		});
 
-							return ok("route");
-						}),
-				);
+		it("should keep the cookies staged before the next of a boundary that catches", async () => {
+			await using served = mode.open(
+				withBoundary(
+					new Module().middleware((context, next) => {
+						context.response.cookies.set("refresh", "rotated");
 
-				const result = await served.fetch(target("a"));
-
-				expect(await result.text()).toBe("replaced");
-				expect(result.headers.get("content-type")).toBe("text/csv");
-				expect(result.headers.get("etag")).toBe('"v1"');
-				expect(result.headers.get("set-cookie")).toStartWith(
-					"session=token",
-				);
-			});
-
-			it("should keep the cookies staged before the next of a boundary that catches", async () => {
-				await using served = mode.open(
-					withBoundary(
-						new Module().middleware((context, next) => {
-							context.response.cookies.set("refresh", "rotated");
-
-							return next();
-						}),
-					).route("GET", path("a"), (context) => {
-						context.response.headers.set("etag", '"v1"');
-
-						throw THROWN;
+						return next();
 					}),
-				);
+				).route("GET", path("a"), (context) => {
+					context.response.headers.set("etag", '"v1"');
 
-				const result = await served.fetch(target("a"));
-
-				expect(result.status).toBe(500);
-				expect(await result.text()).toBe("boom");
-				expect(result.headers.getSetCookie()).toEqual([
-					"refresh=rotated; Path=/; SameSite=Lax",
-				]);
-				expect(result.headers.get("etag")).toBeNull();
-			});
-
-			it("should keep the cookies a failed downstream adds to a cookie map staged before its next", async () => {
-				await using served = mode.open(
-					withBoundary(
-						new Module().middleware((context, next) => {
-							context.response.cookies.set("refresh", "rotated");
-
-							return next();
-						}),
-					).route("GET", path("a"), (context) => {
-						context.response.cookies.set("session", "token");
-
-						throw THROWN;
-					}),
-				);
-
-				const result = await served.fetch(target("a"));
-
-				expect(result.status).toBe(500);
-				expect(result.headers.getSetCookie()).toEqual([
-					"refresh=rotated; Path=/; SameSite=Lax",
-					"session=token; Path=/; SameSite=Lax",
-				]);
-			});
-
-			it("should answer a timeout without what the abandoned downstream staged", async () => {
-				const gate = Promise.withResolvers<void>();
-
-				await using served = mode.open(
-					new Module()
-						.middleware(async (_, next) =>
-							Promise.race([next(), timeout()]),
-						)
-						.route("GET", path("a"), async (context) => {
-							stageRepresentation(context);
-							await gate.promise;
-
-							return ok("late");
-						}),
-				);
-
-				const result = await served.fetch(target("a"));
-
-				gate.resolve();
-
-				expect(result.status).toBe(504);
-				expect(await result.text()).toBe("timeout");
-				expect(result.headers.get("content-type")).not.toBe("text/csv");
-				expect(result.headers.get("etag")).toBeNull();
-				expect(result.headers.get("set-cookie")).toBeNull();
-				expect(result.headers.get("x-trace")).toBe("t1");
-			});
-
-			it.each([undefined, "suspended"] as const)(
-				"should not send a reply rejected by its schema through a middleware that swallows the error (%s)",
-				async (async) => {
-					const swallow = (async (_, next) => {
-						try {
-							return await next();
-						} catch {
-							return undefined;
-						}
-					}) as Parameters<AnyModule["middleware"]>[0];
-
-					await using served = mode.open(
-						new Module()
-							.middleware(swallow)
-							.route(
-								"GET",
-								path("a"),
-								() => ok({ name: "a", passwordHash: "secret" }),
-								{
-									validator: {
-										response: {
-											200: schema({
-												async,
-												check: () => false,
-											}),
-										},
-									},
-								},
-							),
-					);
-
-					const result = await served.fetch(target("a"));
-
-					expect(result.status).toBe(204);
-					expect(await result.text()).toBe("");
-				},
+					throw THROWN;
+				}),
 			);
-		},
-	);
+
+			const result = await served.fetch(target("a"));
+
+			expect(result.status).toBe(500);
+			expect(await result.text()).toBe("boom");
+			expect(result.headers.getSetCookie()).toEqual([
+				"refresh=rotated; Path=/; SameSite=Lax",
+			]);
+			expect(result.headers.get("etag")).toBeNull();
+		});
+
+		it("should keep the cookies a failed downstream adds to a cookie map staged before its next", async () => {
+			await using served = mode.open(
+				withBoundary(
+					new Module().middleware((context, next) => {
+						context.response.cookies.set("refresh", "rotated");
+
+						return next();
+					}),
+				).route("GET", path("a"), (context) => {
+					context.response.cookies.set("session", "token");
+
+					throw THROWN;
+				}),
+			);
+
+			const result = await served.fetch(target("a"));
+
+			expect(result.status).toBe(500);
+			expect(result.headers.getSetCookie()).toEqual([
+				"refresh=rotated; Path=/; SameSite=Lax",
+				"session=token; Path=/; SameSite=Lax",
+			]);
+		});
+
+		it("should answer a timeout without what the abandoned downstream staged", async () => {
+			const gate = Promise.withResolvers<void>();
+
+			await using served = mode.open(
+				new Module()
+					.middleware(async (_, next) => Promise.race([next(), timeout()]))
+					.route("GET", path("a"), async (context) => {
+						stageRepresentation(context);
+						await gate.promise;
+
+						return ok("late");
+					}),
+			);
+
+			const result = await served.fetch(target("a"));
+
+			gate.resolve();
+
+			expect(result.status).toBe(504);
+			expect(await result.text()).toBe("timeout");
+			expect(result.headers.get("content-type")).not.toBe("text/csv");
+			expect(result.headers.get("etag")).toBeNull();
+			expect(result.headers.get("set-cookie")).toBeNull();
+			expect(result.headers.get("x-trace")).toBe("t1");
+		});
+
+		it.each([undefined, "suspended"] as const)(
+			"should not send a reply rejected by its schema through a middleware that swallows the error (%s)",
+			async (async) => {
+				const swallow = (async (_, next) => {
+					try {
+						return await next();
+					} catch {
+						return undefined;
+					}
+				}) as Parameters<AnyModule["middleware"]>[0];
+
+				await using served = mode.open(
+					new Module()
+						.middleware(swallow)
+						.route("GET", path("a"), () => ok({ name: "a", passwordHash: "secret" }), {
+							validator: { response: { 200: schema({ async, check: () => false }) } },
+						}),
+				);
+
+				const result = await served.fetch(target("a"));
+
+				expect(result.status).toBe(204);
+				expect(await result.text()).toBe("");
+			},
+		);
+	});
 
 	describe("live content a failure discards", () => {
-		const LIVE: [
-			string,
-			(state: ReturnType<typeof observed>) => unknown,
-		][] = [
+		const LIVE: [string, (state: ReturnType<typeof observed>) => unknown][] = [
 			["a stream", (state) => state.stream],
 			["a Response body", (state) => new Response(state.stream)],
 			[
@@ -1496,61 +1404,53 @@ describe("core/chain errors", () => {
 			},
 		);
 
-		it.each(LIVE)(
-			"should cancel %s that arrives after a timeout",
-			async (_, content) => {
-				const state = observed();
-				const gate = Promise.withResolvers<void>();
-				const result = await new Cudenix(
-					new Module()
-						.middleware(async (_context, next) =>
-							Promise.race([next(), timeout()]),
-						)
-						.route("GET", "/a", async () => {
-							await gate.promise;
+		it.each(LIVE)("should cancel %s that arrives after a timeout", async (_, content) => {
+			const state = observed();
+			const gate = Promise.withResolvers<void>();
+			const result = await new Cudenix(
+				new Module()
+					.middleware(async (_context, next) => Promise.race([next(), timeout()]))
+					.route("GET", "/a", async () => {
+						await gate.promise;
 
-							return ok(content(state) as string);
-						}),
-				).fetch(new Request("http://localhost/a"));
+						return ok(content(state) as string);
+					}),
+			).fetch(new Request("http://localhost/a"));
 
-				gate.resolve();
+			gate.resolve();
 
-				for (let i = 0; i < 10; i++) {
-					await tick();
-				}
+			for (let i = 0; i < 10; i++) {
+				await tick();
+			}
 
-				expect(result.status).toBe(504);
-				expect(await result.text()).toBe("timeout");
-				expect(state.cancelled).toBe(1);
-			},
-		);
+			expect(result.status).toBe(504);
+			expect(await result.text()).toBe("timeout");
+			expect(state.cancelled).toBe(1);
+		});
 
-		it.each(LATE_STREAMS)(
-			"should cancel the stream %s after a timeout",
-			async (_, build) => {
-				const state = observed();
-				const gate = Promise.withResolvers<void>();
-				const result = await new Cudenix(
-					build(
-						new Module().middleware(async (_context, next) =>
-							Promise.race([next(), timeout()]),
-						),
-						state.stream,
-						gate.promise,
+		it.each(LATE_STREAMS)("should cancel the stream %s after a timeout", async (_, build) => {
+			const state = observed();
+			const gate = Promise.withResolvers<void>();
+			const result = await new Cudenix(
+				build(
+					new Module().middleware(async (_context, next) =>
+						Promise.race([next(), timeout()]),
 					),
-				).fetch(new Request("http://localhost/a"));
+					state.stream,
+					gate.promise,
+				),
+			).fetch(new Request("http://localhost/a"));
 
-				gate.resolve();
+			gate.resolve();
 
-				for (let i = 0; i < 10; i++) {
-					await tick();
-				}
+			for (let i = 0; i < 10; i++) {
+				await tick();
+			}
 
-				expect(result.status).toBe(504);
-				expect(await result.text()).toBe("timeout");
-				expect(state.cancelled).toBe(1);
-			},
-		);
+			expect(result.status).toBe(504);
+			expect(await result.text()).toBe("timeout");
+			expect(state.cancelled).toBe(1);
+		});
 
 		it("should answer the stream a boundary returns from a downstream that threw after staging it", async () => {
 			let cancelled = 0;
@@ -1601,15 +1501,9 @@ describe("core/chain errors", () => {
 					.middleware(async (context, next) => {
 						await next();
 
-						const original = (
-							context.response.content as Reply<Response>
-						).content;
+						const original = (context.response.content as Reply<Response>).content;
 
-						return ok(
-							new Response(original.body, {
-								headers: { "x-wrapped": "1" },
-							}),
-						);
+						return ok(new Response(original.body, { headers: { "x-wrapped": "1" } }));
 					})
 					.route("GET", "/a", () => ok(new Response(body))),
 			).fetch(new Request("http://localhost/a"));
@@ -1662,16 +1556,12 @@ describe("core/chain errors", () => {
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]
 			>().toEqualTypeOf<
-				| Reply<"a">
-				| Reply<"boom", 500, false>
-				| Reply<"missing", 404, false>
+				Reply<"a"> | Reply<"boom", 500, false> | Reply<"missing", 404, false>
 			>();
 		});
 
 		it("should leave the boundary's fails out of a route declared before it", () => {
-			const module = new Module()
-				.route("GET", "/a", () => ok("a"))
-				.use(domainBoundary());
+			const module = new Module().route("GET", "/a", () => ok("a")).use(domainBoundary());
 
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]
@@ -1681,38 +1571,24 @@ describe("core/chain errors", () => {
 });
 
 const fetchApp = (module: AnyModule, init?: RequestInit): Promise<Response> =>
-	Promise.resolve(
-		new Cudenix(module).fetch(new Request("http://localhost/a", init)),
-	);
+	Promise.resolve(new Cudenix(module).fetch(new Request("http://localhost/a", init)));
 
-const attemptReply = (
-	attempt: number,
-	context: { response: { cookies: Bun.CookieMap } },
-) => {
+const attemptReply = (attempt: number, context: { response: { cookies: Bun.CookieMap } }) => {
 	context.response.cookies.set(`attempt${attempt}`, "1");
 
-	return attempt === 1
-		? fail("conflict", { status: 409 })
-		: ok(`committed ${attempt}`);
+	return attempt === 1 ? fail("conflict", { status: 409 }) : ok(`committed ${attempt}`);
 };
 
-const retried = (
-	build: (module: AnyModule, attempt: () => number) => AnyModule,
-) => {
+const retried = (build: (module: AnyModule, attempt: () => number) => AnyModule) => {
 	let attempts = 0;
 	const module = new Module().middleware(async (context, next) => {
 		const first = await next();
-		const staged = context.response.content as
-			| Reply<unknown, number, boolean>
-			| undefined;
+		const staged = context.response.content as Reply<unknown, number, boolean> | undefined;
 
 		return staged?.status === 409 ? next() : first;
 	});
 
-	return {
-		attempts: () => attempts,
-		module: build(module, () => ++attempts),
-	};
+	return { attempts: () => attempts, module: build(module, () => ++attempts) };
 };
 
 const deferredTimeout = (gate: Promise<void>) => async () => {
@@ -1787,24 +1663,15 @@ describe("core/chain failure semantics", () => {
 								"content-type",
 								"application/problem+json",
 							);
-							context.response.headers.set(
-								"cache-control",
-								"no-store",
-							);
+							context.response.headers.set("cache-control", "no-store");
 							context.response.headers.set("x-error", "1");
 							context.response.cookies.delete("sid");
 
-							return fail(
-								{ title: "Not Found" },
-								{ status: 404 },
-							);
+							return fail({ title: "Not Found" }, { status: 404 });
 						}
 					})
 					.route("GET", "/a", (context) => {
-						context.response.headers.set(
-							"cache-control",
-							"max-age=60",
-						);
+						context.response.headers.set("cache-control", "max-age=60");
 						context.response.cookies.set("half", "written");
 
 						return handler();
@@ -1813,9 +1680,7 @@ describe("core/chain failure semantics", () => {
 			);
 
 			expect(result.status).toBe(404);
-			expect(result.headers.get("content-type")).toBe(
-				"application/json;charset=utf-8",
-			);
+			expect(result.headers.get("content-type")).toBe("application/json;charset=utf-8");
 			expect(result.headers.get("cache-control")).toBeNull();
 			expect(result.headers.get("x-error")).toBe("1");
 			expect(result.headers.getSetCookie()).toEqual([]);
@@ -1853,10 +1718,7 @@ describe("core/chain failure semantics", () => {
 								"content-type",
 								"application/problem+json",
 							);
-							context.response.headers.set(
-								"cache-control",
-								"no-store",
-							);
+							context.response.headers.set("cache-control", "no-store");
 							context.response.cookies.delete("sid");
 						}
 
@@ -1872,9 +1734,7 @@ describe("core/chain failure semantics", () => {
 			);
 
 			expect(result.status).toBe(500);
-			expect(result.headers.get("content-type")).toBe(
-				"application/problem+json",
-			);
+			expect(result.headers.get("content-type")).toBe("application/problem+json");
 			expect(result.headers.get("cache-control")).toBe("no-store");
 			expect(result.headers.getSetCookie()).toEqual([
 				"sid=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax",
@@ -1931,9 +1791,7 @@ describe("core/chain failure semantics", () => {
 		[
 			"a sync handler",
 			(module: AnyModule, attempt: () => number) =>
-				module.route("GET", "/a", (context) =>
-					attemptReply(attempt(), context),
-				),
+				module.route("GET", "/a", (context) => attemptReply(attempt(), context)),
 		],
 		[
 			"an async handler",
@@ -1953,24 +1811,17 @@ describe("core/chain failure semantics", () => {
 
 						return { user: "u" };
 					})
-					.route("GET", "/a", (context) =>
-						attemptReply(attempt(), context),
-					),
+					.route("GET", "/a", (context) => attemptReply(attempt(), context)),
 		],
-	] as const)(
-		"should answer the last attempt of a second next with %s",
-		async (_, build) => {
-			const { attempts, module } = retried(build);
-			const result = await fetchApp(module);
+	] as const)("should answer the last attempt of a second next with %s", async (_, build) => {
+		const { attempts, module } = retried(build);
+		const result = await fetchApp(module);
 
-			expect(result.status).toBe(200);
-			expect(await result.text()).toBe("committed 2");
-			expect(result.headers.getSetCookie()).toEqual([
-				"attempt2=1; Path=/; SameSite=Lax",
-			]);
-			expect(attempts()).toBe(2);
-		},
-	);
+		expect(result.status).toBe(200);
+		expect(await result.text()).toBe("committed 2");
+		expect(result.headers.getSetCookie()).toEqual(["attempt2=1; Path=/; SameSite=Lax"]);
+		expect(attempts()).toBe(2);
+	});
 
 	it.each([
 		["a route body validator", false, undefined],
@@ -1982,9 +1833,7 @@ describe("core/chain failure semantics", () => {
 			const body = schema<{ n: number }>({ async });
 			const { attempts, module } = retried((built, attempt) =>
 				(shared
-					? (built.validator({
-							request: { body: schema({ async }) },
-						}) as AnyModule)
+					? (built.validator({ request: { body: schema({ async }) } }) as AnyModule)
 					: built
 				).route(
 					"POST",
@@ -1992,9 +1841,7 @@ describe("core/chain failure semantics", () => {
 					(context) =>
 						attempt() === 1
 							? fail("conflict", { status: 409 })
-							: ok(
-									`committed ${(context.request.body as { n: number }).n}`,
-								),
+							: ok(`committed ${(context.request.body as { n: number }).n}`),
 					{ validator: { request: { body } } },
 				),
 			);
@@ -2018,15 +1865,12 @@ describe("core/chain failure semantics", () => {
 		"should validate the router params again on a second next with %s",
 		async (_, shared) => {
 			const params = schema<{ id: number }, { id: string }>({
-				check: (value) =>
-					typeof (value as { id: unknown }).id === "string",
+				check: (value) => typeof (value as { id: unknown }).id === "string",
 				map: ({ id }) => ({ id: id.length }),
 			});
 			const { attempts, module } = retried((built, attempt) =>
 				(shared
-					? (built.validator({
-							request: { params: schema() },
-						}) as AnyModule)
+					? (built.validator({ request: { params: schema() } }) as AnyModule)
 					: built
 				).route(
 					"GET",
@@ -2034,9 +1878,7 @@ describe("core/chain failure semantics", () => {
 					(context) =>
 						attempt() === 1
 							? fail("conflict", { status: 409 })
-							: ok(
-									`committed ${(context.request.params as { id: number }).id}`,
-								),
+							: ok(`committed ${(context.request.params as { id: number }).id}`),
 					{ validator: { request: { params } } },
 				),
 			);
@@ -2054,10 +1896,7 @@ describe("core/chain failure semantics", () => {
 			built.route("GET", "/a", (context) => {
 				const current = attempt();
 
-				context.response.headers.append(
-					"server-timing",
-					`db;dur=${current}`,
-				);
+				context.response.headers.append("server-timing", `db;dur=${current}`);
 				context.response.headers.set("x-attempt", String(current));
 
 				if (current === 1) {
@@ -2105,16 +1944,12 @@ describe("core/chain failure semantics", () => {
 				.route("GET", "/a", (context) => {
 					context.response.headers.append("vary", "accept-language");
 
-					return ++attempts === 1
-						? fail("conflict", { status: 409 })
-						: ok("committed 2");
+					return ++attempts === 1 ? fail("conflict", { status: 409 }) : ok("committed 2");
 				}),
 		);
 
 		expect(result.status).toBe(200);
-		expect(result.headers.get("vary")).toBe(
-			"Origin, accept-language, accept-language",
-		);
+		expect(result.headers.get("vary")).toBe("Origin, accept-language, accept-language");
 		expect(result.headers.get("x-retried")).toBeNull();
 	});
 
@@ -2188,10 +2023,7 @@ describe("core/chain failure semantics", () => {
 						new Module()
 							.middleware(cors({ origin: "http://app.test" }))
 							.middleware((context, next) => {
-								context.response.headers.set(
-									"x-request-id",
-									"r1",
-								);
+								context.response.headers.set("x-request-id", "r1");
 								context.response.cookies.set("sid", "1");
 
 								return next();
@@ -2202,9 +2034,7 @@ describe("core/chain failure semantics", () => {
 
 				expect(result.status).toBe(500);
 				expect(await result.text()).toBe("");
-				expect(result.headers.get("access-control-allow-origin")).toBe(
-					"http://app.test",
-				);
+				expect(result.headers.get("access-control-allow-origin")).toBe("http://app.test");
 				expect(result.headers.get("vary")).toBe("Origin");
 				expect(result.headers.get("x-request-id")).toBe("r1");
 				expect(result.headers.get("content-type")).toBeNull();
@@ -2221,15 +2051,13 @@ describe("core/chain failure semantics", () => {
 		[
 			"a GET reply that cannot be serialized from a sync chain",
 			"GET",
-			(module: AnyModule) =>
-				module.route("GET", "/a", () => ok(cyclic as never)),
+			(module: AnyModule) => module.route("GET", "/a", () => ok(cyclic as never)),
 			{},
 		],
 		[
 			"a HEAD reply that cannot be serialized from a sync chain",
 			"HEAD",
-			(module: AnyModule) =>
-				module.route("GET", "/a", () => ok(cyclic as never)),
+			(module: AnyModule) => module.route("GET", "/a", () => ok(cyclic as never)),
 			{},
 		],
 		[
@@ -2247,9 +2075,7 @@ describe("core/chain failure semantics", () => {
 			"a handshake reply that cannot be serialized from a sync chain",
 			"GET",
 			(module: AnyModule) =>
-				module
-					.middleware(() => fail(cyclic as never, { status: 401 }))
-					.ws("/a", {}),
+				module.middleware(() => fail(cyclic as never, { status: 401 })).ws("/a", {}),
 			HANDSHAKE,
 		],
 		[
@@ -2272,21 +2098,12 @@ describe("core/chain failure semantics", () => {
 
 			try {
 				const result = await fetchApp(
-					build(
-						new Module().middleware(
-							cors({ origin: "http://app.test" }),
-						),
-					),
-					{
-						headers: { ...handshake, origin: "http://app.test" },
-						method,
-					},
+					build(new Module().middleware(cors({ origin: "http://app.test" }))),
+					{ headers: { ...handshake, origin: "http://app.test" }, method },
 				);
 
 				expect(result.status).toBe(500);
-				expect(result.headers.get("access-control-allow-origin")).toBe(
-					"http://app.test",
-				);
+				expect(result.headers.get("access-control-allow-origin")).toBe("http://app.test");
 				expect(logged).toHaveBeenCalledTimes(1);
 			} finally {
 				logged.mockRestore();
@@ -2302,8 +2119,7 @@ describe("core/chain failure semantics", () => {
 		],
 		[
 			"a Response body from a sync handler",
-			(state: ReturnType<typeof observed>): unknown =>
-				new Response(state.stream),
+			(state: ReturnType<typeof observed>): unknown => new Response(state.stream),
 			false,
 		],
 		[
@@ -2401,21 +2217,15 @@ describe("core/chain failure semantics", () => {
 	});
 
 	it.each([
-		[
-			"a stream",
-			(state: ReturnType<typeof observed>): unknown => state.stream,
-		],
+		["a stream", (state: ReturnType<typeof observed>): unknown => state.stream],
 		[
 			"a Response body",
-			(state: ReturnType<typeof observed>): unknown =>
-				new Response(state.stream),
+			(state: ReturnType<typeof observed>): unknown => new Response(state.stream),
 		],
 	] as const)(
 		"should cancel %s staged before a throw no boundary catches",
 		async (_, content) => {
-			const spy = spyOn(console, "error").mockImplementation(
-				() => undefined,
-			);
+			const spy = spyOn(console, "error").mockImplementation(() => undefined);
 
 			try {
 				const state = observed();
@@ -2507,9 +2317,7 @@ describe("core/chain failure semantics", () => {
 			loop.self = loop;
 
 			const result = await fetchApp(
-				withBoundary(new Module(), caught).route("GET", "/a", () =>
-					ok(loop),
-				),
+				withBoundary(new Module(), caught).route("GET", "/a", () => ok(loop)),
 			);
 
 			expect(result.status).toBe(500);

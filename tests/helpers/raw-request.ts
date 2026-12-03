@@ -13,10 +13,7 @@ export const HANDSHAKE: Readonly<Record<string, string>> = {
 
 const parseRaw = (chunk: Buffer): RawResponse => {
 	const end = chunk.indexOf("\r\n\r\n");
-	const [statusLine = "", ...lines] = chunk
-		.subarray(0, end)
-		.toString()
-		.split("\r\n");
+	const [statusLine = "", ...lines] = chunk.subarray(0, end).toString().split("\r\n");
 	const headers = new Headers();
 
 	for (const line of lines) {
@@ -27,17 +24,13 @@ const parseRaw = (chunk: Buffer): RawResponse => {
 
 	// "HTTP/1.1 " is 9 characters
 	const status = Number(statusLine.slice(9, 12));
-	const length =
-		status === 101 ? 0 : Number(headers.get("content-length") ?? 0);
+	const length = status === 101 ? 0 : Number(headers.get("content-length") ?? 0);
 	const body = chunk.subarray(end + 4, end + 4 + length);
 
 	return { body: new Uint8Array(body), headers, status };
 };
 
-export const rawExchange = async (
-	port: number,
-	request: string,
-): Promise<RawResponse> => {
+export const rawExchange = async (port: number, request: string): Promise<RawResponse> => {
 	const { promise, reject, resolve } = Promise.withResolvers<RawResponse>();
 
 	await Bun.connect({

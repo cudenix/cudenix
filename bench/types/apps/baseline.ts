@@ -44,23 +44,16 @@ const users = new Module({ prefix: "/users" })
 			: ok({ id: request.params.id, name: "a" }),
 	)
 	.route("POST", "/", ({ request }) => ok(request.body, { status: 201 }), {
-		validator: {
-			request: { body: schema<{ age: number; name: string }>() },
-		},
+		validator: { request: { body: schema<{ age: number; name: string }>() } },
 	})
-	.route(
-		"PATCH",
-		"/:id",
-		({ request }) => ok({ ...request.body, id: request.params.id }),
-		{
-			validator: {
-				request: {
-					body: schema<{ name?: string }>(),
-					query: schema<{ dry?: boolean }, { dry?: string }>(),
-				},
+	.route("PATCH", "/:id", ({ request }) => ok({ ...request.body, id: request.params.id }), {
+		validator: {
+			request: {
+				body: schema<{ name?: string }>(),
+				query: schema<{ dry?: boolean }, { dry?: string }>(),
 			},
 		},
-	)
+	})
 	.route("DELETE", "/:id", () => ok(undefined, { status: 204 }))
 	.group(
 		(posts) =>
@@ -69,14 +62,9 @@ const users = new Module({ prefix: "/users" })
 					ok([{ author: store.user.id, user: request.params.id }]),
 				)
 				.route("GET", "/:postId", ({ request }) =>
-					ok({
-						post: request.params.postId,
-						user: request.params.id,
-					}),
+					ok({ post: request.params.postId, user: request.params.id }),
 				)
-				.route("GET", "/files/...path", ({ request }) =>
-					ok(request.params.path),
-				),
+				.route("GET", "/files/...path", ({ request }) => ok(request.params.path)),
 		{ prefix: "/:id/posts" },
 	);
 

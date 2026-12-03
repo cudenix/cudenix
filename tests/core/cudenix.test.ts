@@ -12,16 +12,12 @@ import { socketPath } from "../helpers/socket-path";
 
 const FAKE_SERVER = { id: "fake" } as unknown as Bun.Server<unknown>;
 
-const GROUP_ERROR =
-	'group "/admin" callback must return the module it receives';
+const GROUP_ERROR = 'group "/admin" callback must return the module it receives';
 
 const ROOT_EXTENDED =
 	"the module passed to new Cudenix was extended afterwards: pass the value its last call returned";
 
-const serverProbe = (): {
-	module: AnyModule;
-	seen: (Bun.Server<unknown> | undefined)[];
-} => {
+const serverProbe = (): { module: AnyModule; seen: (Bun.Server<unknown> | undefined)[] } => {
 	const seen: (Bun.Server<unknown> | undefined)[] = [];
 
 	return {
@@ -35,9 +31,7 @@ const serverProbe = (): {
 };
 
 const foreignGroup = (): AnyModule =>
-	new Module().group(() => new Module().route("GET", "/x", ok("x")), {
-		prefix: "/admin",
-	});
+	new Module().group(() => new Module().route("GET", "/x", ok("x")), { prefix: "/admin" });
 
 describe("core/cudenix", () => {
 	describe("late declarations", () => {
@@ -49,9 +43,7 @@ describe("core/cudenix", () => {
 
 			new Cudenix(module).compile();
 
-			expect(() => module.route("GET", "/b", () => ok("b"))).toThrow(
-				LATE,
-			);
+			expect(() => module.route("GET", "/b", () => ok("b"))).toThrow(LATE);
 		});
 
 		it("should throw when a route is declared after the first fetch", async () => {
@@ -59,9 +51,7 @@ describe("core/cudenix", () => {
 			const result = await new Cudenix(module).fetch(request("/a"));
 
 			expect(await result.text()).toBe("a");
-			expect(() => module.route("GET", "/b", () => ok("b"))).toThrow(
-				LATE,
-			);
+			expect(() => module.route("GET", "/b", () => ok("b"))).toThrow(LATE);
 		});
 
 		it("should throw on the first fetch and on listen() when the module passed to new Cudenix was extended afterwards", () => {
@@ -71,22 +61,15 @@ describe("core/cudenix", () => {
 			module.route("GET", "/extra", () => ok("extra"));
 
 			expect(() => app.fetch(request("/extra"))).toThrow(ROOT_EXTENDED);
-			expect(() =>
-				app.listen({ hostname: "127.0.0.1", port: 0 }),
-			).toThrow(ROOT_EXTENDED);
+			expect(() => app.listen({ hostname: "127.0.0.1", port: 0 })).toThrow(ROOT_EXTENDED);
 		});
 
 		it("should throw when a route is declared after listen()", async () => {
 			const module = new Module().route("GET", "/a", () => ok("a"));
-			const server = new Cudenix(module).listen({
-				hostname: "127.0.0.1",
-				port: 0,
-			});
+			const server = new Cudenix(module).listen({ hostname: "127.0.0.1", port: 0 });
 
 			try {
-				expect(() =>
-					module.route("GET", "/late", () => ok("late")),
-				).toThrow(LATE);
+				expect(() => module.route("GET", "/late", () => ok("late"))).toThrow(LATE);
 			} finally {
 				await server.stop(true);
 			}
@@ -98,27 +81,21 @@ describe("core/cudenix", () => {
 			new Cudenix(new Module({ prefix: "/v1" }).use(child)).compile();
 
 			expect(() => child.route("GET", "/b", () => ok("b"))).toThrow(LATE);
-			expect(() => child.middleware((_context, next) => next())).toThrow(
-				LATE,
-			);
+			expect(() => child.middleware((_context, next) => next())).toThrow(LATE);
 		});
 
 		it("should keep a module open when compile() throws", () => {
 			const module = new Module().use(foreignGroup());
 
 			expect(() => new Cudenix(module).compile()).toThrow(GROUP_ERROR);
-			expect(() =>
-				module.route("GET", "/b", () => ok("b")),
-			).not.toThrow();
+			expect(() => module.route("GET", "/b", () => ok("b"))).not.toThrow();
 		});
 
 		it("should serve a compiled module reused in another app without additions", async () => {
 			const child = new Module().route("GET", "/a", () => ok("a"));
 			const module = new Module().use(child).route("GET", "/b", ok("b"));
 			const first = new Cudenix(module).compile();
-			const second = new Cudenix(
-				new Module({ prefix: "/v2" }).use(module),
-			);
+			const second = new Cudenix(new Module({ prefix: "/v2" }).use(module));
 
 			for (const [app, path, body] of [
 				[first, "/a", "a"],
@@ -146,9 +123,7 @@ describe("core/cudenix", () => {
 		});
 
 		it("should leave the app uncompiled when compile throws, and throw the same again", () => {
-			const app = new Cudenix(
-				new Module().route("GET", "/a", ok("v1")).use(foreignGroup()),
-			);
+			const app = new Cudenix(new Module().route("GET", "/a", ok("v1")).use(foreignGroup()));
 
 			expect(() => app.compile()).toThrow(GROUP_ERROR);
 
@@ -204,34 +179,23 @@ describe("core/cudenix", () => {
 		it("should throw the route syntax errors from the lazy compile of the first fetch", () => {
 			for (const [path, message] of [
 				["/files/*", 'route path "/files/*" uses "*"'],
-				[
-					String.raw`/a\b`,
-					String.raw`route path "/a\b" cannot contain a backslash`,
-				],
+				[String.raw`/a\b`, String.raw`route path "/a\b" cannot contain a backslash`],
 				["/x/:id.json", 'has an invalid param name "id.json"'],
 			] as const) {
-				const app = new Cudenix(
-					new Module().route("GET", path as "/x", ok("v1")),
-				);
+				const app = new Cudenix(new Module().route("GET", path as "/x", ok("v1")));
 
 				expect(() => app.fetch(request("/x"))).toThrow(message);
 			}
 		});
 
 		it("should rethrow a configuration error from the lazy compile on every fetch, without the guard", () => {
-			const consoleError = spyOn(console, "error").mockReturnValue(
-				undefined,
-			);
+			const consoleError = spyOn(console, "error").mockReturnValue(undefined);
 
 			try {
 				const app = new Cudenix(foreignGroup());
 
-				expect(() => app.fetch(request("/admin/x"))).toThrow(
-					GROUP_ERROR,
-				);
-				expect(() => app.fetch(request("/admin/x"))).toThrow(
-					GROUP_ERROR,
-				);
+				expect(() => app.fetch(request("/admin/x"))).toThrow(GROUP_ERROR);
+				expect(() => app.fetch(request("/admin/x"))).toThrow(GROUP_ERROR);
 				expect(consoleError).not.toHaveBeenCalled();
 			} finally {
 				consoleError.mockRestore();
@@ -239,22 +203,14 @@ describe("core/cudenix", () => {
 		});
 
 		it("should answer a configuration error from the lazy compile with an empty 500 when a server hands the request", async () => {
-			const consoleError = spyOn(console, "error").mockReturnValue(
-				undefined,
-			);
+			const consoleError = spyOn(console, "error").mockReturnValue(undefined);
 			const unix = socketPath();
 			const app = new Cudenix(foreignGroup());
-			const server = Bun.serve({
-				development: true,
-				fetch: app.fetch,
-				unix,
-			});
+			const server = Bun.serve({ development: true, fetch: app.fetch, unix });
 
 			try {
 				for (let i = 0; i < 2; i++) {
-					const result = await fetch("http://localhost/admin/x", {
-						unix,
-					});
+					const result = await fetch("http://localhost/admin/x", { unix });
 
 					expect(result.status).toBe(500);
 					expect(result.headers.get("content-type")).toBeNull();
@@ -262,12 +218,8 @@ describe("core/cudenix", () => {
 				}
 
 				expect(consoleError).toHaveBeenCalledTimes(2);
-				expect(String(consoleError.mock.calls[0]![0])).toContain(
-					GROUP_ERROR,
-				);
-				expect(() => app.fetch(request("/admin/x"))).toThrow(
-					GROUP_ERROR,
-				);
+				expect(String(consoleError.mock.calls[0]![0])).toContain(GROUP_ERROR);
+				expect(() => app.fetch(request("/admin/x"))).toThrow(GROUP_ERROR);
 			} finally {
 				consoleError.mockRestore();
 
@@ -277,9 +229,7 @@ describe("core/cudenix", () => {
 		});
 
 		it("should work detached from the instance", async () => {
-			const { fetch } = new Cudenix(
-				new Module().route("GET", "/a", ok("v1")),
-			);
+			const { fetch } = new Cudenix(new Module().route("GET", "/a", ok("v1")));
 
 			const result = await fetch(request("/a"));
 
@@ -318,11 +268,7 @@ describe("core/cudenix", () => {
 			const { module, seen } = serverProbe();
 			const app = new Cudenix(module);
 
-			using server = Bun.serve({
-				fetch: app.fetch,
-				hostname: "127.0.0.1",
-				port: 0,
-			});
+			using server = Bun.serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
 
 			const result = await fetch(`http://127.0.0.1:${server.port}/a`);
 
@@ -349,24 +295,15 @@ describe("core/cudenix", () => {
 		});
 
 		it("should default development to false", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", ok("v1")));
 
 			expect(server.app.server!.development).toBe(false);
 		});
 
 		it("should let options override a serve default", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", ok("v1")),
-				{
-					listen: {
-						development: true,
-						hostname: "127.0.0.1",
-						port: 0,
-					},
-				},
-			);
+			await using server = serveApp(new Module().route("GET", "/a", ok("v1")), {
+				listen: { development: true, hostname: "127.0.0.1", port: 0 },
+			});
 
 			expect(server.app.server!.development).toBe(true);
 		});
@@ -374,9 +311,7 @@ describe("core/cudenix", () => {
 		it("should leave no process listener behind", async () => {
 			const before = process.listenerCount("beforeExit");
 
-			await using server = serveApp(
-				new Module().route("GET", "/a", ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", ok("v1")));
 
 			expect(server.app.server).toBeDefined();
 			expect(process.listenerCount("beforeExit")).toBe(before);
@@ -389,15 +324,9 @@ describe("core/cudenix", () => {
 				new Module()
 					.middleware(async (_, next) => next())
 					.validator({
-						request: {
-							query: schema<{ v: string }>({
-								map: () => ({ v: "parsed" }),
-							}),
-						},
+						request: { query: schema<{ v: string }>({ map: () => ({ v: "parsed" }) }) },
 					})
-					.store((context) => ({
-						derived: `${context.request.query.v}:enriched`,
-					}))
+					.store((context) => ({ derived: `${context.request.query.v}:enriched` }))
 					.route("GET", "/a", (context) => ok(context.store.derived)),
 			);
 

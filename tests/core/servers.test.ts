@@ -47,16 +47,8 @@ describe("core/servers", () => {
 	it("should register every server that listen creates with its idle timeout or the default of Bun", async () => {
 		const app = new Cudenix(new Module().route("GET", "/", () => ok("a")));
 		const plain = app.listen({ hostname: "127.0.0.1", port: 0 });
-		const disabled = app.listen({
-			hostname: "127.0.0.1",
-			idleTimeout: 0,
-			port: 0,
-		});
-		const timed = app.listen({
-			hostname: "127.0.0.1",
-			idleTimeout: 30,
-			port: 0,
-		});
+		const disabled = app.listen({ hostname: "127.0.0.1", idleTimeout: 0, port: 0 });
+		const timed = app.listen({ hostname: "127.0.0.1", idleTimeout: 30, port: 0 });
 
 		try {
 			expect(LISTEN_SERVERS.get(plain)).toBe(BUN_IDLE_TIMEOUT);
@@ -73,11 +65,7 @@ describe("core/servers", () => {
 
 	it("should not know a server that listen did not create", async () => {
 		const app = new Cudenix(new Module().route("GET", "/", () => ok("a")));
-		const server = Bun.serve({
-			fetch: app.fetch,
-			hostname: "127.0.0.1",
-			port: 0,
-		});
+		const server = Bun.serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
 
 		try {
 			expect(LISTEN_SERVERS.has(server)).toBe(false);
@@ -97,9 +85,7 @@ describe("core/servers", () => {
 			unserved[UNSERVED] = true;
 
 			expect(untimedBody(body, undefined, server)).toBe(body);
-			expect(
-				untimedBody(body, new Request("http://localhost/"), undefined),
-			).toBe(body);
+			expect(untimedBody(body, new Request("http://localhost/"), undefined)).toBe(body);
 			expect(untimedBody(body, request, server)).toBe(body);
 			expect(untimedBody(body, unserved, server)).toBe(body);
 			expect(timeouts).toEqual([]);
@@ -117,11 +103,7 @@ describe("core/servers", () => {
 					LISTEN_SERVERS.set(server, registered);
 				}
 
-				const body = untimedBody(
-					chunks(),
-					new Request("http://localhost/"),
-					server,
-				);
+				const body = untimedBody(chunks(), new Request("http://localhost/"), server);
 
 				expect(timeouts).toEqual([0]);
 				expect(await collect(body)).toEqual(["a", "b"]);
@@ -141,11 +123,9 @@ describe("core/servers", () => {
 					events.push("source finally");
 				}
 			})();
-			const body = untimedBody(
-				source,
-				new Request("http://localhost/"),
-				server,
-			)[Symbol.asyncIterator]();
+			const body = untimedBody(source, new Request("http://localhost/"), server)[
+				Symbol.asyncIterator
+			]();
 
 			expect(await body.next()).toEqual({ done: false, value: "a" });
 
@@ -172,11 +152,7 @@ describe("core/servers", () => {
 
 			try {
 				const settled = await collect(
-					untimedBody(
-						source,
-						new Request("http://localhost/"),
-						server,
-					),
+					untimedBody(source, new Request("http://localhost/"), server),
 				).catch((error: unknown) => error);
 
 				expect(settled).toBe(failure);
@@ -189,11 +165,9 @@ describe("core/servers", () => {
 
 		it("should restore the idle timeout once when a body that ended is cancelled, and cancel a source without return", async () => {
 			const { server, timeouts } = fakeServer();
-			const ended = untimedBody(
-				chunks(),
-				new Request("http://localhost/"),
-				server,
-			)[Symbol.asyncIterator]();
+			const ended = untimedBody(chunks(), new Request("http://localhost/"), server)[
+				Symbol.asyncIterator
+			]();
 			const values = [1, 2];
 			const bare: AsyncIterable<number> = {
 				[Symbol.asyncIterator]: () => ({
@@ -203,30 +177,15 @@ describe("core/servers", () => {
 							: { done: false, value: values.shift()! },
 				}),
 			};
-			const cancelled = untimedBody(
-				bare,
-				new Request("http://localhost/"),
-				server,
-			)[Symbol.asyncIterator]();
+			const cancelled = untimedBody(bare, new Request("http://localhost/"), server)[
+				Symbol.asyncIterator
+			]();
 
-			expect(
-				await collect({ [Symbol.asyncIterator]: () => ended }),
-			).toEqual(["a", "b"]);
-			expect(await ended.return?.("x")).toEqual({
-				done: true,
-				value: "x",
-			});
+			expect(await collect({ [Symbol.asyncIterator]: () => ended })).toEqual(["a", "b"]);
+			expect(await ended.return?.("x")).toEqual({ done: true, value: "x" });
 			expect(await cancelled.next()).toEqual({ done: false, value: 1 });
-			expect(await cancelled.return?.(undefined)).toEqual({
-				done: true,
-				value: undefined,
-			});
-			expect(timeouts).toEqual([
-				0,
-				0,
-				BUN_IDLE_TIMEOUT,
-				BUN_IDLE_TIMEOUT,
-			]);
+			expect(await cancelled.return?.(undefined)).toEqual({ done: true, value: undefined });
+			expect(timeouts).toEqual([0, 0, BUN_IDLE_TIMEOUT, BUN_IDLE_TIMEOUT]);
 		});
 
 		it("should pass every chunk of a ReadableStream through", async () => {
@@ -243,10 +202,7 @@ describe("core/servers", () => {
 				untimedBody(stream, new Request("http://localhost/"), server),
 			);
 
-			expect(collected).toEqual([
-				encoder.encode("a"),
-				encoder.encode("b"),
-			]);
+			expect(collected).toEqual([encoder.encode("a"), encoder.encode("b")]);
 		});
 	});
 });

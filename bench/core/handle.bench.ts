@@ -167,10 +167,7 @@ export const handleHead = (`,
 	[
 		COMPILE,
 		[
-			[
-				"	handle,\n	handleHead,",
-				"	handle,\n	handleDirect,\n	handleHead,",
-			],
+			["	handle,\n	handleHead,", "	handle,\n	handleDirect,\n	handleHead,"],
 			[
 				'	} else if (kind === "memory") {',
 				`	} else if (
@@ -222,16 +219,10 @@ const NO_SYNC_TRY: readonly Replacement[] = [
 	syncTry("finishUpgrade(context, route, served)"),
 ];
 
-const scenarios: BenchScenario<Request>[] = Object.entries(PATHS).map(
-	([name, pathname]) => ({
-		inputs: () =>
-			Array.from(
-				{ length: BATCH },
-				() => new Request(`${ORIGIN}${pathname}`),
-			),
-		name,
-	}),
-);
+const scenarios: BenchScenario<Request>[] = Object.entries(PATHS).map(([name, pathname]) => ({
+	inputs: () => Array.from({ length: BATCH }, () => new Request(`${ORIGIN}${pathname}`)),
+	name,
+}));
 
 await runBench<Subject, Request>({
 	async: true,

@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Select = (header: string) => string | undefined;
 
@@ -60,13 +55,8 @@ const selectEncoding = (header, candidates) => {
 	return best;
 };`;
 
-const headers = (
-	values: readonly string[],
-): BenchScenario<string>["inputs"] => {
-	const list = Array.from(
-		{ length: BATCH },
-		(_, i) => values[i % values.length]!,
-	);
+const headers = (values: readonly string[]): BenchScenario<string>["inputs"] => {
+	const list = Array.from({ length: BATCH }, (_, i) => values[i % values.length]!);
 
 	return () => list;
 };
@@ -79,10 +69,7 @@ await runBench<Subject, string>({
 	scenarios: [
 		{ inputs: headers(["gzip, deflate, br, zstd"]), name: "Chrome" },
 		{ inputs: headers(["gzip, deflate, br"]), name: "Safari" },
-		{
-			inputs: headers(["deflate, gzip, br, zstd"]),
-			name: "curl --compressed",
-		},
+		{ inputs: headers(["deflate, gzip, br, zstd"]), name: "curl --compressed" },
 		{ inputs: headers(["gzip"]), name: "gzip only" },
 		{
 			inputs: headers([
@@ -97,15 +84,12 @@ await runBench<Subject, string>({
 	target: (create, scenario) => create(scenario.name),
 	title: "selectEncoding",
 	variants: [
-		sourceVariant(
-			"current",
-			(root) => sourceOf(root, FILE, SELECT, ["candidates"]),
-			{ scope: { candidates: CANDIDATES } },
-		),
+		sourceVariant("current", (root) => sourceOf(root, FILE, SELECT, ["candidates"]), {
+			scope: { candidates: CANDIDATES },
+		}),
 		sourceVariant(
 			"split + trim",
-			() =>
-				`const { candidates } = dependencies;\n${SPLIT_TRIM}\nreturn ${SELECT};`,
+			() => `const { candidates } = dependencies;\n${SPLIT_TRIM}\nreturn ${SELECT};`,
 			{ scope: { candidates: CANDIDATES } },
 		),
 	],

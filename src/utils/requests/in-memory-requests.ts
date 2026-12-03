@@ -1,8 +1,6 @@
 const REGISTRY_KEY: unique symbol = Symbol.for("cudenix.in-memory-requests");
 
-const registry = globalThis as {
-	[REGISTRY_KEY]?: WeakSet<Request>;
-} & typeof globalThis;
+const registry = globalThis as { [REGISTRY_KEY]?: WeakSet<Request> } & typeof globalThis;
 
 // a global registry lets two installed copies of the package share the mark
 export const IN_MEMORY_REQUESTS: WeakSet<Request> = (registry[REGISTRY_KEY] ??=

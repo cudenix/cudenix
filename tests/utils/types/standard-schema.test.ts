@@ -4,9 +4,7 @@ import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
 
 describe("StandardSchemaV1", () => {
 	it("should default `Output` to `Input`", () => {
-		expectTypeOf<StandardSchemaV1<number>>().toEqualTypeOf<
-			StandardSchemaV1<number, number>
-		>();
+		expectTypeOf<StandardSchemaV1<number>>().toEqualTypeOf<StandardSchemaV1<number, number>>();
 	});
 
 	it("should accept a schema whose `validate` is sync or async", () => {

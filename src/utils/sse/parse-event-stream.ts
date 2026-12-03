@@ -12,11 +12,7 @@ export interface EventStreamState {
 const DEFAULT_EVENT = "message";
 const STREAM = { stream: true };
 
-const fieldValueStart = (
-	buffer: string,
-	nameEnd: number,
-	end: number,
-): number => {
+const fieldValueStart = (buffer: string, nameEnd: number, end: number): number => {
 	if (nameEnd === end) {
 		return end;
 	}
@@ -126,19 +122,12 @@ export const parseEventStream = async function* (
 					switch (buffer.charCodeAt(lineStart)) {
 						case 100: {
 							if (buffer.startsWith("data", lineStart)) {
-								const valueStart = fieldValueStart(
-									buffer,
-									lineStart + 4,
-									end,
-								);
+								const valueStart = fieldValueStart(buffer, lineStart + 4, end);
 
 								if (valueStart !== -1) {
 									const value = buffer.slice(valueStart, end);
 
-									data =
-										data === undefined
-											? value
-											: `${data}\n${value}`;
+									data = data === undefined ? value : `${data}\n${value}`;
 								}
 							}
 
@@ -146,11 +135,7 @@ export const parseEventStream = async function* (
 						}
 						case 101: {
 							if (buffer.startsWith("event", lineStart)) {
-								const valueStart = fieldValueStart(
-									buffer,
-									lineStart + 5,
-									end,
-								);
+								const valueStart = fieldValueStart(buffer, lineStart + 5, end);
 
 								if (valueStart !== -1) {
 									event =
@@ -164,11 +149,7 @@ export const parseEventStream = async function* (
 						}
 						case 105: {
 							if (buffer.startsWith("id", lineStart)) {
-								const valueStart = fieldValueStart(
-									buffer,
-									lineStart + 2,
-									end,
-								);
+								const valueStart = fieldValueStart(buffer, lineStart + 2, end);
 
 								if (valueStart !== -1) {
 									const value = buffer.slice(valueStart, end);
@@ -183,11 +164,7 @@ export const parseEventStream = async function* (
 						}
 						case 114: {
 							if (buffer.startsWith("retry", lineStart)) {
-								const valueStart = fieldValueStart(
-									buffer,
-									lineStart + 5,
-									end,
-								);
+								const valueStart = fieldValueStart(buffer, lineStart + 5, end);
 
 								if (valueStart !== -1 && valueStart < end) {
 									let retry = 0;

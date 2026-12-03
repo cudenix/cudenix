@@ -25,9 +25,7 @@ export type AnyRouteOptions = RouteOptions<any>;
 
 export type LeafKey = "method" | "request" | "response";
 
-export type MergeRoutes<T extends object, U extends object> = U extends unknown
-	? T & U
-	: never;
+export type MergeRoutes<T extends object, U extends object> = U extends unknown ? T & U : never;
 
 export type ParseRoute<
 	Method extends "WS" | HttpMethod,
@@ -35,26 +33,16 @@ export type ParseRoute<
 	Request,
 	Response,
 > = Path extends "/"
-	? Record<
-			Lowercase<Method>,
-			{ method: Uppercase<Method>; request: Request; response: Response }
-		>
+	? Record<Lowercase<Method>, { method: Uppercase<Method>; request: Request; response: Response }>
 	: PathToObject<
 			Path extends `/${infer Rest}` ? Rest : Path,
 			Record<
 				Lowercase<Method>,
-				{
-					method: Uppercase<Method>;
-					request: Request;
-					response: Response;
-				}
+				{ method: Uppercase<Method>; request: Request; response: Response }
 			>
 		>;
 
-export type PathToObject<
-	Path extends string,
-	Value,
-> = Path extends `${infer First}/${infer Rest}`
+export type PathToObject<Path extends string, Value> = Path extends `${infer First}/${infer Rest}`
 	? Record<First, PathToObject<Rest, Value>>
 	: Record<Path, Value>;
 
@@ -66,11 +54,7 @@ export type RouteHandler<
 > = ((AnyFail | AnyOk) & Return) | RouteFn<Path, Return, Stores, Validators>;
 
 export interface RouteOptions<
-	Options extends RouteValidatorOptions<
-		ValidatorSchemas,
-		string,
-		ResponseSchemas
-	>,
+	Options extends RouteValidatorOptions<ValidatorSchemas, string, ResponseSchemas>,
 > {
 	validator?: Options | undefined;
 }
@@ -87,10 +71,7 @@ export type SSEHandler<
 	Validators extends Record<PropertyKey, unknown>,
 > = RouteFn<Path, Return, Stores, Validators>;
 
-export interface SSEStream<
-	Frame extends AnySSEFrame,
-	Result extends AnyFail | AnyOk | undefined,
-> {
+export interface SSEStream<Frame extends AnySSEFrame, Result extends AnyFail | AnyOk | undefined> {
 	readonly frame: Frame;
 	readonly result: Result;
 }
@@ -114,21 +95,14 @@ interface Route<
 	Path extends `/${string}`,
 	Return extends MaybePromise<AnyFail | AnyOk> | SSEGenerator,
 	Stores extends Record<PropertyKey, unknown>,
-	Options extends RouteValidatorOptions<
-		ValidatorSchemas,
-		string,
-		ResponseSchemas
-	>,
+	Options extends RouteValidatorOptions<ValidatorSchemas, string, ResponseSchemas>,
 	Validators extends Record<PropertyKey, unknown>,
 > {
 	handler: RouteFn<
 		Path,
 		Return,
 		Stores,
-		MergeValidatorOutputs<
-			Validators,
-			DeepInferValidatorOutput<NonNullable<Options["request"]>>
-		>
+		MergeValidatorOutputs<Validators, DeepInferValidatorOutput<NonNullable<Options["request"]>>>
 	>;
 	method: Method;
 	path: Path;
@@ -144,6 +118,4 @@ type RouteFn<
 	Return extends MaybePromise<AnyFail | AnyOk> | SSEGenerator,
 	Stores extends Record<PropertyKey, unknown>,
 	Validators extends Record<PropertyKey, unknown>,
-> = (
-	context: NoInfer<Context<Stores, ValidatorsWithParams<Path, Validators>>>,
-) => Return;
+> = (context: NoInfer<Context<Stores, ValidatorsWithParams<Path, Validators>>>) => Return;

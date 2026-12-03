@@ -3,8 +3,7 @@ import type { Prettify } from "@/utils/types/prettify";
 export type ExtractUrlParams<
 	Path extends string,
 	// "| undefined" covers optional properties
-	Accumulated extends Record<string, string | string[] | undefined> =
-		NonNullable<unknown>,
+	Accumulated extends Record<string, string | string[] | undefined> = NonNullable<unknown>,
 > = Path extends `${string}:${string}` | `${string}...${string}`
 	? CollectParams<`/${Path}`, Accumulated>
 	: Accumulated;
@@ -29,14 +28,12 @@ type CaptureParam<
 	? NextCapture<`/${Rest}`, AppendParam<Accumulated, Param, Value>>
 	: AppendParam<Accumulated, Tail, Value>;
 
-type CollectParams<
-	Path extends string,
-	Accumulated extends object,
-> = Path extends `${string}/:${string}` | `${string}/...${string}`
+type CollectParams<Path extends string, Accumulated extends object> = Path extends
+	| `${string}/:${string}`
+	| `${string}/...${string}`
 	? Prettify<NextCapture<Path, Accumulated>>
 	: 0 extends 1 & (Path extends `/${infer Body}` ? Body : never)
-		? | Accumulated
-			| Override<Accumulated, string, [string, ...string[]] | string>
+		? Accumulated | Override<Accumulated, string, [string, ...string[]] | string>
 		: Accumulated;
 
 type NextCapture<
@@ -52,11 +49,7 @@ type NextCapture<
 		? CaptureParam<Tail, Accumulated, [string, ...string[]]>
 		: Accumulated;
 
-type Override<
-	Accumulated extends object,
-	Param extends string,
-	Value,
-> = Accumulated extends unknown
+type Override<Accumulated extends object, Param extends string, Value> = Accumulated extends unknown
 	? Param extends `${infer Name}?`
 		? Name extends keyof Accumulated
 			? Prettify<
@@ -69,9 +62,7 @@ type Override<
 			: Prettify<Accumulated & Partial<Record<Name, undefined | Value>>>
 		: Prettify<
 				{
-					[
-						K in keyof Accumulated as K extends Param ? never : K
-					]: Accumulated[K];
+					[K in keyof Accumulated as K extends Param ? never : K]: Accumulated[K];
 				} & Record<Param, Value>
 			>
 	: never;

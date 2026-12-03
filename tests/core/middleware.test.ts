@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test";
 
 import type { StagedResponse } from "@/core/context";
 import { Module } from "@/core/module";
@@ -42,9 +34,7 @@ describe("core/middleware", () => {
 
 		it("should pass through when the middleware returns its next call", async () => {
 			await using server = serveApp(
-				new Module()
-					.middleware((_, next) => next())
-					.route("GET", "/a", () => ok("v1")),
+				new Module().middleware((_, next) => next()).route("GET", "/a", () => ok("v1")),
 			);
 
 			const result = await server.fetch("/a");
@@ -272,8 +262,7 @@ describe("core/middleware", () => {
 				new Module()
 					// @ts-expect-error
 					.middleware((context) => {
-						(context.response as StagedResponse).content =
-							ok("direct");
+						(context.response as StagedResponse).content = ok("direct");
 					})
 					.route("GET", "/a", () => {
 						ran = true;
@@ -501,9 +490,7 @@ describe("core/middleware", () => {
 			);
 
 			const denied = await server.fetch("/a");
-			const allowed = await server.fetch("/a", {
-				headers: { authorization: "token" },
-			});
+			const allowed = await server.fetch("/a", { headers: { authorization: "token" } });
 
 			expect(denied.status).toBe(401);
 			expect(await denied.text()).toBe("unauthorized");
@@ -525,9 +512,7 @@ describe("core/middleware", () => {
 			);
 
 			const denied = await server.fetch("/a");
-			const allowed = await server.fetch("/a", {
-				headers: { authorization: "token" },
-			});
+			const allowed = await server.fetch("/a", { headers: { authorization: "token" } });
 
 			expect(denied.status).toBe(401);
 			expect(allowed.status).toBe(200);
@@ -575,11 +560,7 @@ describe("core/middleware", () => {
 			const result = await server.fetch("/a");
 
 			expect(await result.text()).toBe("v1");
-			expect(events).toEqual([
-				"middleware:before",
-				"store",
-				"middleware:after",
-			]);
+			expect(events).toEqual(["middleware:before", "store", "middleware:after"]);
 		});
 	});
 
@@ -738,12 +719,8 @@ describe("core/middleware", () => {
 			const setCookies = result.headers.getSetCookie();
 
 			expect(setCookies).toHaveLength(2);
-			expect(setCookies.some((cookie) => cookie.startsWith("a=v1"))).toBe(
-				true,
-			);
-			expect(setCookies.some((cookie) => cookie.startsWith("b=v2"))).toBe(
-				true,
-			);
+			expect(setCookies.some((cookie) => cookie.startsWith("a=v1"))).toBe(true);
+			expect(setCookies.some((cookie) => cookie.startsWith("b=v2"))).toBe(true);
 		});
 
 		it("should expire a deleted cookie via Set-Cookie", async () => {
@@ -755,9 +732,7 @@ describe("core/middleware", () => {
 				}),
 			);
 
-			const result = await server.fetch("/a", {
-				headers: { cookie: "session=abc" },
-			});
+			const result = await server.fetch("/a", { headers: { cookie: "session=abc" } });
 
 			const setCookie = result.headers.get("set-cookie") ?? "";
 
@@ -774,29 +749,21 @@ describe("core/middleware", () => {
 				),
 			);
 
-			const result = await server.fetch("/a", {
-				headers: { cookie: "session=abc" },
-			});
+			const result = await server.fetch("/a", { headers: { cookie: "session=abc" } });
 
 			expect(await result.text()).toBe("none 0");
 		});
 
 		it("should not echo an untouched incoming cookie back as Set-Cookie", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
-			const result = await server.fetch("/a", {
-				headers: { cookie: "session=abc" },
-			});
+			const result = await server.fetch("/a", { headers: { cookie: "session=abc" } });
 
 			expect(result.headers.get("set-cookie")).toBeNull();
 		});
 
 		it("should leave Set-Cookie absent when no cookie is set", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
 			const result = await server.fetch("/a");
 
@@ -844,9 +811,7 @@ describe("core/middleware", () => {
 				}),
 			);
 
-			const result = await server.app.fetch(
-				new Request(server.url("/a")),
-			);
+			const result = await server.app.fetch(new Request(server.url("/a")));
 
 			expect(result.headers.getSetCookie()).toHaveLength(1);
 			expect(result.headers.get("set-cookie")).toContain("a=v1");
@@ -862,9 +827,7 @@ describe("core/middleware", () => {
 				}),
 			);
 
-			const result = await server.app.fetch(
-				new Request(server.url("/a")),
-			);
+			const result = await server.app.fetch(new Request(server.url("/a")));
 
 			expect(result.headers.getSetCookie()).toHaveLength(2);
 		});
@@ -879,9 +842,7 @@ describe("core/middleware", () => {
 			);
 
 			const result = await server.app.fetch(
-				new Request(server.url("/a"), {
-					headers: { cookie: "session=abc" },
-				}),
+				new Request(server.url("/a"), { headers: { cookie: "session=abc" } }),
 			);
 
 			const setCookie = result.headers.get("set-cookie") ?? "";
@@ -898,23 +859,17 @@ describe("core/middleware", () => {
 			);
 
 			const result = await server.app.fetch(
-				new Request(server.url("/a"), {
-					headers: { cookie: "session=abc" },
-				}),
+				new Request(server.url("/a"), { headers: { cookie: "session=abc" } }),
 			);
 
 			expect(await result.text()).toBe("none");
 		});
 
 		it("should not echo an untouched incoming cookie on a plain request", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("v1")));
 
 			const result = await server.app.fetch(
-				new Request(server.url("/a"), {
-					headers: { cookie: "session=abc" },
-				}),
+				new Request(server.url("/a"), { headers: { cookie: "session=abc" } }),
 			);
 
 			expect(result.headers.get("set-cookie")).toBeNull();

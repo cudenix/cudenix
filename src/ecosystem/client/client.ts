@@ -7,11 +7,7 @@ import {
 	readReply,
 	type Rebuild,
 } from "@/ecosystem/client/reply";
-import {
-	ClientSocket,
-	connectSocket,
-	failSocket,
-} from "@/ecosystem/client/socket";
+import { ClientSocket, connectSocket, failSocket } from "@/ecosystem/client/socket";
 import {
 	type AnyCudenix,
 	APP_ORIGIN,
@@ -21,10 +17,7 @@ import {
 	urlTransport,
 } from "@/ecosystem/client/transport";
 import { serializeBody } from "@/utils/bodies/serialize-body";
-import {
-	type ClientPath,
-	compileClientPath,
-} from "@/utils/paths/compile-client-path";
+import { type ClientPath, compileClientPath } from "@/utils/paths/compile-client-path";
 import type { HasFile } from "@/utils/types/has-file";
 import type { MaybeFunction } from "@/utils/types/maybe-function";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
@@ -33,29 +26,22 @@ import type { SocketContent } from "@/utils/types/socket-content";
 import { serializeQuery } from "@/utils/urls/serialize-query";
 
 export interface ClientCallInit
-	extends
-		BunFetchOptions,
-		PartialOrUndefined<Omit<RequestInit, "body" | "headers" | "method">> {
+	extends BunFetchOptions, PartialOrUndefined<Omit<RequestInit, "body" | "headers" | "method">> {
 	cookies?: Record<string, string> | undefined;
 	headers?: Record<string, string> | undefined;
 }
 
-export type ClientCallOptions<Request> = ClientCallInit &
-	QuerySlot<Request> &
-	Slots<Request>;
+export type ClientCallOptions<Request> = ClientCallInit & QuerySlot<Request> & Slots<Request>;
 
 export type ClientChain<Routes> = {
-	[
-		Key in keyof Routes as Key extends "then" ? never : Key
-	]: Routes[Key] extends {
+	[Key in keyof Routes as Key extends "then" ? never : Key]: Routes[Key] extends {
 		method: infer Method extends string;
 		request: infer Request;
 		response: infer Response;
 	}
 		? keyof Routes[Key] extends LeafKey
 			? RouteCall<Method, Request, Response>
-			: ClientChain<Omit<Routes[Key], LeafKey>> &
-					RouteCall<Method, Request, Response>
+			: ClientChain<Omit<Routes[Key], LeafKey>> & RouteCall<Method, Request, Response>
 		: ClientChain<Routes[Key]>;
 };
 
@@ -70,22 +56,15 @@ export interface ClientSocketInit {
 	protocols?: string | string[] | undefined;
 }
 
-export type ClientSocketOptions<Request> = ClientSocketInit &
-	QuerySlot<Request> &
-	Slots<Request>;
+export type ClientSocketOptions<Request> = ClientSocketInit & QuerySlot<Request> & Slots<Request>;
 
-type AppRoutes<App extends AnyCudenix> = NonNullable<
-	NonNullable<App["~module"]>["~routes"]
->;
+type AppRoutes<App extends AnyCudenix> = NonNullable<NonNullable<App["~module"]>["~routes"]>;
 
 type AppServer = NonNullable<AnyCudenix["server"]>;
 
 // without Bun types only these fields fall back to any, not the whole init
 type BunFetchOptions = PartialOrUndefined<
-	Pick<
-		BunFetchRequestInit,
-		"protocol" | "proxy" | "session" | "tls" | "unix" | "verbose"
-	>
+	Pick<BunFetchRequestInit, "protocol" | "proxy" | "session" | "tls" | "unix" | "verbose">
 >;
 
 interface CallArguments extends ClientCallInit {
@@ -124,12 +103,10 @@ type FormBody<Body> = unknown extends Body
 type HttpCall<Method, Request, Response> =
 	NonNullable<unknown> extends ClientCallOptions<Request>
 		? (
-				options?: ClientCallOptions<Request> &
-					RawBodySlot<Method, Request>,
+				options?: ClientCallOptions<Request> & RawBodySlot<Method, Request>,
 			) => Promise<ClientReply<Response, Method>>
 		: (
-				options: ClientCallOptions<Request> &
-					RawBodySlot<Method, Request>,
+				options: ClientCallOptions<Request> & RawBodySlot<Method, Request>,
 			) => Promise<ClientReply<Response, Method>>;
 
 type OptionalSlot<Key, Value> = Key extends "cookies" | "headers"
@@ -160,9 +137,7 @@ type RawBodySlot<Method, Request> = Method extends "GET" | "HEAD" | "TRACE"
 		: { body?: RawBody | undefined };
 
 type RequiredSlots<Request> = {
-	[Key in keyof Request]-?: OptionalSlot<Key, Request[Key]> extends true
-		? never
-		: Key;
+	[Key in keyof Request]-?: OptionalSlot<Key, Request[Key]> extends true ? never : Key;
 }[keyof Request];
 
 type RouteCall<Method, Request, Response> = Method extends "WS"
@@ -175,10 +150,7 @@ type RouteUrlArguments<Call> =
 		: [options: RouteUrlOptions<Call>];
 
 type RouteUrlOptions<Call> = Call extends (options: infer Options) => unknown
-	? Pick<
-			NonNullable<Options>,
-			Extract<keyof NonNullable<Options>, "params" | "query">
-		>
+	? Pick<NonNullable<Options>, Extract<keyof NonNullable<Options>, "params" | "query">>
 	: never;
 
 type Slots<Request> = Request extends object
@@ -192,17 +164,12 @@ type Slots<Request> = Request extends object
 type SocketCall<Request, Messages> =
 	Messages extends SocketMessages<infer Send, infer Receive>
 		? NonNullable<unknown> extends ClientSocketOptions<Request>
-			? (
-					options?: ClientSocketOptions<Request>,
-				) => ClientSocket<Send, SocketContent<Receive>>
-			: (
-					options: ClientSocketOptions<Request>,
-				) => ClientSocket<Send, SocketContent<Receive>>
+			? (options?: ClientSocketOptions<Request>) => ClientSocket<Send, SocketContent<Receive>>
+			: (options: ClientSocketOptions<Request>) => ClientSocket<Send, SocketContent<Receive>>
 		: never;
 
 // Bun's new Request accepts a GET, HEAD or TRACE body that fetch rejects, so client(app) rejects like client(url)
-const BODILESS_REQUEST =
-	"fetch() request with GET/HEAD method cannot have body.";
+const BODILESS_REQUEST = "fetch() request with GET/HEAD method cannot have body.";
 const CONVERSIONS = new Set(["toJSON", "toString", "valueOf"]);
 const HTTP_SCHEME = /^http/u;
 const NODE = Symbol("node");
@@ -212,9 +179,7 @@ const UNIX_UNSAFE = /[^\w./-]/u;
 
 const baseOf = (url: string): string => {
 	if (url.includes("?") || url.includes("#")) {
-		throw new TypeError(
-			`a client base url cannot carry a query or a fragment: ${url}`,
-		);
+		throw new TypeError(`a client base url cannot carry a query or a fragment: ${url}`);
 	}
 
 	return url.replace(TRAILING_SLASHES, "");
@@ -223,22 +188,14 @@ const baseOf = (url: string): string => {
 const routePath = (node: ClientNode): string => {
 	let path = "";
 
-	for (
-		let current = node.parent;
-		current?.parent !== undefined;
-		current = current.parent
-	) {
+	for (let current = node.parent; current?.parent !== undefined; current = current.parent) {
 		path = `/${current.key}${path}`;
 	}
 
 	return path === "" ? "/" : path;
 };
 
-const target = (
-	base: string,
-	node: ClientNode,
-	options: CallArguments | undefined,
-): string => {
+const target = (base: string, node: ClientNode, options: CallArguments | undefined): string => {
 	const path = (node.path ??= compileClientPath(routePath(node)));
 
 	return options?.query === undefined
@@ -299,9 +256,7 @@ const prepare = (
 ): BunFetchRequestInit => {
 	const headers = mergeHeaders(init, options);
 	const body =
-		options?.body === undefined
-			? undefined
-			: serializeBody(options.body, headers as Headers);
+		options?.body === undefined ? undefined : serializeBody(options.body, headers as Headers);
 	const signal = combineSignals(init, options);
 	// bun-types leaves undefined out of the RequestInit fields, though fetch reads an undefined field as left out
 	const requestInit = (
@@ -321,11 +276,7 @@ const prepare = (
 	return requestInit;
 };
 
-const keepInit = <Init extends object>(
-	requestInit: Init,
-	init: Init,
-	options: Init,
-): void => {
+const keepInit = <Init extends object>(requestInit: Init, init: Init, options: Init): void => {
 	for (const name in options) {
 		if (
 			options[name] === undefined &&
@@ -370,19 +321,11 @@ const request = (
 
 	const url = target(state.base, node, options);
 	const requestInit = prepare(method, options, init);
-	const owner =
-		state.app === undefined
-			? undefined
-			: new OwnedRequest(url, requestInit);
+	const owner = state.app === undefined ? undefined : new OwnedRequest(url, requestInit);
 	const { transport } = state;
 	const rebuild =
-		typeof state.init === "function"
-			? rebuildWith(state.init, method, options)
-			: undefined;
-	const response = transport(
-		owner ?? new Request(url, requestInit),
-		requestInit,
-	);
+		typeof state.init === "function" ? rebuildWith(state.init, method, options) : undefined;
+	const response = transport(owner ?? new Request(url, requestInit), requestInit);
 
 	if (response instanceof Promise) {
 		return response.then(async (resolved) =>
@@ -390,14 +333,7 @@ const request = (
 		);
 	}
 
-	const reply = readReply(
-		response,
-		url,
-		requestInit,
-		transport,
-		owner,
-		rebuild,
-	);
+	const reply = readReply(response, url, requestInit, transport, owner, rebuild);
 
 	return reply instanceof Promise ? reply : Promise.resolve(reply);
 };
@@ -418,9 +354,7 @@ const send = (
 		const resolved = init();
 
 		return resolved instanceof Promise
-			? resolved.then(async (value) =>
-					request(state, node, method, options, value),
-				)
+			? resolved.then(async (value) => request(state, node, method, options, value))
 			: request(state, node, method, options, resolved);
 	} catch (error) {
 		// oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the call rejects with exactly what building the request threw
@@ -522,10 +456,7 @@ const open = (
 	return socket;
 };
 
-const call = (
-	node: ClientNode,
-	options: CallArguments | undefined,
-): unknown => {
+const call = (node: ClientNode, options: CallArguments | undefined): unknown => {
 	if (CONVERSIONS.has(node.key)) {
 		return `[client ${routePath(node)}]`;
 	}
@@ -563,11 +494,7 @@ const NODE_HANDLER: ProxyHandler<ClientNode> = {
 	},
 };
 
-const createNode = (
-	state: ClientState,
-	parent: ClientNode | undefined,
-	key: string,
-): unknown => {
+const createNode = (state: ClientState, parent: ClientNode | undefined, key: string): unknown => {
 	const node = ((options?: CallArguments): unknown =>
 		call(node, options)) as unknown as ClientNode;
 
@@ -582,10 +509,7 @@ const createNode = (
 };
 
 export interface Client {
-	<const App extends AnyCudenix>(
-		app: App,
-		init?: ClientInit,
-	): ClientChain<AppRoutes<App>>;
+	<const App extends AnyCudenix>(app: App, init?: ClientInit): ClientChain<AppRoutes<App>>;
 	<App extends AnyCudenix = never>(
 		// oxlint-disable-next-line typescript/unified-signatures -- the url form needs its own generic default (never) so that client(url) without a type argument is unusable
 		url: string,
@@ -596,12 +520,7 @@ export interface Client {
 export const client: Client = (app: AnyCudenix | string, init?: ClientInit) =>
 	createNode(
 		typeof app === "string"
-			? {
-					app: undefined,
-					base: baseOf(app),
-					init,
-					transport: urlTransport,
-				}
+			? { app: undefined, base: baseOf(app), init, transport: urlTransport }
 			: { app, base: APP_ORIGIN, init, transport: appTransport(app) },
 		undefined,
 		"",
@@ -611,9 +530,7 @@ export const routeUrl = <Call extends (options: never) => unknown>(
 	route: Call,
 	...[options]: RouteUrlArguments<Call>
 ): string => {
-	const node = (route as unknown as Record<symbol, ClientNode | undefined>)[
-		NODE
-	];
+	const node = (route as unknown as Record<symbol, ClientNode | undefined>)[NODE];
 
 	if (node === undefined) {
 		throw new TypeError("routeUrl takes a route of a client");

@@ -38,10 +38,7 @@ const BINARY_INIT = { headers: BINARY_HEADERS };
 const OBJECT_PROTOTYPE = Object.prototype;
 
 const STREAM_INIT = {
-	headers: {
-		"cache-control": "no-cache",
-		"content-type": "text/event-stream",
-	},
+	headers: { "cache-control": "no-cache", "content-type": "text/event-stream" },
 };
 
 export const classifyContent = (inner: unknown): ContentKind => {
@@ -90,10 +87,7 @@ const applyCookies = (result: Response, cookies: Bun.CookieMap): void => {
 	}
 };
 
-const applyHeaders = (
-	result: Response,
-	headers: StagedHeadersInstance,
-): void => {
+const applyHeaders = (result: Response, headers: StagedHeadersInstance): void => {
 	const target = result.headers;
 	const { fieldNames, fieldValues } = headers;
 
@@ -109,10 +103,7 @@ const applyHeaders = (
 	}
 };
 
-const applyOwnHeaders = (
-	result: Response,
-	headers: StagedHeadersInstance,
-): void => {
+const applyOwnHeaders = (result: Response, headers: StagedHeadersInstance): void => {
 	const target = result.headers;
 	const { fieldNames, fieldValues } = headers;
 
@@ -178,9 +169,7 @@ const finishOwn = (
 
 const assertUnread = (inner: Response): Response => {
 	if (inner.bodyUsed) {
-		throw new TypeError(
-			"a route returned a Response whose body was already read",
-		);
+		throw new TypeError("a route returned a Response whose body was already read");
 	}
 
 	return inner;
@@ -224,17 +213,13 @@ const materialize = (
 	const { status } = content;
 
 	if (inner === null || inner === undefined) {
-		return status === 204
-			? NOT_CONTENT.clone()
-			: new Response(undefined, { status });
+		return status === 204 ? NOT_CONTENT.clone() : new Response(undefined, { status });
 	}
 
 	const kind = classifyContent(inner);
 
 	if (kind === CONTENT_JSON) {
-		return status === 200
-			? Response.json(inner)
-			: Response.json(inner, { status });
+		return status === 200 ? Response.json(inner) : Response.json(inner, { status });
 	}
 
 	if (kind === CONTENT_RESPONSE) {
@@ -246,14 +231,8 @@ const materialize = (
 			// Bun names no type for a ReadableStream or an async iterable, so a browser would sniff it
 			if (!(inner instanceof FormData)) {
 				return new Response(
-					untimedBody(
-						inner as AsyncIterable<unknown>,
-						raw,
-						server,
-					) as Bun.BodyInit,
-					status === 200
-						? BINARY_INIT
-						: { headers: BINARY_HEADERS, status },
+					untimedBody(inner as AsyncIterable<unknown>, raw, server) as Bun.BodyInit,
+					status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
 				);
 			}
 		} else if (!servesFileItself(raw, server)) {
@@ -265,11 +244,7 @@ const materialize = (
 		}
 	}
 
-	if (
-		kind === CONTENT_BYTES &&
-		!(inner instanceof URLSearchParams) &&
-		needsBinaryType(raw)
-	) {
+	if (kind === CONTENT_BYTES && !(inner instanceof URLSearchParams) && needsBinaryType(raw)) {
 		return new Response(
 			inner as Bun.BodyInit,
 			status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
@@ -302,9 +277,7 @@ const materializeStaged = (
 
 	if (inner === null || inner === undefined) {
 		return finish(
-			status === 204
-				? NOT_CONTENT.clone()
-				: new Response(undefined, { status }),
+			status === 204 ? NOT_CONTENT.clone() : new Response(undefined, { status }),
 			cookies,
 			headers,
 		);
@@ -314,22 +287,14 @@ const materializeStaged = (
 
 	if (kind === CONTENT_JSON) {
 		return finish(
-			status === 200
-				? Response.json(inner)
-				: Response.json(inner, { status }),
+			status === 200 ? Response.json(inner) : Response.json(inner, { status }),
 			cookies,
 			headers,
 		);
 	}
 
 	if (kind === CONTENT_RESPONSE) {
-		return finishOwn(
-			assertUnread(inner as Response),
-			cookies,
-			headers,
-			raw,
-			owned,
-		);
+		return finishOwn(assertUnread(inner as Response), cookies, headers, raw, owned);
 	}
 
 	if (kind === CONTENT_STREAM) {
@@ -338,14 +303,8 @@ const materializeStaged = (
 			if (!(inner instanceof FormData)) {
 				return finish(
 					new Response(
-						untimedBody(
-							inner as AsyncIterable<unknown>,
-							raw,
-							server,
-						) as Bun.BodyInit,
-						status === 200
-							? BINARY_INIT
-							: { headers: BINARY_HEADERS, status },
+						untimedBody(inner as AsyncIterable<unknown>, raw, server) as Bun.BodyInit,
+						status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
 					),
 					cookies,
 					headers,
@@ -360,17 +319,11 @@ const materializeStaged = (
 		}
 	}
 
-	if (
-		kind === CONTENT_BYTES &&
-		!(inner instanceof URLSearchParams) &&
-		needsBinaryType(raw)
-	) {
+	if (kind === CONTENT_BYTES && !(inner instanceof URLSearchParams) && needsBinaryType(raw)) {
 		return finish(
 			new Response(
 				inner as Bun.BodyInit,
-				status === 200
-					? BINARY_INIT
-					: { headers: BINARY_HEADERS, status },
+				status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
 			),
 			cookies,
 			headers,
@@ -394,7 +347,6 @@ export const response = (
 	server?: Bun.Server<unknown>,
 	owned?: Response,
 ): Response =>
-	cookies === undefined &&
-	(headers === undefined || headers.fieldNames.length === 0)
+	cookies === undefined && (headers === undefined || headers.fieldNames.length === 0)
 		? materialize(content, raw, server)
 		: materializeStaged(content, cookies, headers, raw, server, owned);

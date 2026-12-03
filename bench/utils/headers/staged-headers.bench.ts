@@ -33,9 +33,7 @@ const NO_LOWERCASE_PATH: readonly Replacement[] = [
 	["if (LOWERCASE_NAME_REGEXP.test(text))\n    return text;\n", ""],
 ];
 
-const VALUE_REGEXP: readonly Replacement[] = [
-	["if (text.length > 16)", "if (true)"],
-];
+const VALUE_REGEXP: readonly Replacement[] = [["if (text.length > 16)", "if (true)"]];
 
 const EDGE_REGEXP: readonly Replacement[] = [
 	[
@@ -44,9 +42,7 @@ const EDGE_REGEXP: readonly Replacement[] = [
 	],
 ];
 
-const VALUE_LOOP: readonly Replacement[] = [
-	["if (text.length > 16)", "if (false)"],
-];
+const VALUE_LOOP: readonly Replacement[] = [["if (text.length > 16)", "if (false)"]];
 
 const NATIVE = patch(STAGE, [
 	["new StagedHeaders()", "new Headers()"],
@@ -86,11 +82,7 @@ const SCENARIOS: readonly ({ value: Pairs } & BenchScenario<Pairs>)[] = (
 				["append", "vary", "Origin"],
 				["set", "access-control-allow-origin", "https://example.com"],
 				["set", "access-control-allow-credentials", "true"],
-				[
-					"set",
-					"access-control-expose-headers",
-					"x-request-id, x-total",
-				],
+				["set", "access-control-expose-headers", "x-request-id, x-total"],
 			],
 		],
 		[
@@ -114,9 +106,7 @@ const SCENARIOS: readonly ({ value: Pairs } & BenchScenario<Pairs>)[] = (
 
 await runBench<Subject, Pairs>({
 	check: (output, scenario) => {
-		const want = expected(
-			SCENARIOS.find(({ name }) => name === scenario.name)!.value,
-		);
+		const want = expected(SCENARIOS.find(({ name }) => name === scenario.name)!.value);
 
 		return output === want
 			? undefined
@@ -130,19 +120,11 @@ await runBench<Subject, Pairs>({
 		sourceVariant("no lowercase path", (root) =>
 			patch(sourceOf(root, FILE, STAGE), NO_LOWERCASE_PATH),
 		),
-		sourceVariant("value regexp", (root) =>
-			patch(sourceOf(root, FILE, STAGE), VALUE_REGEXP),
-		),
-		sourceVariant("value loop", (root) =>
-			patch(sourceOf(root, FILE, STAGE), VALUE_LOOP),
-		),
-		sourceVariant(
-			"edge RegExp",
-			(root) => patch(sourceOf(root, FILE, STAGE), EDGE_REGEXP),
-			{ decided: true },
-		),
-		sourceVariant("native headers", () => `return ${NATIVE};`, {
+		sourceVariant("value regexp", (root) => patch(sourceOf(root, FILE, STAGE), VALUE_REGEXP)),
+		sourceVariant("value loop", (root) => patch(sourceOf(root, FILE, STAGE), VALUE_LOOP)),
+		sourceVariant("edge RegExp", (root) => patch(sourceOf(root, FILE, STAGE), EDGE_REGEXP), {
 			decided: true,
 		}),
+		sourceVariant("native headers", () => `return ${NATIVE};`, { decided: true }),
 	],
 });

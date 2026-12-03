@@ -47,13 +47,8 @@ interface CoreModule {
 }
 
 interface EchoDefinition {
-	message?: (
-		socket: { send: (message: unknown) => unknown },
-		message: unknown,
-	) => void;
-	open?: (socket: {
-		close: (code?: number, reason?: string) => void;
-	}) => void;
+	message?: (socket: { send: (message: unknown) => unknown }, message: unknown) => void;
+	open?: (socket: { close: (code?: number, reason?: string) => void }) => void;
 }
 
 type FeedHandler = () => AsyncGenerator<Frame, unknown>;
@@ -64,10 +59,7 @@ interface Frame {
 }
 
 interface HandlerContext {
-	readonly request: {
-		readonly params: Readonly<Record<string, string>>;
-		readonly raw: Request;
-	};
+	readonly request: { readonly params: Readonly<Record<string, string>>; readonly raw: Request };
 }
 
 type Mode = "app" | "url";
@@ -91,11 +83,7 @@ interface SocketLike {
 }
 
 interface StreamingModule extends ServerModule {
-	sse: (
-		method: string,
-		path: string,
-		handler: FeedHandler,
-	) => StreamingModule;
+	sse: (method: string, path: string, handler: FeedHandler) => StreamingModule;
 	ws: (path: string, definition: EchoDefinition) => StreamingModule;
 }
 
@@ -134,8 +122,7 @@ const memoryApps = new Map<string, App>();
 
 const routedFetch = Object.assign(
 	async (input: Request | string | URL, init?: RequestInit) => {
-		const request =
-			input instanceof Request ? input : new Request(String(input), init);
+		const request = input instanceof Request ? input : new Request(String(input), init);
 		const app = memoryApps.get(new URL(request.url).host);
 
 		return app === undefined ? nativeFetch(request) : app.fetch(request);
@@ -163,10 +150,7 @@ const buildApp = async (root: string, copy: string): Promise<App> => {
 		)
 		.route("GET", "/moved", () =>
 			core.ok(
-				new Response(undefined, {
-					headers: { location: "/users/1/posts" },
-					status: 302,
-				}),
+				new Response(undefined, { headers: { location: "/users/1/posts" }, status: 302 }),
 			),
 		);
 
@@ -203,11 +187,7 @@ const buildApp = async (root: string, copy: string): Promise<App> => {
 const speaksUnix = (root: string): boolean =>
 	readFileSync(path.join(root, TRANSPORT), "utf8").includes('"unix"');
 
-const warmSubject = async (
-	root: string,
-	copy: string,
-	raw: boolean,
-): Promise<Subject> => {
+const warmSubject = async (root: string, copy: string, raw: boolean): Promise<Subject> => {
 	const app = await buildApp(root, copy);
 	const server = app.server!;
 	const modern = existsSync(path.join(root, MODERN));
@@ -217,16 +197,10 @@ const warmSubject = async (
 
 	memoryApps.set(memoryHost, app);
 
-	const create = (
-		module: ClientModule,
-		mode: Mode,
-		init?: unknown,
-	): ClientNode => {
+	const create = (module: ClientModule, mode: Mode, init?: unknown): ClientNode => {
 		if (modern) {
 			if (mode === "app") {
-				return init === undefined
-					? module.client(app)
-					: module.client(app, init);
+				return init === undefined ? module.client(app) : module.client(app, init);
 			}
 
 			return unix === undefined && init === undefined
@@ -253,9 +227,7 @@ const warmSubject = async (
 		create: (mode, init) => create(loaded, mode, init),
 		fingerprint: async () =>
 			normalize(
-				await create(loaded, "app").users![":id"]!.posts!.get!({
-					params: { id: "1" },
-				}),
+				await create(loaded, "app").users![":id"]!.posts!.get!({ params: { id: "1" } }),
 				"get param",
 			),
 		modern,
@@ -283,16 +255,13 @@ const coldSubject = (root: string, copy: string, raw: boolean): Subject => {
 			const subject = await warmSubject(root, copy, raw);
 			const ready = Bun.nanoseconds();
 
-			first = await subject.create("app").users![":id"]!.posts!.get!({
-				params: { id: "1" },
-			});
+			first = await subject.create("app").users![":id"]!.posts!.get!({ params: { id: "1" } });
 
 			const called = Bun.nanoseconds();
 
 			return {
 				import: (imported - start) / 1e6,
-				"import and first call":
-					(imported - start + called - ready) / 1e6,
+				"import and first call": (imported - start + called - ready) / 1e6,
 			};
 		},
 		create: (): never => {
@@ -306,11 +275,7 @@ const coldSubject = (root: string, copy: string, raw: boolean): Subject => {
 	};
 };
 
-const loadSubject = async (
-	root: string,
-	copy: string,
-	raw = false,
-): Promise<Subject> => {
+const loadSubject = async (root: string, copy: string, raw = false): Promise<Subject> => {
 	if (flag("cold")) {
 		return coldSubject(root, copy, raw);
 	}
@@ -420,9 +385,7 @@ const rawEcho = (server: Bun.Server<unknown>): Target =>
 
 const clientEcho = (api: ClientNode): Target =>
 	lazy(async () => {
-		const socket = api.chat!.ws!() as SocketLike & {
-			send: (message: unknown) => void;
-		};
+		const socket = api.chat!.ws!() as SocketLike & { send: (message: unknown) => void };
 
 		return conversation(
 			socket,
@@ -433,11 +396,7 @@ const clientEcho = (api: ClientNode): Target =>
 		);
 	});
 
-const targetFor = (
-	subject: Subject,
-	name: string,
-	mode: string,
-): Target | undefined => {
+const targetFor = (subject: Subject, name: string, mode: string): Target | undefined => {
 	if (subject.raw) {
 		if (name === "echo 64") {
 			return rawEcho(subject.server);
@@ -461,46 +420,33 @@ const targetFor = (
 			return () => typeof api.users![":id"]!.posts!.get;
 		}
 		case "connect": {
-			return subject.modern
-				? async () => handshake(api.bye!.ws!() as SocketLike)
-				: undefined;
+			return subject.modern ? async () => handshake(api.bye!.ws!() as SocketLike) : undefined;
 		}
 		case "echo 64": {
 			return subject.modern ? clientEcho(api) : undefined;
 		}
 		case "first call": {
 			return async (i) =>
-				subject.create(created).users![":id"]!.posts!.get!({
-					params: { id: String(i) },
-				});
+				subject.create(created).users![":id"]!.posts!.get!({ params: { id: String(i) } });
 		}
 		case "fresh chain": {
 			return () => typeof subject.create("app").users![":id"]!.posts!.get;
 		}
 		case "get param": {
-			return async (i) =>
-				api.users![":id"]!.posts!.get!({ params: { id: String(i) } });
+			return async (i) => api.users![":id"]!.posts!.get!({ params: { id: String(i) } });
 		}
 		case "get param signal": {
 			return async (i) =>
-				api.users![":id"]!.posts!.get!({
-					params: { id: String(i) },
-					signal: LIVE_SIGNAL,
-				});
+				api.users![":id"]!.posts!.get!({ params: { id: String(i) }, signal: LIVE_SIGNAL });
 		}
 		case "get query": {
 			return async (i) =>
-				api.search!.get!({
-					query: { at: new Date(i), page: i, tags: ["a", "b"] },
-				});
+				api.search!.get!({ query: { at: new Date(i), page: i, tags: ["a", "b"] } });
 		}
 		case "global headers": {
 			const global = subject.create(created, GLOBAL_INIT);
 
-			return async (i) =>
-				global.users![":id"]!.posts!.get!({
-					params: { id: String(i) },
-				});
+			return async (i) => global.users![":id"]!.posts!.get!({ params: { id: String(i) } });
 		}
 		case "headers and cookies": {
 			return async (i) =>
@@ -513,10 +459,7 @@ const targetFor = (
 		case "init function": {
 			const global = subject.create(created, initFunction);
 
-			return async (i) =>
-				global.users![":id"]!.posts!.get!({
-					params: { id: String(i) },
-				});
+			return async (i) => global.users![":id"]!.posts!.get!({ params: { id: String(i) } });
 		}
 		case "post json": {
 			return async (i) => api.users!.post!({ body: { i, name: "a" } });
@@ -528,11 +471,8 @@ const targetFor = (
 			return subject.modern
 				? async () =>
 						drain(
-							(
-								(await api.feed!.get!()) as {
-									content: AsyncIterable<unknown>;
-								}
-							).content,
+							((await api.feed!.get!()) as { content: AsyncIterable<unknown> })
+								.content,
 						)
 				: undefined;
 		}
@@ -553,9 +493,7 @@ const scenario = (
 });
 
 const isReply = (value: unknown): value is { content: unknown } =>
-	typeof value === "object" &&
-	value !== null &&
-	REPLY_KEYS.every((key) => key in value);
+	typeof value === "object" && value !== null && REPLY_KEYS.every((key) => key in value);
 
 const normalizeFrame = (frame: unknown): unknown => {
 	const { data, event } = frame as Frame;
@@ -593,10 +531,7 @@ const MAP_CACHE: readonly Replacement[] = [
 		"let child = children[key];",
 		"let child = (children as unknown as Map<string, unknown>).get(key);",
 	],
-	[
-		"children[key] = child;",
-		"(children as unknown as Map<string, unknown>).set(key, child);",
-	],
+	["children[key] = child;", "(children as unknown as Map<string, unknown>).set(key, child);"],
 ];
 
 const EAGER_PATH: readonly Replacement[] = [
@@ -663,10 +598,7 @@ const EAGER_SSE: readonly Replacement[] = [
 ];
 
 const EAGER_ABORT_CONTROLLER: readonly Replacement[] = [
-	[
-		"\t\t\t: new OwnedRequest(url, requestInit);",
-		"\t\t\t: eagerOwner(url, requestInit);",
-	],
+	["\t\t\t: new OwnedRequest(url, requestInit);", "\t\t\t: eagerOwner(url, requestInit);"],
 	[
 		"const rebuildWith =",
 		`const eagerOwner = (url: string, init: BunFetchRequestInit): OwnedRequest => {
@@ -692,9 +624,7 @@ const rebuildWith =`,
 	],
 ];
 
-const NO_MEMORY_MARK: readonly Replacement[] = [
-	["	IN_MEMORY_REQUESTS.add(request);\n", ""],
-];
+const NO_MEMORY_MARK: readonly Replacement[] = [["	IN_MEMORY_REQUESTS.add(request);\n", ""]];
 
 const COPY_GLOBAL_HEADERS: readonly Replacement[] = [
 	[
@@ -769,11 +699,7 @@ const raceContent: BenchVariant<Subject> = {
 	load: async (root, copy) => loadSubject(root, copy),
 	name: "race content",
 	root: () =>
-		patchedRoot(
-			patchedRoot(currentRoot, TRANSPORT, NO_BODY_GUARD),
-			REPLY,
-			RACE_CONTENT,
-		),
+		patchedRoot(patchedRoot(currentRoot, TRANSPORT, NO_BODY_GUARD), REPLY, RACE_CONTENT),
 };
 
 const isHandshake = argument("mode") === "handshake";
@@ -808,29 +734,19 @@ try {
 			scenario("echo 64", ["socket"], 1),
 			scenario("connect", ["handshake"], 1),
 		],
-		target: (subject, target, mode) =>
-			targetFor(subject, target.name, mode),
+		target: (subject, target, mode) => targetFor(subject, target.name, mode),
 		// each handshake leaves a TIME_WAIT for 30 s, so the mode runs a fixed handful of them
 		time: isHandshake ? 0 : undefined,
 		title: "client",
 		variants: [
-			{
-				load: async (root, copy) => loadSubject(root, copy),
-				name: "current",
-			},
-			{
-				load: async (root, copy) => loadSubject(root, copy, true),
-				name: RAW,
-			},
+			{ load: async (root, copy) => loadSubject(root, copy), name: "current" },
+			{ load: async (root, copy) => loadSubject(root, copy, true), name: RAW },
 			variant("map cache", MAP_CACHE),
 			variant("eager path", EAGER_PATH),
 			variant("always await init", ALWAYS_AWAIT_INIT),
 			variant("spread request init", SPREAD_REQUEST_INIT),
 			variant("eager sse", EAGER_SSE, REPLY),
-			{
-				...variant("eager abort controller", EAGER_ABORT_CONTROLLER),
-				decided: false,
-			},
+			{ ...variant("eager abort controller", EAGER_ABORT_CONTROLLER), decided: false },
 			variant("no memory mark", NO_MEMORY_MARK, TRANSPORT),
 			variant("copy global headers", COPY_GLOBAL_HEADERS),
 			variant("no body guard", NO_BODY_GUARD, TRANSPORT),

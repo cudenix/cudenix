@@ -45,25 +45,15 @@ const NATIVE = "src/core/compile/native.ts";
 const DOT_SEGMENT = "src/utils/urls/is-dot-segment.ts";
 
 const filesOf = (root: string): string[] =>
-	existsSync(nodePath.join(root, DOT_SEGMENT))
-		? [DOT_SEGMENT, NATIVE]
-		: [NATIVE];
+	existsSync(nodePath.join(root, DOT_SEGMENT)) ? [DOT_SEGMENT, NATIVE] : [NATIVE];
 
 const GUARD = String.raw`if (isDotSegment(params[key]) || params[key].includes("\\"))`;
 
-const guardWith = (condition: string): readonly Replacement[] => [
-	[GUARD, `if (${condition})`],
-];
+const guardWith = (condition: string): readonly Replacement[] => [[GUARD, `if (${condition})`]];
 
-const withHelper = (
-	condition: string,
-	helper: string,
-): readonly Replacement[] => [
+const withHelper = (condition: string, helper: string): readonly Replacement[] => [
 	...guardWith(condition),
-	[
-		"const registerNativeRoute = (",
-		`${helper}\nconst registerNativeRoute = (`,
-	],
+	["const registerNativeRoute = (", `${helper}\nconst registerNativeRoute = (`],
 ];
 
 const HASH_AND_BACKSLASH_SCAN = withHelper(
@@ -107,9 +97,7 @@ const DOT_BY_FIRST_CHAR = guardWith(
 	String.raw`(params[key].charCodeAt(0) === 46 && isDotSegment(params[key])) || params[key].includes("\\")`,
 );
 
-const HASH_ONLY = guardWith(
-	'isDotSegment(params[key]) || params[key].includes("#")',
-);
+const HASH_ONLY = guardWith('isDotSegment(params[key]) || params[key].includes("#")');
 
 const DOT_ONLY = guardWith("isDotSegment(params[key])");
 
@@ -135,10 +123,7 @@ const guardsOf = (source: string): ReadonlySet<Guard> => {
 		guards.add("backslash");
 	}
 
-	if (
-		source.includes('("#")', loop) ||
-		source.includes("hasRawOnly(params[key])", loop)
-	) {
+	if (source.includes('("#")', loop) || source.includes("hasRawOnly(params[key])", loop)) {
 		guards.add("hash");
 	}
 
@@ -152,8 +137,7 @@ const scenario = (
 	falls?: Guard,
 ): Scenario => ({
 	falls,
-	inputs: () =>
-		Array.from({ length: BATCH }, () => ({ params: { ...params } })),
+	inputs: () => Array.from({ length: BATCH }, () => ({ params: { ...params } })),
 	name,
 	path,
 });
@@ -165,24 +149,18 @@ const loadSubject = (
 	guards?: ReadonlySet<Guard>,
 ): Subject => {
 	const source = patch(
-		sourceOf(root, filesOf(root), "registerNativeRoute", [
-			"LITERAL_SYNTAX_SOURCE",
-		]),
+		sourceOf(root, filesOf(root), "registerNativeRoute", ["LITERAL_SYNTAX_SOURCE"]),
 		replacements,
 	);
 
 	return {
 		guards: guards ?? guardsOf(source),
 		handlers: new Map(),
-		register: instantiate(source, copy, {
-			LITERAL_SYNTAX_SOURCE,
-		}) as Subject["register"],
+		register: instantiate(source, copy, { LITERAL_SYNTAX_SOURCE }) as Subject["register"],
 	};
 };
 
-const CURRENT_GUARDS = guardsOf(
-	sourceOf(currentRoot, filesOf(currentRoot), "registerNativeRoute"),
-);
+const CURRENT_GUARDS = guardsOf(sourceOf(currentRoot, filesOf(currentRoot), "registerNativeRoute"));
 
 const expectedOf = ({ falls }: Scenario): number =>
 	falls !== undefined && CURRENT_GUARDS.has(falls) ? FALLEN_BACK : DISPATCHED;
@@ -203,12 +181,7 @@ const handlerFor = (subject: Subject, path: string): Handler => {
 	subject.register(
 		routes,
 		"GET",
-		{
-			dispatch: (): number => DISPATCHED,
-			paramKeys: keys,
-			path,
-			response: undefined,
-		},
+		{ dispatch: (): number => DISPATCHED, paramKeys: keys, path, response: undefined },
 		(): number => FALLEN_BACK,
 	);
 
@@ -227,42 +200,26 @@ const variant = (
 	guards: readonly Guard[] | ReadonlySet<Guard>,
 ): BenchVariant<Subject> => ({
 	decided: true,
-	load: (root, copy) =>
-		loadSubject(root, copy, replacements, new Set(guards)),
+	load: (root, copy) => loadSubject(root, copy, replacements, new Set(guards)),
 	name,
 });
 
 await runBench<Subject, Probe>({
 	check: (output, current) =>
-		output === expectedOf(current as Scenario)
-			? undefined
-			: `answered ${String(output)}`,
+		output === expectedOf(current as Scenario) ? undefined : `answered ${String(output)}`,
 	scenarios: [
 		scenario("1 param", "/users/:id", { id: "42" }),
-		scenario("2 params", "/users/:id/posts/:post", {
-			id: "42",
-			post: "hello-world",
-		}),
-		scenario("uuid param", "/users/:id", {
-			id: "0b9b6d3e-5f0c-4c47-9b1e-7d2f4f1f6a21",
-		}),
+		scenario("2 params", "/users/:id/posts/:post", { id: "42", post: "hello-world" }),
+		scenario("uuid param", "/users/:id", { id: "0b9b6d3e-5f0c-4c47-9b1e-7d2f4f1f6a21" }),
 		scenario("dot segment", "/users/:id", { id: ".." }, "dot"),
-		scenario(
-			"backslash",
-			"/users/:id",
-			{ id: String.raw`a\b` },
-			"backslash",
-		),
+		scenario("backslash", "/users/:id", { id: String.raw`a\b` }, "backslash"),
 		scenario("hash", "/users/:id", { id: "abc#frag" }, "hash"),
 	],
 	target: (subject, current) => {
 		const { falls, path } = current as Scenario;
 
 		// a subject that answers the value another way than current runs no row of it, so every row compares the same work
-		if (
-			falls !== undefined &&
-			subject.guards.has(falls) !== CURRENT_GUARDS.has(falls)
-		) {
+		if (falls !== undefined && subject.guards.has(falls) !== CURRENT_GUARDS.has(falls)) {
 			return undefined;
 		}
 
@@ -282,10 +239,7 @@ await runBench<Subject, Probe>({
 		variant("hash or backslash indexOf", INDEX_OF, ALL),
 		// against the backslash guard of X6-3: the scan 0.90 on a uuid and 0.94 on 2 params, the RegExp 0.57–0.62, the first-char dot check 0.90–0.97; the guard costs 2–3 ns a param over dot segments only
 		variant("backslash scan", BACKSLASH_SCAN, ["backslash", "dot"]),
-		variant("dot or backslash regexp", DOT_OR_BACKSLASH_REGEXP, [
-			"backslash",
-			"dot",
-		]),
+		variant("dot or backslash regexp", DOT_OR_BACKSLASH_REGEXP, ["backslash", "dot"]),
 		variant("dot by first char", DOT_BY_FIRST_CHAR, ["backslash", "dot"]),
 		variant("hash only", HASH_ONLY, ["dot", "hash"]),
 		variant("dot segments only", DOT_ONLY, ["dot"]),

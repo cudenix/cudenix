@@ -7,8 +7,7 @@ import { unservableFileError } from "@/utils/files/unservable-file-error";
 
 const EXISTING = `${import.meta.dir}/../../fixtures/small.txt`;
 
-const missing = (): string =>
-	`${tmpdir()}/cudenix-missing-${crypto.randomUUID()}.txt`;
+const missing = (): string => `${tmpdir()}/cudenix-missing-${crypto.randomUUID()}.txt`;
 
 class NamedBlob extends Blob {
 	readonly name = missing();
@@ -42,22 +41,10 @@ describe("unservableFileError", () => {
 			() => Bun.file(path.relative(process.cwd(), missing())),
 			"ENOENT",
 		],
-		[
-			"a slice of a missing Bun.file",
-			() => Bun.file(missing()).slice(0, 1),
-			"ENOENT",
-		],
-		[
-			"a Bun.file below a file",
-			() => Bun.file(`${EXISTING}/below`),
-			"ENOTDIR",
-		],
+		["a slice of a missing Bun.file", () => Bun.file(missing()).slice(0, 1), "ENOENT"],
+		["a Bun.file below a file", () => Bun.file(`${EXISTING}/below`), "ENOTDIR"],
 		["a Bun.file of a directory", () => Bun.file(root), "EISDIR"],
-		[
-			"a Bun.file nobody can read",
-			() => Bun.file(path.join(root, "locked.txt")),
-			"EACCES",
-		],
+		["a Bun.file nobody can read", () => Bun.file(path.join(root, "locked.txt")), "EACCES"],
 	] as const)("should tell %s fails", (_, create, code) => {
 		expect(unservableFileError(create())).toMatchObject({ code });
 	});
@@ -68,20 +55,11 @@ describe("unservableFileError", () => {
 			"a Bun.file of an existing relative path",
 			() => Bun.file(path.relative(process.cwd(), EXISTING)),
 		],
-		[
-			"a Bun.file only its owner can read",
-			() => Bun.file(path.join(root, "private.txt")),
-		],
-		[
-			"a slice of an existing Bun.file",
-			() => Bun.file(EXISTING).slice(0, 1),
-		],
+		["a Bun.file only its owner can read", () => Bun.file(path.join(root, "private.txt"))],
+		["a slice of an existing Bun.file", () => Bun.file(EXISTING).slice(0, 1)],
 		["a Bun.file of a descriptor", () => Bun.file(0)],
 		["Bun.stdout", () => Bun.stdout],
-		[
-			"an S3File from an s3 URL",
-			() => Bun.file(`s3://bucket/${missing()}`),
-		],
+		["an S3File from an s3 URL", () => Bun.file(`s3://bucket/${missing()}`)],
 		[
 			"an S3File from an S3Client",
 			() =>

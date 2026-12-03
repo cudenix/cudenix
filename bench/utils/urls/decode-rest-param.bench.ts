@@ -34,10 +34,7 @@ const LOOK_BACK_LOOP: readonly Replacement[] = [
 		RAW_LOOP,
 		'  let hasEscape = !1;\n  for (let i = 0;i < value.length; i++) {\n    const charCode = value.charCodeAt(i);\n    if (charCode === 37)\n      hasEscape = !0;\n    else if (charCode === 46 && (i === 0 || value.charCodeAt(i - 1) === 47) && (endsSegment(value, i + 1) || value.charCodeAt(i + 1) === 46 && endsSegment(value, i + 2)))\n      return;\n  }\n  const segments = value.split("/");\n  if (!hasEscape)\n    return segments;',
 	],
-	[
-		"const decodeRestParam = (value) => {",
-		`${ENDS_SEGMENT}const decodeRestParam = (value) => {`,
-	],
+	["const decodeRestParam = (value) => {", `${ENDS_SEGMENT}const decodeRestParam = (value) => {`],
 ];
 
 const DOT_INDEX_LOOP: readonly Replacement[] = [
@@ -62,10 +59,7 @@ const SLASH_DOT_SEARCH: readonly Replacement[] = [
 ];
 
 const CALLBACK_REFERENCE: readonly Replacement[] = [
-	[
-		"segments.map((segment) => percentDecode(segment))",
-		"segments.map(percentDecode)",
-	],
+	["segments.map((segment) => percentDecode(segment))", "segments.map(percentDecode)"],
 ];
 
 const DECODED_CHECK: readonly Replacement[] = [
@@ -93,10 +87,7 @@ const SPLIT_ONLY_WITH_SLASH: readonly Replacement[] = [
 ];
 
 const cycle = (values: readonly string[]): BenchScenario<string>["inputs"] => {
-	const list = Array.from(
-		{ length: 256 },
-		(_, i) => values[i % values.length]!,
-	);
+	const list = Array.from({ length: 256 }, (_, i) => values[i % values.length]!);
 
 	return () => list;
 };
@@ -113,10 +104,7 @@ const loadDecoder = (
 	copy: string,
 	replacements: readonly Replacement[] = [],
 ): Subject => {
-	const source = patch(
-		sourceOf(root, filesOf(root), "decodeRestParam"),
-		replacements,
-	);
+	const source = patch(sourceOf(root, filesOf(root), "decodeRestParam"), replacements);
 
 	return instancesOf(source, copy);
 };
@@ -133,38 +121,18 @@ await runBench<Subject, string>({
 			? undefined
 			: output,
 	scenarios: [
+		{ inputs: cycle(["a/b/c", "src/core/x.ts", "2026/11/27", "v1/b/c"]), name: "3 segments" },
 		{
-			inputs: cycle(["a/b/c", "src/core/x.ts", "2026/11/27", "v1/b/c"]),
-			name: "3 segments",
-		},
-		{
-			inputs: cycle([
-				"a/b/c/d/e/f/g/h",
-				"src/core/compile/router/tables/buckets/x/y.ts",
-			]),
+			inputs: cycle(["a/b/c/d/e/f/g/h", "src/core/compile/router/tables/buckets/x/y.ts"]),
 			name: "8 segments",
 		},
+		{ inputs: cycle(["readme.md", "index", "2026-11-27", "a"]), name: "1 segment" },
 		{
-			inputs: cycle(["readme.md", "index", "2026-11-27", "a"]),
-			name: "1 segment",
-		},
-		{
-			inputs: cycle([
-				".well-known/x",
-				"a/.hidden/b",
-				".git/HEAD",
-				"x/.env",
-			]),
+			inputs: cycle([".well-known/x", "a/.hidden/b", ".git/HEAD", "x/.env"]),
 			name: "dot-led names",
 		},
-		{
-			inputs: cycle(["my%20files/a%20b/c", "docs/q%201/x", "a%20b"]),
-			name: "with %20",
-		},
-		{
-			inputs: cycle(["a%2F..%2Fsecret", "x/b%2Fc", "%2Fetc/passwd"]),
-			name: REJECTED,
-		},
+		{ inputs: cycle(["my%20files/a%20b/c", "docs/q%201/x", "a%20b"]), name: "with %20" },
+		{ inputs: cycle(["a%2F..%2Fsecret", "x/b%2Fc", "%2Fetc/passwd"]), name: REJECTED },
 	],
 	target: (create, scenario) => create(scenario.name),
 	title: "decodeRestParam",
@@ -177,8 +145,7 @@ await runBench<Subject, string>({
 		},
 		{
 			decided: true,
-			load: (root, copy) =>
-				loadDecoder(root, copy, SPLIT_ONLY_WITH_SLASH),
+			load: (root, copy) => loadDecoder(root, copy, SPLIT_ONLY_WITH_SLASH),
 			name: "split only with /",
 		},
 		{

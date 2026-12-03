@@ -168,10 +168,7 @@ export const parseUrlencoded = (
 					jsonKeys ??= new Set();
 					jsonKeys.add(key);
 				}
-			} else if (
-				typeof current === "string" ||
-				jsonKeys?.delete(key) === true
-			) {
+			} else if (typeof current === "string" || jsonKeys?.delete(key) === true) {
 				params[key] = [current, parsed];
 			} else {
 				(current as unknown[]).push(parsed);

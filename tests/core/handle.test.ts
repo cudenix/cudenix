@@ -4,13 +4,7 @@ import { rm } from "node:fs/promises";
 import type { Endpoint } from "@/core/compile/router";
 import { type AnyContext, Context } from "@/core/context";
 import { Cudenix } from "@/core/cudenix";
-import {
-	handle,
-	handleUpgrade,
-	parseParams,
-	respond,
-	upgradeRequired,
-} from "@/core/handle";
+import { handle, handleUpgrade, parseParams, respond, upgradeRequired } from "@/core/handle";
 import { type AnyModule, Module } from "@/core/module";
 import { ok } from "@/core/reply";
 import { LISTEN_SERVERS } from "@/core/servers";
@@ -29,15 +23,10 @@ const endpointOf = (
 	path: `/${string}`,
 	url: string,
 ): { endpoint: Endpoint; match: RegExpExecArray } => {
-	const app = new Cudenix(
-		new Module().route("GET", path, () => ok("v1")),
-	).compile();
+	const app = new Cudenix(new Module().route("GET", path, () => ok("v1"))).compile();
 	const methodData = appState(app).methods.GET!;
 
-	return {
-		endpoint: methodData.endpoints[0]!,
-		match: methodData.regexp!.exec(url)!,
-	};
+	return { endpoint: methodData.endpoints[0]!, match: methodData.regexp!.exec(url)! };
 };
 
 const routeOf = async (
@@ -81,38 +70,27 @@ describe("core/handle", () => {
 			const url = "http://localhost/a/x%20y";
 			const { endpoint, match } = endpointOf("/a/:id", url);
 
-			expect(parseParams(endpoint, new Request(url), match)).toEqual({
-				id: "x y",
-			});
+			expect(parseParams(endpoint, new Request(url), match)).toEqual({ id: "x y" });
 		});
 
 		it("should split and decode a rest param", () => {
 			const url = "http://localhost/f/a%20b/c";
 			const { endpoint, match } = endpointOf("/f/...path", url);
 
-			expect(parseParams(endpoint, new Request(url), match)).toEqual({
-				path: ["a b", "c"],
-			});
+			expect(parseParams(endpoint, new Request(url), match)).toEqual({ path: ["a b", "c"] });
 		});
 
 		it("should omit an optional param that is missing", () => {
 			const url = "http://localhost/o";
 			const { endpoint, match } = endpointOf("/o/:a?", url);
 
-			expect(
-				parseParams(endpoint, new Request(url), match),
-			).toStrictEqual({});
+			expect(parseParams(endpoint, new Request(url), match)).toStrictEqual({});
 		});
 	});
 
 	describe("respond", () => {
 		it("should apply the staged headers and cookies", () => {
-			const context = new Context(
-				request("/a"),
-				undefined,
-				"/a",
-				undefined,
-			);
+			const context = new Context(request("/a"), undefined, "/a", undefined);
 
 			context.response.content = ok("v1");
 			context.response.headers.set("x-a", "1");
@@ -218,9 +196,7 @@ describe("core/handle", () => {
 
 				expect(rejected.status).toBe(413);
 				expect(error.constructor).toBe(Error);
-				expect(error.message).toBe(
-					"Request body exceeded maxRequestBodySize",
-				);
+				expect(error.message).toBe("Request body exceeded maxRequestBodySize");
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -249,9 +225,7 @@ describe("core/handle", () => {
 		] as const)(
 			"should tell the body limit apart from a handler throwing %s",
 			async (_, thrown, status, logs) => {
-				const errors = spyOn(console, "error").mockReturnValue(
-					undefined,
-				);
+				const errors = spyOn(console, "error").mockReturnValue(undefined);
 
 				try {
 					const result = await new Cudenix(
@@ -259,12 +233,7 @@ describe("core/handle", () => {
 							// oxlint-disable-next-line typescript/only-throw-error -- a plain object carrying the message must not pass for the body limit
 							throw thrown;
 						}),
-					).fetch(
-						new Request("http://localhost/n", {
-							body: "x",
-							method: "POST",
-						}),
-					);
+					).fetch(new Request("http://localhost/n", { body: "x", method: "POST" }));
 
 					expect(result.status).toBe(status);
 					expect(await result.text()).toBe("");
@@ -293,17 +262,11 @@ describe("core/handle", () => {
 
 		it("should carry the prefixes of a group and of a used module", async () => {
 			const module = new Module()
-				.group(
-					(group) =>
-						group.route("GET", "/x", (context) =>
-							ok(context.route),
-						),
-					{ prefix: "/g" },
-				)
+				.group((group) => group.route("GET", "/x", (context) => ok(context.route)), {
+					prefix: "/g",
+				})
 				.use(
-					new Module({ prefix: "/m" }).route("GET", "/y", (context) =>
-						ok(context.route),
-					),
+					new Module({ prefix: "/m" }).route("GET", "/y", (context) => ok(context.route)),
 				);
 
 			expect(await routeOf(module, "/g/x")).toBe("/g/x");
@@ -317,9 +280,7 @@ describe("core/handle", () => {
 				return ok("v1");
 			});
 
-			expect(await routeOf(module, "/a/1", { method: "HEAD" })).toBe(
-				"/a/:id",
-			);
+			expect(await routeOf(module, "/a/1", { method: "HEAD" })).toBe("/a/:id");
 		});
 
 		it("should be the declared path on native and fallback routes", async () => {
@@ -342,10 +303,7 @@ describe("core/handle", () => {
 		it("should be undefined in memory and the injected server otherwise", async () => {
 			const app = new Cudenix(
 				new Module().route("GET", "/a", (context) =>
-					ok(
-						context.server?.requestIP(context.request.raw)
-							?.address ?? "none",
-					),
+					ok(context.server?.requestIP(context.request.raw)?.address ?? "none"),
 				),
 			);
 
@@ -359,11 +317,7 @@ describe("core/handle", () => {
 		it("should serve a reply, a stream and an event stream through a stub server that implements requestIP and timeout, as Bun serves them", async () => {
 			const timeouts: number[] = [];
 			const stub = {
-				requestIP: () => ({
-					address: "10.0.0.1",
-					family: "IPv4",
-					port: 1,
-				}),
+				requestIP: () => ({ address: "10.0.0.1", family: "IPv4", port: 1 }),
 				timeout: (_request: Request, seconds: number): void => {
 					timeouts.push(seconds);
 				},
@@ -371,10 +325,7 @@ describe("core/handle", () => {
 			const app = new Cudenix(
 				new Module()
 					.route("GET", "/ip", (context) =>
-						ok(
-							context.server?.requestIP(context.request.raw)
-								?.address ?? "none",
-						),
+						ok(context.server?.requestIP(context.request.raw)?.address ?? "none"),
 					)
 					.route("GET", "/stream", () =>
 						ok(
@@ -428,9 +379,7 @@ describe("core/handle", () => {
 		it("should leave the raw body to a handler without a body validator", async () => {
 			const app = new Cudenix(
 				new Module()
-					.route("POST", "/text", async (context) =>
-						ok(await context.request.raw.text()),
-					)
+					.route("POST", "/text", async (context) => ok(await context.request.raw.text()))
 					.route("POST", "/chunks", async (context) => {
 						let size = 0;
 
@@ -443,9 +392,7 @@ describe("core/handle", () => {
 					}),
 			);
 
-			const text = await app.fetch(
-				request("/text", { body: "raw body", method: "POST" }),
-			);
+			const text = await app.fetch(request("/text", { body: "raw body", method: "POST" }));
 			const chunks = await app.fetch(
 				request("/chunks", { body: "x".repeat(1000), method: "POST" }),
 			);
@@ -462,9 +409,7 @@ describe("core/handle", () => {
 				return ok({
 					host: parsed.host,
 					path: parsed.pathname,
-					protocol:
-						headers.get("x-forwarded-proto") ??
-						parsed.protocol.slice(0, -1),
+					protocol: headers.get("x-forwarded-proto") ?? parsed.protocol.slice(0, -1),
 				});
 			});
 			const app = new Cudenix(module);
@@ -544,10 +489,7 @@ describe("core/handle", () => {
 			const { endpoint, match } = endpointOf("/a/:id", url);
 			const { connection: _connection, ...headers } = HANDSHAKE;
 			let runs = 0;
-			const call = (
-				fallback: Parameters<typeof handleUpgrade>[3],
-				connection?: string,
-			) =>
+			const call = (fallback: Parameters<typeof handleUpgrade>[3], connection?: string) =>
 				handleUpgrade(
 					endpoint,
 					() => {
@@ -557,10 +499,7 @@ describe("core/handle", () => {
 					fallback,
 					true,
 					request("/a/1", {
-						headers:
-							connection === undefined
-								? headers
-								: { ...headers, connection },
+						headers: connection === undefined ? headers : { ...headers, connection },
 					}),
 					upgrading(true),
 					match,
@@ -612,14 +551,10 @@ describe("core/handle", () => {
 
 			const upgraded = await call(true, upgrading(true));
 			const refused = await call(true, upgrading(false));
-			const asynchronous = await call(
-				true,
-				upgrading(true),
-				async (context) => {
-					await Promise.resolve();
-					stage(context);
-				},
-			);
+			const asynchronous = await call(true, upgrading(true), async (context) => {
+				await Promise.resolve();
+				stage(context);
+			});
 			const replaced = await call(true, upgrading(true), (context) => {
 				context.response.content = ok("replaced");
 			});
@@ -648,10 +583,7 @@ describe("core/handle", () => {
 
 			LISTEN_SERVERS.set(listened, 10);
 
-			for (const result of [
-				await call(undefined),
-				await call(listened),
-			]) {
+			for (const result of [await call(undefined), await call(listened)]) {
 				expect(result!.status).toBe(426);
 				expect(result!.headers.get("upgrade")).toBe("websocket");
 			}
@@ -660,11 +592,9 @@ describe("core/handle", () => {
 		it("should answer 500 and log in memory with a server that listen did not create", async () => {
 			const { endpoint, match } = endpointOf("/a/:id", url);
 			const logged: unknown[] = [];
-			const spy = spyOn(console, "error").mockImplementation(
-				(value: unknown) => {
-					logged.push(value);
-				},
-			);
+			const spy = spyOn(console, "error").mockImplementation((value: unknown) => {
+				logged.push(value);
+			});
 
 			try {
 				const result = await handleUpgrade(

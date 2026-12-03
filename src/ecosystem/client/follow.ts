@@ -3,28 +3,17 @@ import type { MaybePromise } from "@/utils/types/maybe-promise";
 
 export interface FollowTools {
 	readonly appOrigin: string;
-	readonly bunOptionsOf: (
-		init: BunFetchRequestInit,
-	) => BunFetchRequestInit | undefined;
+	readonly bunOptionsOf: (init: BunFetchRequestInit) => BunFetchRequestInit | undefined;
 	readonly decode: (response: Response) => Response;
-	readonly fetchInMemory: (
-		app: AnyCudenix,
-		request: Request,
-	) => MaybePromise<Response>;
+	readonly fetchInMemory: (app: AnyCudenix, request: Request) => MaybePromise<Response>;
 	readonly isRedirect: (status: number) => boolean;
 	readonly markRedirected: (response: Response, url: string) => void;
 	readonly OwnedRequest: typeof OwnedRequest;
 }
 
-const BODY_HEADERS = [
-	"content-encoding",
-	"content-language",
-	"content-location",
-	"content-type",
-];
+const BODY_HEADERS = ["content-encoding", "content-language", "content-location", "content-type"];
 const CREDENTIAL_HEADERS = ["authorization", "cookie", "proxy-authorization"];
-const FETCH_HINT =
-	". For more information, pass `verbose: true` in the second argument to fetch()";
+const FETCH_HINT = ". For more information, pass `verbose: true` in the second argument to fetch()";
 const MAX_REDIRECTS = 126;
 
 const deleteHeaders = (headers: Headers, names: readonly string[]): void => {
@@ -37,19 +26,12 @@ const deleteHeaders = (headers: Headers, names: readonly string[]): void => {
 const fetchError = (code: string, path: string, reason?: string): TypeError =>
 	Object.assign(
 		new TypeError(
-			reason === undefined
-				? `${code} fetching "${path}"${FETCH_HINT}`
-				: `${code}: ${reason}`,
+			reason === undefined ? `${code} fetching "${path}"${FETCH_HINT}` : `${code}: ${reason}`,
 		),
 		{ code, errno: 0, path },
 	);
 
-const settle = (
-	response: Response,
-	url: string,
-	hops: number,
-	tools: FollowTools,
-): Response => {
+const settle = (response: Response, url: string, hops: number, tools: FollowTools): Response => {
 	if (hops > 0) {
 		tools.markRedirected(response, url);
 	} else if (response.url === "") {
@@ -99,11 +81,7 @@ const hop = async (
 	const url = URL.parse(location, request.url);
 
 	if (url === null) {
-		throw fetchError(
-			"RedirectURLInvalid",
-			path,
-			"Redirect URL in Location header is invalid.",
-		);
+		throw fetchError("RedirectURLInvalid", path, "Redirect URL in Location header is invalid.");
 	}
 
 	if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -175,5 +153,4 @@ export const follow = (
 	init: BunFetchRequestInit,
 	response: Response,
 	tools: FollowTools,
-): Promise<Response> =>
-	hop(app, request, init, response, 0, request.url, tools);
+): Promise<Response> => hop(app, request, init, response, 0, request.url, tools);

@@ -10,9 +10,7 @@ describe("core/group", () => {
 	describe("prefixes", () => {
 		it("should serve group routes at the parent's root when no prefix is given", async () => {
 			await using server = serveApp(
-				new Module().group((module) =>
-					module.route("GET", "/a", () => ok("v1")),
-				),
+				new Module().group((module) => module.route("GET", "/a", () => ok("v1"))),
 			);
 
 			const result = await server.fetch("/a");
@@ -23,10 +21,9 @@ describe("core/group", () => {
 
 		it("should treat a root group prefix the same as no prefix", async () => {
 			await using server = serveApp(
-				new Module().group(
-					(module) => module.route("GET", "/a", () => ok("v1")),
-					{ prefix: "/" },
-				),
+				new Module().group((module) => module.route("GET", "/a", () => ok("v1")), {
+					prefix: "/",
+				}),
 			);
 
 			const result = await server.fetch("/a");
@@ -37,10 +34,9 @@ describe("core/group", () => {
 
 		it("should serve group routes under the group prefix", async () => {
 			await using server = serveApp(
-				new Module().group(
-					(module) => module.route("GET", "/a", () => ok("v1")),
-					{ prefix: "/v1" },
-				),
+				new Module().group((module) => module.route("GET", "/a", () => ok("v1")), {
+					prefix: "/v1",
+				}),
 			);
 
 			const prefixed = await server.fetch("/v1/a");
@@ -53,10 +49,9 @@ describe("core/group", () => {
 
 		it("should serve routes under a multi-segment group prefix", async () => {
 			await using server = serveApp(
-				new Module().group(
-					(module) => module.route("GET", "/a", () => ok("v1")),
-					{ prefix: "/v1/v2" },
-				),
+				new Module().group((module) => module.route("GET", "/a", () => ok("v1")), {
+					prefix: "/v1/v2",
+				}),
 			);
 
 			const prefixed = await server.fetch("/v1/v2/a");
@@ -69,10 +64,9 @@ describe("core/group", () => {
 
 		it("should serve a root route at the group prefix itself", async () => {
 			await using server = serveApp(
-				new Module().group(
-					(module) => module.route("GET", "/", () => ok("v1")),
-					{ prefix: "/v1" },
-				),
+				new Module().group((module) => module.route("GET", "/", () => ok("v1")), {
+					prefix: "/v1",
+				}),
 			);
 
 			const exact = await server.fetch("/v1");
@@ -85,10 +79,9 @@ describe("core/group", () => {
 
 		it("should match a param segment declared in the group prefix", async () => {
 			await using server = serveApp(
-				new Module().group(
-					(module) => module.route("GET", "/a", () => ok("v1")),
-					{ prefix: "/v1/:p1" },
-				),
+				new Module().group((module) => module.route("GET", "/a", () => ok("v1")), {
+					prefix: "/v1/:p1",
+				}),
 			);
 
 			const hit = await server.fetch("/v1/1/a");
@@ -138,11 +131,7 @@ describe("core/group", () => {
 				new Module().group(
 					(module) =>
 						module.use(
-							new Module({ prefix: "/v2" }).route(
-								"GET",
-								"/a",
-								() => ok("v1"),
-							),
+							new Module({ prefix: "/v2" }).route("GET", "/a", () => ok("v1")),
 						),
 					{ prefix: "/v1" },
 				),
@@ -162,8 +151,7 @@ describe("core/group", () => {
 					(outer) =>
 						outer.use(
 							new Module({ prefix: "/v2" }).group(
-								(inner) =>
-									inner.route("GET", "/a", () => ok("v1")),
+								(inner) => inner.route("GET", "/a", () => ok("v1")),
 								{ prefix: "/v3" },
 							),
 						),
@@ -182,15 +170,10 @@ describe("core/group", () => {
 		it("should keep a group declared after a prefixed use out of the used prefix", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module({ prefix: "/v1" }).route("GET", "/a", () =>
-							ok("v1"),
-						),
-					)
-					.group(
-						(module) => module.route("GET", "/b", () => ok("v2")),
-						{ prefix: "/v2" },
-					),
+					.use(new Module({ prefix: "/v1" }).route("GET", "/a", () => ok("v1")))
+					.group((module) => module.route("GET", "/b", () => ok("v2")), {
+						prefix: "/v2",
+					}),
 			);
 
 			const used = await server.fetch("/v1/a");
@@ -205,15 +188,10 @@ describe("core/group", () => {
 		it("should apply a used module's middleware to a group declared after the use", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module().middleware(() =>
-							fail("blocked", { status: 403 }),
-						),
-					)
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v1")),
-						{ prefix: "/v1" },
-					),
+					.use(new Module().middleware(() => fail("blocked", { status: 403 })))
+					.group((module) => module.route("GET", "/a", () => ok("v1")), {
+						prefix: "/v1",
+					}),
 			);
 
 			const result = await server.fetch("/v1/a");
@@ -227,10 +205,7 @@ describe("core/group", () => {
 				new Module()
 					.use(new Module().store(() => ({ a: "v1" })))
 					.group(
-						(module) =>
-							module.route("GET", "/a", (context) =>
-								ok(context.store.a),
-							),
+						(module) => module.route("GET", "/a", (context) => ok(context.store.a)),
 						{ prefix: "/v1" },
 					),
 			);
@@ -247,9 +222,7 @@ describe("core/group", () => {
 					(module) =>
 						module
 							.middleware(() => fail("blocked", { status: 403 }))
-							.use(
-								new Module().route("GET", "/a", () => ok("v1")),
-							),
+							.use(new Module().route("GET", "/a", () => ok("v1"))),
 					{ prefix: "/v1" },
 				),
 			);
@@ -266,10 +239,9 @@ describe("core/group", () => {
 			await using server = serveApp(
 				new Module().group(
 					(outer) =>
-						outer.group(
-							(inner) => inner.route("GET", "/a", () => ok("v1")),
-							{ prefix: "/v2" },
-						),
+						outer.group((inner) => inner.route("GET", "/a", () => ok("v1")), {
+							prefix: "/v2",
+						}),
 					{ prefix: "/v1" },
 				),
 			);
@@ -288,11 +260,9 @@ describe("core/group", () => {
 					(outer) =>
 						outer
 							.middleware(() => fail("blocked", { status: 403 }))
-							.group(
-								(inner) =>
-									inner.route("GET", "/a", () => ok("v1")),
-								{ prefix: "/v2" },
-							),
+							.group((inner) => inner.route("GET", "/a", () => ok("v1")), {
+								prefix: "/v2",
+							}),
 					{ prefix: "/v1" },
 				),
 			);
@@ -311,9 +281,7 @@ describe("core/group", () => {
 							.group(
 								(inner) =>
 									inner
-										.middleware(() =>
-											fail("blocked", { status: 403 }),
-										)
+										.middleware(() => fail("blocked", { status: 403 }))
 										.route("GET", "/a", () => ok("v1")),
 								{ prefix: "/v2" },
 							)
@@ -335,14 +303,10 @@ describe("core/group", () => {
 		it("should serve sibling groups under their own prefixes", async () => {
 			await using server = serveApp(
 				new Module()
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v1")),
-						{ prefix: "/v1" },
-					)
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v2")),
-						{ prefix: "/v2" },
-					),
+					.group((module) => module.route("GET", "/a", () => ok("v1")), { prefix: "/v1" })
+					.group((module) => module.route("GET", "/a", () => ok("v2")), {
+						prefix: "/v2",
+					}),
 			);
 
 			const first = await server.fetch("/v1/a");
@@ -355,14 +319,10 @@ describe("core/group", () => {
 		it("should merge routes from sibling groups sharing a prefix", async () => {
 			await using server = serveApp(
 				new Module()
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v1")),
-						{ prefix: "/v1" },
-					)
-					.group(
-						(module) => module.route("GET", "/b", () => ok("v2")),
-						{ prefix: "/v1" },
-					),
+					.group((module) => module.route("GET", "/a", () => ok("v1")), { prefix: "/v1" })
+					.group((module) => module.route("GET", "/b", () => ok("v2")), {
+						prefix: "/v1",
+					}),
 			);
 
 			const first = await server.fetch("/v1/a");
@@ -378,16 +338,13 @@ describe("core/group", () => {
 					.group(
 						(module) =>
 							module
-								.middleware(() =>
-									fail("blocked", { status: 403 }),
-								)
+								.middleware(() => fail("blocked", { status: 403 }))
 								.route("GET", "/a", () => ok("v1")),
 						{ prefix: "/v1" },
 					)
-					.group(
-						(module) => module.route("GET", "/b", () => ok("v2")),
-						{ prefix: "/v1" },
-					),
+					.group((module) => module.route("GET", "/b", () => ok("v2")), {
+						prefix: "/v1",
+					}),
 			);
 
 			const denied = await server.fetch("/v1/a");
@@ -404,16 +361,13 @@ describe("core/group", () => {
 					.group(
 						(module) =>
 							module
-								.middleware(() =>
-									fail("blocked", { status: 403 }),
-								)
+								.middleware(() => fail("blocked", { status: 403 }))
 								.route("GET", "/a", () => ok("v1")),
 						{ prefix: "/v1" },
 					)
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v2")),
-						{ prefix: "/v2" },
-					),
+					.group((module) => module.route("GET", "/a", () => ok("v2")), {
+						prefix: "/v2",
+					}),
 			);
 
 			const denied = await server.fetch("/v1/a");
@@ -430,9 +384,7 @@ describe("core/group", () => {
 					.group(
 						(module) =>
 							module
-								.middleware(() =>
-									fail("blocked", { status: 403 }),
-								)
+								.middleware(() => fail("blocked", { status: 403 }))
 								.route("GET", "/a", () => ok("v1")),
 						{ prefix: "/v1" },
 					)
@@ -450,10 +402,7 @@ describe("core/group", () => {
 		it("should not nest sibling routes declared after a prefixed group under its prefix", async () => {
 			await using server = serveApp(
 				new Module()
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v1")),
-						{ prefix: "/v1" },
-					)
+					.group((module) => module.route("GET", "/a", () => ok("v1")), { prefix: "/v1" })
 					.route("GET", "/b", () => ok("v2")),
 			);
 
@@ -472,15 +421,11 @@ describe("core/group", () => {
 			const parentFirst = new Cudenix(
 				new Module()
 					.route("GET", "/a", () => ok("parent"))
-					.group((module) =>
-						module.route("GET", "/a", () => ok("group")),
-					),
+					.group((module) => module.route("GET", "/a", () => ok("group"))),
 			);
 			const groupFirst = new Cudenix(
 				new Module()
-					.group((module) =>
-						module.route("GET", "/a", () => ok("group")),
-					)
+					.group((module) => module.route("GET", "/a", () => ok("group")))
 					.route("GET", "/a", () => ok("parent")),
 			);
 
@@ -500,9 +445,7 @@ describe("core/group", () => {
 						module
 							.route("GET", "/", (context) => ok(context.route))
 							.route("GET", "/a", (context) => ok(context.route))
-							.route("GET", "/b/", (context) =>
-								ok(context.route),
-							),
+							.route("GET", "/b/", (context) => ok(context.route)),
 					{ prefix: "/v1/" },
 				),
 			);
@@ -531,9 +474,7 @@ describe("core/group", () => {
 					.group(
 						(module) =>
 							module
-								.middleware(() =>
-									fail("blocked", { status: 403 }),
-								)
+								.middleware(() => fail("blocked", { status: 403 }))
 								.route("GET", "/b", () => ok("v2")),
 						{ prefix: "/v1" },
 					),
@@ -597,10 +538,7 @@ describe("core/group", () => {
 		it("should not apply a parent middleware declared after the group to grouped routes", async () => {
 			await using server = serveApp(
 				new Module()
-					.group(
-						(module) => module.route("GET", "/a", () => ok("v1")),
-						{ prefix: "/v1" },
-					)
+					.group((module) => module.route("GET", "/a", () => ok("v1")), { prefix: "/v1" })
 					.middleware(() => fail("blocked", { status: 403 }))
 					.route("GET", "/b", () => ok("v2")),
 			);
@@ -622,16 +560,12 @@ describe("core/group", () => {
 							module
 								.store((): { b: string } => ({ b: "v2" }))
 								.route("GET", "/a", (context) => {
-									expectTypeOf(
-										context.store,
-									).branded.toEqualTypeOf<{
+									expectTypeOf(context.store).branded.toEqualTypeOf<{
 										a: string;
 										b: string;
 									}>();
 
-									return ok(
-										`${context.store.a}:${context.store.b}`,
-									);
+									return ok(`${context.store.a}:${context.store.b}`);
 								}),
 						{ prefix: "/v1" },
 					),
@@ -656,9 +590,7 @@ describe("core/group", () => {
 
 									return { a: "v1" };
 								})
-								.route("GET", "/a", (context) =>
-									ok(context.store.a),
-								),
+								.route("GET", "/a", (context) => ok(context.store.a)),
 						{ prefix: "/v1" },
 					)
 					.route("GET", "/b", () => ok("v2")),
@@ -683,10 +615,7 @@ describe("core/group", () => {
 						return { a: "v1" };
 					})
 					.group(
-						(module) =>
-							module.route("GET", "/a", (context) =>
-								ok(context.store.a),
-							),
+						(module) => module.route("GET", "/a", (context) => ok(context.store.a)),
 						{ prefix: "/v1" },
 					),
 			);
@@ -704,9 +633,7 @@ describe("core/group", () => {
 						(module) =>
 							module
 								.store(() => ({ a: "v1" }))
-								.route("GET", "/a", (context) =>
-									ok(context.store.a),
-								),
+								.route("GET", "/a", (context) => ok(context.store.a)),
 						{ prefix: "/v1" },
 					)
 					.route("GET", "/b", (context) =>
@@ -762,10 +689,9 @@ describe("core/group", () => {
 
 		it("should serve a static-value route inside a group at the composed path", async () => {
 			await using server = serveApp(
-				new Module().group(
-					(module) => module.route("GET", "/a", ok("v1")),
-					{ prefix: "/v1" },
-				),
+				new Module().group((module) => module.route("GET", "/a", ok("v1")), {
+					prefix: "/v1",
+				}),
 			);
 
 			const prefixed = await server.fetch("/v1/a");
@@ -780,9 +706,7 @@ describe("core/group", () => {
 			const admin = new Module()
 				.middleware(() => fail("forbidden", { status: 403 }))
 				.route("GET", "/users", () => ok("users"));
-			const app = new Cudenix(
-				new Module().group(() => admin, { prefix: "/admin" }),
-			);
+			const app = new Cudenix(new Module().group(() => admin, { prefix: "/admin" }));
 
 			expect(() => app.compile()).toThrow(
 				'group "/admin" callback must return the module it receives',
@@ -801,9 +725,7 @@ describe("core/group", () => {
 					{ prefix: "/admin" },
 				);
 			const app = new Cudenix(
-				new Module()
-					.use(guarded)
-					.route("GET", "/users", () => ok("users")),
+				new Module().use(guarded).route("GET", "/users", () => ok("users")),
 			);
 
 			expect(() => app.compile()).toThrow(
@@ -822,12 +744,8 @@ describe("core/group", () => {
 					{ prefix: "/admin" },
 				),
 			);
-			const first = await app.fetch(
-				new Request("http://localhost/admin/a"),
-			);
-			const second = await app.fetch(
-				new Request("http://localhost/admin/b"),
-			);
+			const first = await app.fetch(new Request("http://localhost/admin/a"));
+			const second = await app.fetch(new Request("http://localhost/admin/b"));
 
 			expect(await first.text()).toBe("a");
 			expect(await second.text()).toBe("b");
@@ -839,9 +757,7 @@ describe("core/group", () => {
 				.route("GET", "/users", () => ok("users"));
 
 			await using server = serveApp(
-				new Module().group((group) => group.use(admin), {
-					prefix: "/admin",
-				}),
+				new Module().group((group) => group.use(admin), { prefix: "/admin" }),
 			);
 
 			const result = await server.fetch("/admin/users");

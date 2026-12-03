@@ -8,9 +8,7 @@ const coverSegment = (segment: string): string[] => {
 	}
 
 	const upper = `/${encodePathLiteral(segment)}`;
-	const lower = upper.replaceAll(PERCENT_ESCAPE, (escape) =>
-		escape.toLowerCase(),
-	);
+	const lower = upper.replaceAll(PERCENT_ESCAPE, (escape) => escape.toLowerCase());
 
 	return upper === lower ? [upper] : [upper, lower];
 };
@@ -31,9 +29,7 @@ export const coverKeys = (path: string): string[] => {
 		if (segment.startsWith("...") || isPatternSegment(segment)) {
 			const wildcards = keys.map((key) => `${key}/*`);
 
-			return isOptional
-				? [...keys.map((key) => key || "/"), ...wildcards]
-				: wildcards;
+			return isOptional ? [...keys.map((key) => key || "/"), ...wildcards] : wildcards;
 		}
 
 		const pieces = coverSegment(segment);

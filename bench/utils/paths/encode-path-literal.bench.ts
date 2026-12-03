@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Check = (literal: string) => boolean;
 
@@ -21,9 +16,7 @@ const CHAR_LOOP = `return (literal) => {
 	return false;
 };`;
 
-const segments = (
-	make: (i: number) => string,
-): BenchScenario<string>["inputs"] => {
+const segments = (make: (i: number) => string): BenchScenario<string>["inputs"] => {
 	const list = Array.from({ length: 256 }, (_, i) => make(i));
 
 	return () => list;
@@ -32,26 +25,17 @@ const segments = (
 await runBench<Subject, string>({
 	scenarios: [
 		{ inputs: segments((i) => `users${i % 7}`), name: "short ascii" },
-		{
-			inputs: segments((i) => `organization-settings-${i % 7}-members`),
-			name: "long ascii",
-		},
-		{
-			inputs: segments((i) => `caf${i % 2 ? "é" : "e"}`),
-			name: "non-ascii",
-		},
+		{ inputs: segments((i) => `organization-settings-${i % 7}-members`), name: "long ascii" },
+		{ inputs: segments((i) => `caf${i % 2 ? "é" : "e"}`), name: "non-ascii" },
 	],
 	target: (create, scenario) => create(scenario.name),
 	title: "needsPathEncoding",
 	variants: [
-		sourceVariant("current", (root) =>
-			sourceOf(root, FILE, "needsPathEncoding"),
-		),
+		sourceVariant("current", (root) => sourceOf(root, FILE, "needsPathEncoding")),
 		sourceVariant("char code loop", () => CHAR_LOOP, { decided: true }),
 		sourceVariant(
 			"RegExp test without u",
-			() =>
-				'const SYNTAX = /[^!-~]|["#<>?^`{}]/;\nreturn (literal) => SYNTAX.test(literal);',
+			() => 'const SYNTAX = /[^!-~]|["#<>?^`{}]/;\nreturn (literal) => SYNTAX.test(literal);',
 			{ decided: true },
 		),
 	],

@@ -22,11 +22,7 @@ export const compareRoutes = (a: CompiledRoute, b: CompiledRoute): number => {
 	return a.ranks.length - b.ranks.length;
 };
 
-const duplicateRoute = (
-	method: string,
-	path: string,
-	others: readonly string[],
-): Error => {
+const duplicateRoute = (method: string, path: string, others: readonly string[]): Error => {
 	const names = others.map((other) => `"${method} ${other}"`);
 	const last = names.pop()!;
 
@@ -129,22 +125,15 @@ const rejectCoveredIn = (
 	for (let i = 0; i < group.length; i++) {
 		const { path, pattern } = compiled[group[i]!]!;
 
-		if (
-			i > 0 &&
-			checked?.has(group[i]!) !== false &&
-			isVariablePattern(pattern)
-		) {
+		if (i > 0 && checked?.has(group[i]!) !== false && isVariablePattern(pattern)) {
 			// a route with optionals is one route per optional run, each of them must answer some url, and all of them hidden hide the route
-			const shapes = path.includes("?")
-				? expandOptionalPath(path)
-				: [path];
+			const shapes = path.includes("?") ? expandOptionalPath(path) : [path];
 
 			for (let j = 0; j < shapes.length; j++) {
 				const hiding = cover.cover(shapes[j]!);
 
 				if (hiding !== undefined) {
-					const covering =
-						shapes.length === 1 ? hiding : cover.cover(path);
+					const covering = shapes.length === 1 ? hiding : cover.cover(path);
 
 					throw covering === undefined
 						? hiddenVariant(method, path, shapes[j]!, hiding)
@@ -222,21 +211,13 @@ const rejectCovered = (
 		// a route whose second segment is a static only meets the ones with the same static there or with a param, an optional or a rest
 		for (const same of seconds.values()) {
 			if (same.length + wild.length > 1) {
-				rejectCoveredIn(
-					method,
-					compiled,
-					[...same, ...wild],
-					new Set(same),
-				);
+				rejectCoveredIn(method, compiled, [...same, ...wild], new Set(same));
 			}
 		}
 	}
 };
 
-export const rejectDuplicates = (
-	method: string,
-	compiled: CompiledRoute[],
-): void => {
+export const rejectDuplicates = (method: string, compiled: CompiledRoute[]): void => {
 	const patterns = new Map<string, number>();
 	const fixedKeys: string[] = [];
 	const variableKeys = new Set<string>();
@@ -266,11 +247,7 @@ export const rejectDuplicates = (
 		fixedKeys.push(first);
 	}
 
-	for (
-		let i = 0;
-		!isShared && variableKeys.size > 0 && i < fixedKeys.length;
-		i++
-	) {
+	for (let i = 0; !isShared && variableKeys.size > 0 && i < fixedKeys.length; i++) {
 		isShared = variableKeys.has(fixedKeys[i]!);
 	}
 

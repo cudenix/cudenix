@@ -6,10 +6,7 @@ import { joinRoutes, type ServedFetch } from "@/core/listen-routes";
 import type { AnyModule } from "@/core/module";
 import { BUN_IDLE_TIMEOUT, LISTEN_SERVERS } from "@/core/servers";
 import type { SocketServerOptions } from "@/core/socket";
-import {
-	UNSERVED,
-	type UnservedRequest,
-} from "@/utils/requests/in-memory-requests";
+import { UNSERVED, type UnservedRequest } from "@/utils/requests/in-memory-requests";
 import type { HttpMethod } from "@/utils/types/http-method";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 import type { PartialOrUndefined } from "@/utils/types/partial-or-undefined";
@@ -33,10 +30,7 @@ export type ListenOptions = {
 	websocket?: SocketServerOptions | undefined;
 } & PartialOrUndefined<
 	XOR<
-		Omit<
-			Bun.Serve.HostnamePortServeOptions<unknown>,
-			"error" | "idleTimeout"
-		>,
+		Omit<Bun.Serve.HostnamePortServeOptions<unknown>, "error" | "idleTimeout">,
 		Omit<Bun.Serve.UnixServeOptions<unknown>, "error">
 	>
 >;
@@ -177,8 +171,7 @@ Cudenix.prototype.listen = function (
 					...serveOptions,
 					websocket: {
 						...websocket,
-						maxPayloadLength:
-							websocket?.maxPayloadLength ?? MEBIBYTE,
+						maxPayloadLength: websocket?.maxPayloadLength ?? MEBIBYTE,
 						...this.websocket,
 					},
 				}) as Bun.Serve.Options<unknown>,

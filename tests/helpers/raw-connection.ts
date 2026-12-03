@@ -21,9 +21,7 @@ const parseHead = (head: Buffer): { headers: Headers; status: number } => {
 	return { headers, status: Number(statusLine.slice(9, 12)) };
 };
 
-export const openRawConnection = async (
-	unix: string,
-): Promise<RawConnection> => {
+export const openRawConnection = async (unix: string): Promise<RawConnection> => {
 	let buffered = Buffer.alloc(0);
 	let isClosed = false;
 	let wake: (() => void) | undefined;
@@ -59,19 +57,12 @@ export const openRawConnection = async (
 			const end = buffered.indexOf(HEAD_END);
 
 			if (end !== -1) {
-				const { headers, status } = parseHead(
-					buffered.subarray(0, end),
-				);
+				const { headers, status } = parseHead(buffered.subarray(0, end));
 				const declared = headers.get("content-length");
-				const length =
-					isHead || status === 101 || declared === null
-						? 0
-						: Number(declared);
+				const length = isHead || status === 101 || declared === null ? 0 : Number(declared);
 
 				if (buffered.length >= end + 4 + length) {
-					const body = new Uint8Array(
-						buffered.subarray(end + 4, end + 4 + length),
-					);
+					const body = new Uint8Array(buffered.subarray(end + 4, end + 4 + length));
 
 					buffered = buffered.subarray(end + 4 + length);
 

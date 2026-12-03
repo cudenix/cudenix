@@ -37,13 +37,9 @@ describe("core/cudenix types", () => {
 	describe("instance", () => {
 		it("should carry the module it was built from", () => {
 			expectTypeOf(app).toEqualTypeOf<Cudenix<typeof module>>();
-			expectTypeOf<NonNullable<(typeof app)["~module"]>>().toEqualTypeOf<
-				typeof module
-			>();
+			expectTypeOf<NonNullable<(typeof app)["~module"]>>().toEqualTypeOf<typeof module>();
 			expectTypeOf<
-				NonNullable<
-					NonNullable<(typeof app)["~module"]>["~routes"]
-				>["a"]["get"]["method"]
+				NonNullable<NonNullable<(typeof app)["~module"]>["~routes"]>["a"]["get"]["method"]
 			>().toEqualTypeOf<"GET">();
 		});
 
@@ -66,9 +62,7 @@ describe("core/cudenix types", () => {
 		});
 
 		it("should construct and narrow like a class", () => {
-			expectTypeOf(Cudenix).constructorParameters.toEqualTypeOf<
-				[module: AnyModule]
-			>();
+			expectTypeOf(Cudenix).constructorParameters.toEqualTypeOf<[module: AnyModule]>();
 			expectTypeOf(Cudenix.prototype).toEqualTypeOf<Cudenix<AnyModule>>();
 
 			const value: unknown = app;
@@ -80,12 +74,8 @@ describe("core/cudenix types", () => {
 
 		it("should return the app from compile and the server from listen", () => {
 			expectTypeOf(app.compile()).toEqualTypeOf<typeof app>();
-			expectTypeOf<ReturnType<(typeof app)["listen"]>>().toEqualTypeOf<
-				Bun.Server<unknown>
-			>();
-			expectTypeOf(app.server).toEqualTypeOf<
-				Bun.Server<unknown> | undefined
-			>();
+			expectTypeOf<ReturnType<(typeof app)["listen"]>>().toEqualTypeOf<Bun.Server<unknown>>();
+			expectTypeOf(app.server).toEqualTypeOf<Bun.Server<unknown> | undefined>();
 		});
 
 		it("should type fetch as a detached function", () => {
@@ -94,9 +84,7 @@ describe("core/cudenix types", () => {
 			expectTypeOf(fetch).parameters.toEqualTypeOf<
 				[request: Request, server?: Bun.Server<unknown> | undefined]
 			>();
-			expectTypeOf(fetch).returns.toEqualTypeOf<
-				Promise<Response> | Response
-			>();
+			expectTypeOf(fetch).returns.toEqualTypeOf<Promise<Response> | Response>();
 		});
 	});
 
@@ -104,14 +92,8 @@ describe("core/cudenix types", () => {
 		it("should accept a port, a unix socket, and Bun's serve options with routes", () => {
 			expectTypeOf({ port: 0 }).toExtend<ListenOptions>();
 			expectTypeOf({ unix: "/tmp/app.sock" }).toExtend<ListenOptions>();
-			expectTypeOf({
-				idleTimeout: 30,
-				port: 0,
-			}).toExtend<ListenOptions>();
-			expectTypeOf({
-				idleTimeout: 30,
-				unix: "/tmp/app.sock",
-			}).toExtend<ListenOptions>();
+			expectTypeOf({ idleTimeout: 30, port: 0 }).toExtend<ListenOptions>();
+			expectTypeOf({ idleTimeout: 30, unix: "/tmp/app.sock" }).toExtend<ListenOptions>();
 			expectTypeOf({
 				hostname: "127.0.0.1",
 				port: 0,
@@ -159,27 +141,11 @@ describe("core/cudenix types", () => {
 				websocket: { open: () => undefined },
 			};
 			// @ts-expect-error - the unix socket still excludes the port with an idle timeout
-			const idle: ListenOptions = {
-				idleTimeout: 30,
-				port: 0,
-				unix: "/tmp/app.sock",
-			};
+			const idle: ListenOptions = { idleTimeout: 30, port: 0, unix: "/tmp/app.sock" };
 			// @ts-expect-error - the unix socket still excludes the port with websocket options
-			const exclusive: ListenOptions = {
-				port: 0,
-				unix: "/tmp/app.sock",
-				websocket: {},
-			};
+			const exclusive: ListenOptions = { port: 0, unix: "/tmp/app.sock", websocket: {} };
 
-			expectTypeOf([
-				both,
-				error,
-				fetch,
-				message,
-				open,
-				idle,
-				exclusive,
-			]).toBeArray();
+			expectTypeOf([both, error, fetch, message, open, idle, exclusive]).toBeArray();
 		});
 
 		it("should still see bun-types refuse an idle timeout on a unix socket, which listen casts away", () => {

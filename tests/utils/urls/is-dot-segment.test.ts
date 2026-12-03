@@ -7,10 +7,7 @@ describe("isDotSegment", () => {
 		expect(isDotSegment(value)).toBe(true);
 	});
 
-	it.each(["", "...", ".a", "a.", "..a", "%2e", "a", "/.."])(
-		"should reject %p",
-		(value) => {
-			expect(isDotSegment(value)).toBe(false);
-		},
-	);
+	it.each(["", "...", ".a", "a.", "..a", "%2e", "a", "/.."])("should reject %p", (value) => {
+		expect(isDotSegment(value)).toBe(false);
+	});
 });

@@ -36,11 +36,7 @@ const forbidden = [
 		pattern: /@deprecated|\/\*\*\s|\b(?:TODO|FIXME)\b/u,
 		rule: "JSDoc, deprecation aliases, and TODO markers out of the code",
 	},
-	{
-		directories: ["tests", "bench"],
-		pattern: /\bjit\b/iu,
-		rule: "jit out of tests/ and bench/",
-	},
+	{ directories: ["tests", "bench"], pattern: /\bjit\b/iu, rule: "jit out of tests/ and bench/" },
 	{
 		directories: ["bench"],
 		pattern: /ALL_VARIANTS|\b(?:process|Bun)\.env(?:\.\w+|\[\s*["'`])/u,
@@ -167,10 +163,7 @@ interface ListedName {
 }
 
 const entryPoints: Readonly<
-	Record<
-		string,
-		{ source: string; types: readonly string[]; values: readonly string[] }
-	>
+	Record<string, { source: string; types: readonly string[]; values: readonly string[] }>
 > = {
 	".": {
 		source: "src/index.ts",
@@ -200,15 +193,7 @@ const entryPoints: Readonly<
 			"ValidationFail",
 			"ValidationIssue",
 		],
-		values: [
-			"Cudenix",
-			"Module",
-			"Reply",
-			"fail",
-			"ok",
-			"publish",
-			"topic",
-		],
+		values: ["Cudenix", "Module", "Reply", "fail", "ok", "publish", "topic"],
 	},
 	"./client": {
 		source: "src/ecosystem/client/index.ts",
@@ -253,8 +238,7 @@ const mediaTypeLiterals = [
 	"text/plain;charset=utf-8",
 ];
 
-const reExport =
-	/export\s+(?<typeOnly>type\s+)?\{(?<names>[^}]*)\}\s*from\s*"[^"]+";/gu;
+const reExport = /export\s+(?<typeOnly>type\s+)?\{(?<names>[^}]*)\}\s*from\s*"[^"]+";/gu;
 const declaredExport =
 	/^export\s+(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum|namespace)\s+(?<name>[\w$]+)/gmu;
 const localExportList = /^export\s+(?:type\s+)?\{(?<names>[^}]*)\};/gmu;
@@ -264,22 +248,16 @@ const topLevelBinding =
 	/^(?:export\s+)?(?:const|let|(?:async\s+)?function\*?|class)\s+(?<name>[\w$]+)/gmu;
 const benchTie = /^\t*tie: /mu;
 const scenarioInstances = /perScenario\(\s*\(\w+\)\s*=>\s*instantiate\(/gu;
-const expectErrorOnAlias =
-	/\/\/ @ts-expect-error[^\n]*\n\s*(?:export\s+)?type\s+\w+/gu;
+const expectErrorOnAlias = /\/\/ @ts-expect-error[^\n]*\n\s*(?:export\s+)?type\s+\w+/gu;
 const typeOnlyTest = /\.types\.test\.ts$|^tests\/utils\/types\//u;
-const browserAcceptEncodings = [
-	"CHROME_ACCEPT_ENCODING",
-	"SAFARI_ACCEPT_ENCODING",
-] as const;
+const browserAcceptEncodings = ["CHROME_ACCEPT_ENCODING", "SAFARI_ACCEPT_ENCODING"] as const;
 const runsChain = /\bnew Cudenix\(/u;
 const importsCompress = /from "@\/ecosystem\/plugins\/compress\/compress"/u;
 const portZero = /\bport: 0\b/gu;
 const loopbackHost = /\bhostname: "127\.0\.0\.1"/u;
 
 const isOff = (setting: unknown): boolean => {
-	const severity = Array.isArray(setting)
-		? (setting as unknown[])[0]
-		: setting;
+	const severity = Array.isArray(setting) ? (setting as unknown[])[0] : setting;
 
 	return severity === "off" || severity === "allow" || severity === 0;
 };
@@ -288,10 +266,7 @@ const hasLintCase = (rule: string, cases: readonly string[]): boolean => {
 	const stem = ruleStem.exec(rule)!.groups!.stem!;
 
 	return cases.some(
-		(name) =>
-			name === stem ||
-			name.startsWith(`${stem}-`) ||
-			stem.startsWith(`${name}-`),
+		(name) => name === stem || name.startsWith(`${stem}-`) || stem.startsWith(`${name}-`),
 	);
 };
 
@@ -321,8 +296,7 @@ const isAllowedTest = (file: string): boolean =>
 	file === self ||
 	file.startsWith("tests/fixtures/") ||
 	(file.startsWith("tests/helpers/") && file.endsWith(".ts")) ||
-	(file.endsWith(".test.ts") &&
-		mirrorsSource(file.slice("tests/".length, -".test.ts".length)));
+	(file.endsWith(".test.ts") && mirrorsSource(file.slice("tests/".length, -".test.ts".length)));
 
 const hasMirrorTest = (source: string, tests: readonly string[]): boolean => {
 	const base = `tests/${source.slice("src/".length, -".ts".length)}`;
@@ -332,9 +306,7 @@ const hasMirrorTest = (source: string, tests: readonly string[]): boolean => {
 			file === `${base}.test.ts` ||
 			(file.startsWith(`${base}.`) &&
 				file.endsWith(".test.ts") &&
-				kebabCase.test(
-					file.slice(base.length + 1, -".test.ts".length),
-				)),
+				kebabCase.test(file.slice(base.length + 1, -".test.ts".length))),
 	);
 };
 
@@ -342,8 +314,7 @@ const isAllowedBench = (file: string): boolean =>
 	file === "bench/harness.ts" ||
 	(file.startsWith("bench/types/") && file.endsWith(".ts")) ||
 	patternBench.test(file) ||
-	(file.endsWith(".bench.ts") &&
-		mirrorsSource(file.slice("bench/".length, -".bench.ts".length)));
+	(file.endsWith(".bench.ts") && mirrorsSource(file.slice("bench/".length, -".bench.ts".length)));
 
 const enclosingObject = (source: string, index: number): string => {
 	let start = index;
@@ -376,8 +347,7 @@ const enclosingObject = (source: string, index: number): string => {
 	return source.slice(start, end);
 };
 
-const lineOf = (source: string, index: number): number =>
-	source.slice(0, index).split("\n").length;
+const lineOf = (source: string, index: number): number => source.slice(0, index).split("\n").length;
 
 const listedNames = (list: string): ListedName[] =>
 	list
@@ -396,9 +366,7 @@ const reExportedTypes = (source: string): string[] => {
 	const types: string[] = [];
 
 	for (const match of source.matchAll(reExport)) {
-		for (const { exported, typeOnly } of listedNames(
-			match.groups!.names!,
-		)) {
+		for (const { exported, typeOnly } of listedNames(match.groups!.names!)) {
 			if (typeOnly || match.groups!.typeOnly !== undefined) {
 				types.push(exported);
 			}
@@ -408,17 +376,12 @@ const reExportedTypes = (source: string): string[] => {
 	return types;
 };
 
-const resolveSpecifier = (
-	file: string,
-	specifier: string,
-): string | undefined => {
+const resolveSpecifier = (file: string, specifier: string): string | undefined => {
 	if (specifier.startsWith("@/")) {
 		return `src/${specifier.slice(2)}.ts`;
 	}
 
-	return specifier.startsWith(".")
-		? `${path.join(path.dirname(file), specifier)}.ts`
-		: undefined;
+	return specifier.startsWith(".") ? `${path.join(path.dirname(file), specifier)}.ts` : undefined;
 };
 
 const exportedNames = (source: string): Set<string> => {
@@ -440,9 +403,7 @@ const exportedNames = (source: string): Set<string> => {
 describe("conventions", () => {
 	describe("layout", () => {
 		it("should keep tests/ a mirror of src/ and scripts/ plus its helpers and fixtures", () => {
-			const offenders = listFiles("tests").filter(
-				(file) => !isAllowedTest(file),
-			);
+			const offenders = listFiles("tests").filter((file) => !isAllowedTest(file));
 
 			expect(offenders).toEqual([]);
 		});
@@ -451,41 +412,35 @@ describe("conventions", () => {
 			const tests = listFiles("tests");
 			const offenders = [...sources].filter(
 				(file) =>
-					file.endsWith(".ts") &&
-					!file.endsWith(".d.ts") &&
-					!hasMirrorTest(file, tests),
+					file.endsWith(".ts") && !file.endsWith(".d.ts") && !hasMirrorTest(file, tests),
 			);
 
 			expect(offenders).toEqual([]);
 		});
 
 		it("should keep bench/ a mirror of src/ plus its harness, patterns, and type tools", () => {
-			const offenders = listFiles("bench").filter(
-				(file) => !isAllowedBench(file),
-			);
+			const offenders = listFiles("bench").filter((file) => !isAllowedBench(file));
 
 			expect(offenders).toEqual([]);
 		});
 
 		it("should keep src/ and scripts/ to TypeScript sources, so no docs ship beside the code", () => {
-			const offenders = [
-				...listFiles("src"),
-				...listFiles("scripts"),
-			].filter((file) => !file.endsWith(".ts"));
+			const offenders = [...listFiles("src"), ...listFiles("scripts")].filter(
+				(file) => !file.endsWith(".ts"),
+			);
 
 			expect(offenders).toEqual([]);
 		});
 
 		it("should keep the deleted analyzer, jit, mount, and standard-schema files deleted", () => {
-			expect(
-				removedPaths.filter((file) => existsSync(`${root}/${file}`)),
-			).toEqual([]);
+			expect(removedPaths.filter((file) => existsSync(`${root}/${file}`))).toEqual([]);
 		});
 
 		it("should ship cors and compress as the only plugins", () => {
-			expect(
-				readdirSync(`${root}/src/ecosystem/plugins`).toSorted(),
-			).toEqual(["compress", "cors"]);
+			expect(readdirSync(`${root}/src/ecosystem/plugins`).toSorted()).toEqual([
+				"compress",
+				"cors",
+			]);
 		});
 	});
 
@@ -502,10 +457,7 @@ describe("conventions", () => {
 					continue;
 				}
 
-				for (const { key } of regExpSites(
-					file,
-					await Bun.file(`${root}/${file}`).text(),
-				)) {
+				for (const { key } of regExpSites(file, await Bun.file(`${root}/${file}`).text())) {
 					found.add(key);
 				}
 			}
@@ -515,9 +467,7 @@ describe("conventions", () => {
 				unlisted: [...found].filter((key) => !listed.has(key)),
 			}).toEqual({ stale: [], unlisted: [] });
 			expect(
-				Object.keys(CLIENT_REGEXPS).filter((key) =>
-					Object.hasOwn(DEVELOPER_REGEXPS, key),
-				),
+				Object.keys(CLIENT_REGEXPS).filter((key) => Object.hasOwn(DEVELOPER_REGEXPS, key)),
 			).toEqual([]);
 		});
 
@@ -556,14 +506,8 @@ describe("conventions", () => {
 					const source = await Bun.file(`${root}/${file}`).text();
 
 					for (const match of source.matchAll(portZero)) {
-						if (
-							!loopbackHost.test(
-								enclosingObject(source, match.index),
-							)
-						) {
-							offenders.push(
-								`${file}:${lineOf(source, match.index)}`,
-							);
+						if (!loopbackHost.test(enclosingObject(source, match.index))) {
+							offenders.push(`${file}:${lineOf(source, match.index)}`);
 						}
 					}
 				}
@@ -575,36 +519,24 @@ describe("conventions", () => {
 
 	describe("package", () => {
 		it("should map every export of package.json to an entry point of src/", async () => {
-			const { exports } = (await Bun.file(
-				`${root}/package.json`,
-			).json()) as {
+			const { exports } = (await Bun.file(`${root}/package.json`).json()) as {
 				exports: Record<string, Record<string, string> | string>;
 			};
 
 			expect(exports).toEqual({
 				...Object.fromEntries(
-					Object.entries(entryPoints).map(
-						([specifier, { source }]) => {
-							const built = `./dist/${source.slice("src/".length, -".ts".length)}`;
+					Object.entries(entryPoints).map(([specifier, { source }]) => {
+						const built = `./dist/${source.slice("src/".length, -".ts".length)}`;
 
-							return [
-								specifier,
-								{
-									default: `${built}.js`,
-									types: `${built}.d.ts`,
-								},
-							];
-						},
-					),
+						return [specifier, { default: `${built}.js`, types: `${built}.d.ts` }];
+					}),
 				),
 				"./package.json": "./package.json",
 			});
 		});
 
 		it("should give every subpath export the same types under typesVersions, for node10 resolution", async () => {
-			const { exports, typesVersions } = (await Bun.file(
-				`${root}/package.json`,
-			).json()) as {
+			const { exports, typesVersions } = (await Bun.file(`${root}/package.json`).json()) as {
 				exports: Record<string, Record<string, string> | string>;
 				typesVersions: unknown;
 			};
@@ -621,9 +553,10 @@ describe("conventions", () => {
 		});
 
 		it("should declare no runtime dependency and an optional typescript peer from 5.9", async () => {
-			const manifest = (await Bun.file(
-				`${root}/package.json`,
-			).json()) as Record<string, unknown>;
+			const manifest = (await Bun.file(`${root}/package.json`).json()) as Record<
+				string,
+				unknown
+			>;
 
 			expect({
 				peerDependencies: manifest.peerDependencies,
@@ -635,10 +568,7 @@ describe("conventions", () => {
 					"optionalDependencies",
 				].filter((field) => field in manifest),
 			}).toEqual({
-				peerDependencies: {
-					"@types/bun": ">=1.4.5",
-					typescript: ">=5.9",
-				},
+				peerDependencies: { "@types/bun": ">=1.4.5", typescript: ">=5.9" },
 				peerDependenciesMeta: { typescript: { optional: true } },
 				runtime: [],
 			});
@@ -647,17 +577,15 @@ describe("conventions", () => {
 
 	describe("lint", () => {
 		it("should skip in oxlint the trees that oxfmt skips and nested configs in check, so a worktree under .claude cannot break check", async () => {
-			const { scripts } = (await Bun.file(
-				`${root}/package.json`,
-			).json()) as { scripts: Record<string, string> };
+			const { scripts } = (await Bun.file(`${root}/package.json`).json()) as {
+				scripts: Record<string, string>;
+			};
 
 			expect({
-				check: scripts.check
-					?.split(" ")
-					.includes("--disable-nested-config"),
+				check: scripts.check?.split(" ").includes("--disable-nested-config"),
 				linter: oxlintConfig.ignorePatterns,
-				worktrees: ["**/.agents/**", "**/.claude/**"].filter(
-					(pattern) => oxfmtConfig.ignorePatterns?.includes(pattern),
+				worktrees: ["**/.agents/**", "**/.claude/**"].filter((pattern) =>
+					oxfmtConfig.ignorePatterns?.includes(pattern),
 				),
 			}).toEqual({
 				check: true,
@@ -668,15 +596,11 @@ describe("conventions", () => {
 
 		it("should list every rule turned off for src/ as off for speed or for another reason, and measure in lint-patterns.bench.ts each one off for speed and every option that relaxes one", async () => {
 			const source = await Bun.file(`${root}/${lintPatterns}`).text();
-			const cases = [...source.matchAll(lintCase)].map(
-				(match) => match.groups!.name!,
-			);
+			const cases = [...source.matchAll(lintCase)].map((match) => match.groups!.name!);
 			const ruleSets = [
 				oxlintConfig.rules ?? {},
 				...(oxlintConfig.overrides ?? [])
-					.filter(({ files }) =>
-						[files].flat().every((file) => file.startsWith("src/")),
-					)
+					.filter(({ files }) => [files].flat().every((file) => file.startsWith("src/")))
 					.map(({ rules }) => rules ?? {}),
 			];
 			const off = new Set<string>();
@@ -694,24 +618,17 @@ describe("conventions", () => {
 
 			expect({
 				stale: [
-					...[...offForSpeed, ...offForOtherReasons].filter(
-						(rule) => !off.has(rule),
+					...[...offForSpeed, ...offForOtherReasons].filter((rule) => !off.has(rule)),
+					...[...optionsForOtherReasons, ...Object.keys(measuredOptions)].filter(
+						(rule) => !configured.has(rule),
 					),
-					...[
-						...optionsForOtherReasons,
-						...Object.keys(measuredOptions),
-					].filter((rule) => !configured.has(rule)),
 				],
 				unlisted: [...off].filter(
-					(rule) =>
-						!offForSpeed.includes(rule) &&
-						!offForOtherReasons.includes(rule),
+					(rule) => !offForSpeed.includes(rule) && !offForOtherReasons.includes(rule),
 				),
 				unmeasured: [
 					...[...off].filter(
-						(rule) =>
-							!offForOtherReasons.includes(rule) &&
-							!hasLintCase(rule, cases),
+						(rule) => !offForOtherReasons.includes(rule) && !hasLintCase(rule, cases),
 					),
 					...[...configured].filter(
 						(rule) =>
@@ -726,9 +643,7 @@ describe("conventions", () => {
 	describe("entry points", () => {
 		for (const [specifier, expected] of Object.entries(entryPoints)) {
 			it(`should export from ${specifier} exactly its named public surface`, async () => {
-				const source = await Bun.file(
-					`${root}/${expected.source}`,
-				).text();
+				const source = await Bun.file(`${root}/${expected.source}`).text();
 
 				expect({
 					rest: source.replaceAll(reExport, "").trim(),
@@ -736,18 +651,12 @@ describe("conventions", () => {
 					values: Object.keys(
 						(await import(`${root}/${expected.source}`)) as object,
 					).toSorted(),
-				}).toEqual({
-					rest: "",
-					types: [...expected.types],
-					values: [...expected.values],
-				});
+				}).toEqual({ rest: "", types: [...expected.types], values: [...expected.values] });
 			});
 		}
 
 		it("should prefix every type of ./client with Client, except Jsonify", async () => {
-			const source = await Bun.file(
-				`${root}/${entryPoints["./client"]!.source}`,
-			).text();
+			const source = await Bun.file(`${root}/${entryPoints["./client"]!.source}`).text();
 
 			expect(
 				reExportedTypes(source).filter(
@@ -759,9 +668,8 @@ describe("conventions", () => {
 
 	describe("exports", () => {
 		it("should import every export of src/ and bench/harness.ts somewhere else", async () => {
-			const files = ["src", "tests", "bench", "scripts"].flatMap(
-				(directory) =>
-					listFiles(directory).filter((file) => file.endsWith(".ts")),
+			const files = ["src", "tests", "bench", "scripts"].flatMap((directory) =>
+				listFiles(directory).filter((file) => file.endsWith(".ts")),
 			);
 			const imported = new Set<string>();
 			const exported: [string, Set<string>][] = [];
@@ -770,15 +678,10 @@ describe("conventions", () => {
 				const source = await Bun.file(`${root}/${file}`).text();
 
 				for (const match of source.matchAll(namedImport)) {
-					const target = resolveSpecifier(
-						file,
-						match.groups!.specifier!,
-					);
+					const target = resolveSpecifier(file, match.groups!.specifier!);
 
 					if (target !== undefined && target !== file) {
-						for (const { imported: name } of listedNames(
-							match.groups!.names!,
-						)) {
+						for (const { imported: name } of listedNames(match.groups!.names!)) {
 							imported.add(`${target}: ${name}`);
 						}
 					}
@@ -827,11 +730,7 @@ describe("conventions", () => {
 			const text = await Bun.file(`${root}/${mediaTypes}`).text();
 			const source = text.toLowerCase();
 
-			expect(
-				mediaTypeLiterals.filter(
-					(literal) => !source.includes(literal),
-				),
-			).toEqual([]);
+			expect(mediaTypeLiterals.filter((literal) => !source.includes(literal))).toEqual([]);
 		});
 	});
 
@@ -841,18 +740,13 @@ describe("conventions", () => {
 			const offenders: string[] = [];
 
 			for (const file of listFiles("tests/helpers")) {
-				for (const name of exportedNames(
-					await Bun.file(`${root}/${file}`).text(),
-				)) {
+				for (const name of exportedNames(await Bun.file(`${root}/${file}`).text())) {
 					helpers.add(name);
 				}
 			}
 
 			for (const file of listFiles("tests")) {
-				if (
-					file.startsWith("tests/helpers/") ||
-					!file.endsWith(".ts")
-				) {
+				if (file.startsWith("tests/helpers/") || !file.endsWith(".ts")) {
 					continue;
 				}
 
@@ -884,9 +778,7 @@ describe("conventions", () => {
 				const match = seededGenerator.exec(source);
 
 				if (match) {
-					offenders.push(
-						`${file}:${lineOf(source, match.index)}: ${match[0]}`,
-					);
+					offenders.push(`${file}:${lineOf(source, match.index)}: ${match[0]}`);
 				}
 			}
 
@@ -912,10 +804,7 @@ describe("conventions", () => {
 
 				if (
 					!runsChain.test(source) ||
-					!(
-						file.startsWith("tests/ecosystem/plugins/") ||
-						importsCompress.test(source)
-					)
+					!(file.startsWith("tests/ecosystem/plugins/") || importsCompress.test(source))
 				) {
 					continue;
 				}
@@ -931,9 +820,7 @@ describe("conventions", () => {
 		});
 
 		it("should take every shared bench helper from bench/harness.ts instead of redeclaring it", async () => {
-			const harness = exportedNames(
-				await Bun.file(`${root}/bench/harness.ts`).text(),
-			);
+			const harness = exportedNames(await Bun.file(`${root}/bench/harness.ts`).text());
 			const offenders: string[] = [];
 
 			for (const file of listFiles("bench")) {
@@ -952,9 +839,7 @@ describe("conventions", () => {
 				}
 
 				for (const match of source.matchAll(scenarioInstances)) {
-					offenders.push(
-						`${file}:${lineOf(source, match.index)}: instancesOf`,
-					);
+					offenders.push(`${file}:${lineOf(source, match.index)}: instancesOf`);
 				}
 			}
 
@@ -1013,9 +898,7 @@ describe("conventions", () => {
 						const match = pattern.exec(source);
 
 						if (match) {
-							offenders.push(
-								`${file}:${lineOf(source, match.index)}: ${match[0]}`,
-							);
+							offenders.push(`${file}:${lineOf(source, match.index)}: ${match[0]}`);
 						}
 					}
 				}

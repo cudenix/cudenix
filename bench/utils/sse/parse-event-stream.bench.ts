@@ -141,10 +141,7 @@ const DECODER_STREAM: readonly Replacement[] = [
 ];
 
 const FOR_AWAIT_DECODER_STREAM: readonly Replacement[] = [
-	[
-		READER_SETUP,
-		"const readable = body.pipeThrough(new TextDecoderStream, { signal });",
-	],
+	[READER_SETUP, "const readable = body.pipeThrough(new TextDecoderStream, { signal });"],
 	[SIGNAL_SETUP, ""],
 	[READ, "for await (const chunk of readable) {"],
 	[DECODE, "buffer += chunk;"],
@@ -182,10 +179,7 @@ const TRAILING_LF_DATA: readonly Replacement[] = [
 \` : \`\${data}\${value}
 \`;`,
 	],
-	[
-		"const frame = { data, event, id };",
-		"const frame = { data: data.slice(0, -1), event, id };",
-	],
+	["const frame = { data, event, id };", "const frame = { data: data.slice(0, -1), event, id };"],
 ];
 
 const BOUNDED_COLON = `let colon = lineStart;
@@ -291,11 +285,7 @@ const asciiPayload = (size: number, seed: number): string => {
 	return `${text}${"x".repeat(Math.max(0, size - text.length - 2))}"}`;
 };
 
-const frames = (
-	count: number,
-	build: (i: number) => string,
-	newline = "\n",
-): string => {
+const frames = (count: number, build: (i: number) => string, newline = "\n"): string => {
 	let text = "";
 
 	for (let i = 0; i < count; i++) {
@@ -316,16 +306,9 @@ const chunked = (text: string, size: number): Uint8Array[] => {
 	return chunks;
 };
 
-const SMALL = frames(
-	64,
-	(i) => `id: ${i}\nevent: tick\ndata: ${asciiPayload(100, i)}\n`,
-);
+const SMALL = frames(64, (i) => `id: ${i}\nevent: tick\ndata: ${asciiPayload(100, i)}\n`);
 const LARGE = frames(8, (i) => `id: ${i}\ndata: ${payload(10_240, i)}\n`);
-const CRLF = frames(
-	64,
-	(i) => `id: ${i}\nevent: tick\ndata: ${asciiPayload(100, i)}\n`,
-	"\r\n",
-);
+const CRLF = frames(64, (i) => `id: ${i}\nevent: tick\ndata: ${asciiPayload(100, i)}\n`, "\r\n");
 const MULTILINE = frames(
 	64,
 	(i) =>
@@ -352,10 +335,7 @@ const scenario = (
 	size = Number.POSITIVE_INFINITY,
 	batch = BATCH,
 ): BenchScenario<Input> => {
-	const chunks =
-		size === Number.POSITIVE_INFINITY
-			? [encoder.encode(text)]
-			: chunked(text, size);
+	const chunks = size === Number.POSITIVE_INFINITY ? [encoder.encode(text)] : chunked(text, size);
 
 	return {
 		inputs: (): Input[] =>
@@ -392,24 +372,17 @@ const loadFields =
 			throw new Error("field parsing block not found");
 		}
 
-		return instances(
-			`${source.slice(0, start)}${fields}${source.slice(end)}`,
-			copy,
-		);
+		return instances(`${source.slice(0, start)}${fields}${source.slice(end)}`, copy);
 	};
 
 const loadPatched =
 	(replacements: readonly Replacement[]) =>
 	(root: string, copy: string): Subject =>
-		instances(
-			patch(sourceOf(root, FILE, "parseEventStream"), replacements),
-			copy,
-		);
+		instances(patch(sourceOf(root, FILE, "parseEventStream"), replacements), copy);
 
 await runBench<Subject, Input>({
 	async: true,
-	check: (output) =>
-		(output as Output).frames.length > 0 ? undefined : "no frames parsed",
+	check: (output) => ((output as Output).frames.length > 0 ? undefined : "no frames parsed"),
 	scenarios: [
 		scenario("100 B × 64 frames, 1 chunk", SMALL),
 		scenario("100 B × 64 frames, 17 B chunks", SMALL, 17),
@@ -434,26 +407,14 @@ await runBench<Subject, Input>({
 	title: "parseEventStream",
 	variants: [
 		{ load: loadPatched([]), name: "current" },
-		{
-			decided: true,
-			load: loadPatched(DECODER_STREAM),
-			name: "TextDecoderStream reader",
-		},
+		{ decided: true, load: loadPatched(DECODER_STREAM), name: "TextDecoderStream reader" },
 		{
 			decided: true,
 			load: loadPatched(FOR_AWAIT_DECODER_STREAM),
 			name: "for await TextDecoderStream",
 		},
-		{
-			decided: true,
-			load: loadPatched(CHAR_CODE_SCAN),
-			name: "charCodeAt line scan",
-		},
-		{
-			decided: true,
-			load: loadPatched(TRAILING_LF_DATA),
-			name: "data with trailing LF",
-		},
+		{ decided: true, load: loadPatched(CHAR_CODE_SCAN), name: "charCodeAt line scan" },
+		{ decided: true, load: loadPatched(TRAILING_LF_DATA), name: "data with trailing LF" },
 		{
 			decided: true,
 			load: loadFields(UNBOUNDED_COLON_FIELDS),
@@ -461,11 +422,7 @@ await runBench<Subject, Input>({
 		},
 		{
 			decided: true,
-			load: loadFields(
-				patch(UNBOUNDED_COLON_FIELDS, [
-					[UNBOUNDED_COLON, BOUNDED_COLON],
-				]),
-			),
+			load: loadFields(patch(UNBOUNDED_COLON_FIELDS, [[UNBOUNDED_COLON, BOUNDED_COLON]])),
 			name: "bounded colon scan",
 		},
 		{

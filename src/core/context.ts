@@ -1,9 +1,6 @@
 import type { Reply } from "@/core/reply";
 import type { ValidatorRequest } from "@/core/validator";
-import {
-	StagedHeaders,
-	type StagedHeadersInstance,
-} from "@/utils/headers/staged-headers";
+import { StagedHeaders, type StagedHeadersInstance } from "@/utils/headers/staged-headers";
 
 export interface ContextRequest extends Partial<ValidatorRequest> {
 	raw: Request;
@@ -58,17 +55,11 @@ export interface AnyContext extends Context<any, any> {
 
 export interface Context<
 	Stores extends Record<PropertyKey, unknown> = Record<PropertyKey, unknown>,
-	Validators extends Record<PropertyKey, unknown> = Record<
-		PropertyKey,
-		unknown
-	>,
+	Validators extends Record<PropertyKey, unknown> = Record<PropertyKey, unknown>,
 > {
 	request: { raw: Request } & Validators;
 	response: {
-		readonly content:
-			| ReadableStream
-			| Reply<unknown, number, boolean>
-			| undefined;
+		readonly content: ReadableStream | Reply<unknown, number, boolean> | undefined;
 		readonly cookies: Bun.CookieMap;
 		readonly headers: StagedHeaders;
 	};

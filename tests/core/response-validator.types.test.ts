@@ -20,10 +20,7 @@ declare const missing: boolean;
 
 declare const errorStatus: ErrorStatus;
 
-const publicUser = schema<
-	{ createdAt: string; id: string },
-	{ createdAt: Date; id: string }
->();
+const publicUser = schema<{ createdAt: string; id: string }, { createdAt: Date; id: string }>();
 
 describe("core/response-validator types", () => {
 	describe("validated replies", () => {
@@ -31,18 +28,12 @@ describe("core/response-validator types", () => {
 			const module = new Module().route(
 				"GET",
 				"/users/:id",
-				() =>
-					missing
-						? fail({ reason: "missing" as const }, { status: 404 })
-						: ok(row),
+				() => (missing ? fail({ reason: "missing" as const }, { status: 404 }) : ok(row)),
 				{
 					validator: {
 						response: {
 							200: publicUser,
-							404: schema<
-								{ reason: string },
-								{ reason: "missing" }
-							>(),
+							404: schema<{ reason: string }, { reason: "missing" }>(),
 						},
 					},
 				},
@@ -54,42 +45,27 @@ describe("core/response-validator types", () => {
 				| Reply<{ reason: string }, 404, false>;
 
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["users"][":id"]["get"]["response"]
+				NonNullable<(typeof module)["~routes"]>["users"][":id"]["get"]["response"]
 			>().toEqualTypeOf<Expected>();
 			expectTypeOf<
-				Awaited<
-					ReturnType<(typeof api)["users"][":id"]["get"]>
-				>["content"]
-			>().toEqualTypeOf<
-				| { createdAt: string; id: string }
-				| { reason: string }
-				| undefined
-			>();
+				Awaited<ReturnType<(typeof api)["users"][":id"]["get"]>>["content"]
+			>().toEqualTypeOf<{ createdAt: string; id: string } | { reason: string } | undefined>();
 		});
 
 		it("should leave a status without a schema and a raw Response untouched", () => {
 			const module = new Module()
-				.route(
-					"POST",
-					"/a",
-					() => (missing ? ok(row) : ok(row, { status: 201 })),
-					{ validator: { response: { 200: publicUser } } },
-				)
+				.route("POST", "/a", () => (missing ? ok(row) : ok(row, { status: 201 })), {
+					validator: { response: { 200: publicUser } },
+				})
 				.route("GET", "/raw", () => ok(new Response("x")), {
 					validator: { response: { 200: schema<string>() } },
 				});
 
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["a"]["post"]["response"]
-			>().toEqualTypeOf<
-				Reply<{ createdAt: string; id: string }> | Reply<Row, 201>
-			>();
+			>().toEqualTypeOf<Reply<{ createdAt: string; id: string }> | Reply<Row, 201>>();
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["raw"]["get"]["response"]
+				NonNullable<(typeof module)["~routes"]>["raw"]["get"]["response"]
 			>().toEqualTypeOf<Reply<Response, number, boolean>>();
 		});
 
@@ -104,16 +80,10 @@ describe("core/response-validator types", () => {
 				});
 
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["maybe"]["get"]["response"]
-			>().toEqualTypeOf<
-				Reply<{ createdAt: string; id: string }> | Reply<Row>
-			>();
+				NonNullable<(typeof module)["~routes"]>["maybe"]["get"]["response"]
+			>().toEqualTypeOf<Reply<{ createdAt: string; id: string }> | Reply<Row>>();
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["unset"]["get"]["response"]
+				NonNullable<(typeof module)["~routes"]>["unset"]["get"]["response"]
 			>().toEqualTypeOf<Reply<Row>>();
 		});
 
@@ -129,17 +99,12 @@ describe("core/response-validator types", () => {
 					},
 				},
 			);
-			const only = new Module().route(
-				"GET",
-				"/b",
-				() => ok({ id: "1" }),
-				{ validator: { response: { 200: schema<{ id: string }>() } } },
-			);
+			const only = new Module().route("GET", "/b", () => ok({ id: "1" }), {
+				validator: { response: { 200: schema<{ id: string }>() } },
+			});
 
 			expectTypeOf<
-				NonNullable<
-					(typeof module)["~routes"]
-				>["a"]["post"]["request"]["body"]
+				NonNullable<(typeof module)["~routes"]>["a"]["post"]["request"]["body"]
 			>().toEqualTypeOf<{ name: string }>();
 			expectTypeOf<
 				NonNullable<(typeof only)["~routes"]>["b"]["get"]["response"]
@@ -154,10 +119,7 @@ describe("core/response-validator types", () => {
 				{
 					validator: {
 						response: {
-							200: schema<
-								{ id: string }[],
-								{ createdAt: Date; id: string }[]
-							>(),
+							200: schema<{ id: string }[], { createdAt: Date; id: string }[]>(),
 						},
 					},
 				},
@@ -172,36 +134,19 @@ describe("core/response-validator types", () => {
 	describe("status unions", () => {
 		it("should validate each declared status of a reply whose status is a union", () => {
 			const module = new Module()
-				.route(
-					"GET",
-					"/maybe",
-					() => ok(missing ? undefined : { id: "1", secret: "s" }),
-					{
-						validator: {
-							response: {
-								200: schema<
-									{ id: string },
-									{ id: string; secret: string }
-								>(),
-							},
-						},
+				.route("GET", "/maybe", () => ok(missing ? undefined : { id: "1", secret: "s" }), {
+					validator: {
+						response: { 200: schema<{ id: string }, { id: string; secret: string }>() },
 					},
-				)
+				})
 				.route(
 					"GET",
 					"/either",
-					() =>
-						fail(
-							{ id: "1", secret: "s" },
-							{ status: missing ? 404 : 409 },
-						),
+					() => fail({ id: "1", secret: "s" }, { status: missing ? 404 : 409 }),
 					{
 						validator: {
 							response: {
-								404: schema<
-									{ id: string },
-									{ id: string; secret: string }
-								>(),
+								404: schema<{ id: string }, { id: string; secret: string }>(),
 							},
 						},
 					},
@@ -243,11 +188,7 @@ describe("core/response-validator types", () => {
 			const module = new Module().route(
 				"GET",
 				"/item",
-				() =>
-					fail(
-						{ internal: "x", message: "no" },
-						{ status: errorStatus },
-					),
+				() => fail({ internal: "x", message: "no" }, { status: errorStatus }),
 				{
 					validator: {
 						response: {
@@ -263,23 +204,15 @@ describe("core/response-validator types", () => {
 				"GET",
 				"/item",
 				() => fail({ code: 1 }, { status: errorStatus }),
-				{
-					validator: {
-						response: { 404: schema<{ message: string }>() },
-					},
-				},
+				{ validator: { response: { 404: schema<{ message: string }>() } } },
 			);
 
-			type Response = NonNullable<
-				(typeof module)["~routes"]
-			>["item"]["get"]["response"];
+			type Response = NonNullable<(typeof module)["~routes"]>["item"]["get"]["response"];
 
-			expectTypeOf<
-				Extract<Response, { status: 404 }>["content"]
-			>().toEqualTypeOf<{ message: string }>();
-			expectTypeOf<
-				Extract<Response, { status: 500 }>["content"]
-			>().toEqualTypeOf<{
+			expectTypeOf<Extract<Response, { status: 404 }>["content"]>().toEqualTypeOf<{
+				message: string;
+			}>();
+			expectTypeOf<Extract<Response, { status: 500 }>["content"]>().toEqualTypeOf<{
 				readonly internal: "x";
 				readonly message: "no";
 			}>();
@@ -291,12 +224,9 @@ describe("core/response-validator types", () => {
 
 	describe("mismatches", () => {
 		it("should reject a handler whose reply does not match its schema", () => {
-			const broken = new Module().route(
-				"GET",
-				"/a",
-				() => ok({ id: 1 }),
-				{ validator: { response: { 200: schema<{ id: string }>() } } },
-			);
+			const broken = new Module().route("GET", "/a", () => ok({ id: 1 }), {
+				validator: { response: { 200: schema<{ id: string }>() } },
+			});
 
 			expectTypeOf(broken).toEqualTypeOf<{
 				"a handler reply does not match its response schema": {
@@ -308,21 +238,11 @@ describe("core/response-validator types", () => {
 			// @ts-expect-error - a handler reply does not match its response schema
 			void new Cudenix(broken);
 
-			const maybeBroken = new Module().route(
-				"GET",
-				"/b",
-				() => ok({ id: 1 }),
-				{
-					validator: {
-						response: {
-							200:
-								Math.random() > 0.5
-									? schema<{ id: string }>()
-									: undefined,
-						},
-					},
+			const maybeBroken = new Module().route("GET", "/b", () => ok({ id: 1 }), {
+				validator: {
+					response: { 200: Math.random() > 0.5 ? schema<{ id: string }>() : undefined },
 				},
-			);
+			});
 
 			expectTypeOf(maybeBroken).not.toHaveProperty("route");
 		});
@@ -347,18 +267,12 @@ describe("core/response-validator types", () => {
 					},
 					{ validator: { response: { 200: schema<string>() } } },
 				),
-			).toHaveProperty(
-				"a response schema names a status the handler never returns",
-			);
+			).toHaveProperty("a response schema names a status the handler never returns");
 			expectTypeOf(
 				new Module().route("GET", "/a", () => ok(row), {
-					validator: {
-						response: { 200: publicUser, 404: schema<string>() },
-					},
+					validator: { response: { 200: publicUser, 404: schema<string>() } },
 				}),
-			).toHaveProperty(
-				"a response schema names a status the handler never returns",
-			);
+			).toHaveProperty("a response schema names a status the handler never returns");
 			expectTypeOf(
 				new Module().route("GET", "/raw", () => ok(new Response("x")), {
 					validator: { response: { 404: schema<string>() } },
@@ -374,9 +288,7 @@ describe("core/response-validator types", () => {
 						response: { 199: schema<string>() },
 					},
 				}),
-			).toThrow(
-				'response schema status "199" must be between 200 and 599',
-			);
+			).toThrow('response schema status "199" must be between 200 and 599');
 			expect(() =>
 				new Module().route("GET", "/a", () => ok("a"), {
 					validator: {
@@ -384,9 +296,7 @@ describe("core/response-validator types", () => {
 						response: { 600: schema<string>() },
 					},
 				}),
-			).toThrow(
-				'response schema status "600" must be between 200 and 599',
-			);
+			).toThrow('response schema status "600" must be between 200 and 599');
 		});
 
 		it("should reject response schemas on a module validator", () => {

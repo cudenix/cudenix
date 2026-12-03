@@ -1,12 +1,7 @@
 import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
 
-export const readStandard = (
-	value: unknown,
-): StandardSchemaV1.Props | undefined => {
-	if (
-		(typeof value !== "object" && typeof value !== "function") ||
-		value === null
-	) {
+export const readStandard = (value: unknown): StandardSchemaV1.Props | undefined => {
+	if ((typeof value !== "object" && typeof value !== "function") || value === null) {
 		return undefined;
 	}
 

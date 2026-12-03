@@ -1,11 +1,7 @@
 import { describe, expect, it, spyOn } from "bun:test";
 
 import type { AppState, CompiledRoute } from "@/core/compile/compile";
-import {
-	degradeShadowedNatives,
-	isNativePath,
-	registerNativeRoute,
-} from "@/core/compile/native";
+import { degradeShadowedNatives, isNativePath, registerNativeRoute } from "@/core/compile/native";
 import type { Endpoint } from "@/core/compile/router";
 import { type AnyModule, Module } from "@/core/module";
 import { ok } from "@/core/reply";
@@ -15,10 +11,7 @@ import { compareRouters } from "../../helpers/compare-routers";
 import { rawRouters } from "../../helpers/raw-routers";
 import { appState, serveApp } from "../../helpers/serve-app";
 
-type NativeHandler = (
-	request: Request,
-	server: Bun.Server<unknown>,
-) => Response;
+type NativeHandler = (request: Request, server: Bun.Server<unknown>) => Response;
 
 interface Resolved {
 	body: string;
@@ -34,9 +27,7 @@ const compiledRoute = (path: string, native: boolean): CompiledRoute =>
 	({ native, path }) as CompiledRoute;
 
 const degraded = (...routes: [string, boolean][]): string[] => {
-	const compiled = routes.map(([path, native]) =>
-		compiledRoute(path, native),
-	);
+	const compiled = routes.map(([path, native]) => compiledRoute(path, native));
 
 	degradeShadowedNatives(compiled);
 
@@ -48,16 +39,8 @@ const endpoint = (
 	paramKeys: string[],
 	response?: Response,
 	method = "GET",
-	dispatch: () => Promise<Response> | Response = () =>
-		new Response("dispatch"),
-): Endpoint =>
-	({
-		dispatch,
-		paramKeys,
-		path,
-		response,
-		route: { method },
-	}) as unknown as Endpoint;
+	dispatch: () => Promise<Response> | Response = () => new Response("dispatch"),
+): Endpoint => ({ dispatch, paramKeys, path, response, route: { method } }) as unknown as Endpoint;
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -184,40 +167,28 @@ describe("core/compile/native", () => {
 
 	describe("degradeShadowedNatives", () => {
 		it("should degrade a native preceded by a non-native that may match the same url", () => {
-			expect(
-				degraded(["/users/café", false], ["/users/:id", true]),
-			).toEqual([]);
-			expect(degraded(["/x/...rest", false], ["/:p/y/z", true])).toEqual(
-				[],
-			);
+			expect(degraded(["/users/café", false], ["/users/:id", true])).toEqual([]);
+			expect(degraded(["/x/...rest", false], ["/:p/y/z", true])).toEqual([]);
 			expect(degraded(["/a/:b?", false], ["/a/:c", true])).toEqual([]);
 		});
 
 		it("should keep a native shorter than the required segments of a preceding non-native", () => {
-			expect(degraded(["/a/b/:c", false], ["/a/:x", true])).toEqual([
-				"/a/:x",
-			]);
+			expect(degraded(["/a/b/:c", false], ["/a/:x", true])).toEqual(["/a/:x"]);
 		});
 
 		it("should keep a native that no preceding non-native can match", () => {
-			expect(degraded(["/x/café", false], ["/y/:id", true])).toEqual([
-				"/y/:id",
-			]);
-			expect(degraded(["/a/b/café", false], ["/:p/:q", true])).toEqual([
-				"/:p/:q",
-			]);
-			expect(degraded(["/a/:b?", false], ["/a/:c/d", true])).toEqual([
-				"/a/:c/d",
-			]);
+			expect(degraded(["/x/café", false], ["/y/:id", true])).toEqual(["/y/:id"]);
+			expect(degraded(["/a/b/café", false], ["/:p/:q", true])).toEqual(["/:p/:q"]);
+			expect(degraded(["/a/:b?", false], ["/a/:c/d", true])).toEqual(["/a/:c/d"]);
 		});
 
 		it("should only look at the routes that precede the native", () => {
-			expect(
-				degraded(["/users/:id", true], ["/users/café", false]),
-			).toEqual(["/users/:id"]);
-			expect(
-				degraded(["/a", true], ["/users/:id", true], ["/b", true]),
-			).toEqual(["/a", "/users/:id", "/b"]);
+			expect(degraded(["/users/:id", true], ["/users/café", false])).toEqual(["/users/:id"]);
+			expect(degraded(["/a", true], ["/users/:id", true], ["/b", true])).toEqual([
+				"/a",
+				"/users/:id",
+				"/b",
+			]);
 		});
 	});
 
@@ -225,13 +196,7 @@ describe("core/compile/native", () => {
 		it("should register a settled static response as is", () => {
 			const routes: AppState["routes"] = {};
 			const response = new Response("static");
-			registerNativeRoute(
-				routes,
-				"GET",
-				endpoint("/a", [], response),
-				fallback,
-				TEXT,
-			);
+			registerNativeRoute(routes, "GET", endpoint("/a", [], response), fallback, TEXT);
 
 			expect(routes["/a"]!.GET).toBe(response);
 		});
@@ -250,13 +215,9 @@ describe("core/compile/native", () => {
 			registerNativeRoute(routes, "HEAD", plain, fallback, TEXT);
 
 			for (const method of ["GET", "HEAD"] as const) {
-				const handler = routes["/a"]![
-					method
-				] as unknown as NativeHandler;
+				const handler = routes["/a"]![method] as unknown as NativeHandler;
 
-				expect(await handler(nativeRequest({}), server).text()).toBe(
-					"dispatch",
-				);
+				expect(await handler(nativeRequest({}), server).text()).toBe("dispatch");
 			}
 		});
 
@@ -266,13 +227,7 @@ describe("core/compile/native", () => {
 			const clone = spyOn(upgrade, "clone");
 			const blob = spyOn(upgrade, "blob");
 
-			registerNativeRoute(
-				routes,
-				"HEAD",
-				endpoint("/a", [], upgrade),
-				fallback,
-				undefined,
-			);
+			registerNativeRoute(routes, "HEAD", endpoint("/a", [], upgrade), fallback, undefined);
 
 			expect(clone).not.toHaveBeenCalled();
 			expect(blob).not.toHaveBeenCalled();
@@ -309,19 +264,16 @@ describe("core/compile/native", () => {
 				request: Request,
 				server: Bun.Server<unknown>,
 			) => Promise<Response>;
-			const rejected: unknown = await handler(
-				nativeRequest({ id: "1" }),
-				server,
-			).catch((error: unknown) => error);
+			const rejected: unknown = await handler(nativeRequest({ id: "1" }), server).catch(
+				(error: unknown) => error,
+			);
 
 			expect((rejected as Error).message).toBe("late");
 		});
 
 		it("should derive the HEAD of a static GET with its entity tag, its 304, and a date", async () => {
 			const tag = `"${Bun.hash.xxHash64("static").toString(16).padStart(16, "0")}"`;
-			const plain = staticHead("static", {
-				headers: { "x-custom": "1" },
-			});
+			const plain = staticHead("static", { headers: { "x-custom": "1" } });
 
 			for (const condition of [tag, `W/${tag}`, `"other", ${tag}`, "*"]) {
 				const notModified = plain({ "if-none-match": condition });
@@ -343,9 +295,7 @@ describe("core/compile/native", () => {
 				expect(await answered.text()).toBe("static");
 			}
 
-			const created = staticHead("made", { status: 201 })({
-				"if-none-match": "*",
-			});
+			const created = staticHead("made", { status: 201 })({ "if-none-match": "*" });
 			const declared = staticHead("x", { headers: { etag: '"mine"' } });
 			const empty = staticHead("")({ "if-none-match": "*" });
 
@@ -359,9 +309,7 @@ describe("core/compile/native", () => {
 		});
 
 		it("should answer the 412 and the 304 of a derived HEAD without the length of the body, and ignore an empty condition", () => {
-			const sized = staticHead("static", {
-				headers: { "content-length": "6" },
-			});
+			const sized = staticHead("static", { headers: { "content-length": "6" } });
 			const failed = sized({ "if-match": '"other"' });
 			const notModified = sized({ "if-none-match": "*" });
 			const bare = staticHead("static")({ "if-match": '"other"' });
@@ -383,33 +331,15 @@ describe("core/compile/native", () => {
 			const hash = spyOn(Bun.hash, "xxHash64");
 
 			try {
-				registerNativeRoute(
-					routes,
-					"GET",
-					endpoint("/a", [], get),
-					fallback,
-					TEXT,
-				);
-				registerNativeRoute(
-					routes,
-					"HEAD",
-					endpoint("/a", [], get),
-					fallback,
-					TEXT,
-				);
+				registerNativeRoute(routes, "GET", endpoint("/a", [], get), fallback, TEXT);
+				registerNativeRoute(routes, "HEAD", endpoint("/a", [], get), fallback, TEXT);
 
-				expect([
-					clone.mock.calls.length,
-					hash.mock.calls.length,
-				]).toEqual([0, 0]);
+				expect([clone.mock.calls.length, hash.mock.calls.length]).toEqual([0, 0]);
 
 				const handler = routes["/a"]!.HEAD as unknown as NativeHandler;
 				const server = undefined as unknown as Bun.Server<unknown>;
 				const tags = [1, 2, 3].map(() =>
-					handler(
-						new Request("http://localhost/a"),
-						server,
-					).headers.get("etag"),
+					handler(new Request("http://localhost/a"), server).headers.get("etag"),
 				);
 
 				expect(new Set(tags).size).toBe(1);
@@ -432,20 +362,8 @@ describe("core/compile/native", () => {
 				fallback,
 				TEXT,
 			);
-			registerNativeRoute(
-				routes,
-				"HEAD",
-				endpoint("/a", [], head, "HEAD"),
-				fallback,
-				TEXT,
-			);
-			registerNativeRoute(
-				routes,
-				"HEAD",
-				endpoint("/b", [], head),
-				fallback,
-				TEXT,
-			);
+			registerNativeRoute(routes, "HEAD", endpoint("/a", [], head, "HEAD"), fallback, TEXT);
+			registerNativeRoute(routes, "HEAD", endpoint("/b", [], head), fallback, TEXT);
 
 			for (const path of ["/a", "/b"]) {
 				const handler = routes[path]!.HEAD as unknown as NativeHandler;
@@ -461,13 +379,7 @@ describe("core/compile/native", () => {
 
 		it("should send a dot-segment or backslash param through the fallback", async () => {
 			const routes: AppState["routes"] = {};
-			registerNativeRoute(
-				routes,
-				"GET",
-				endpoint("/a/:x/:y", ["x", "y"]),
-				fallback,
-				TEXT,
-			);
+			registerNativeRoute(routes, "GET", endpoint("/a/:x/:y", ["x", "y"]), fallback, TEXT);
 
 			const handler = routes["/a/:x/:y"]!.GET as unknown as NativeHandler;
 			const server = undefined as unknown as Bun.Server<unknown>;
@@ -498,26 +410,18 @@ describe("core/compile/native", () => {
 				registerNativeRoute(
 					routes,
 					method,
-					endpoint("/a/:id", ["id"], response, method, () =>
-						response.clone(),
-					),
+					endpoint("/a/:id", ["id"], response, method, () => response.clone()),
 					fallback,
 					TEXT,
 				);
 			}
 
 			for (const method of ["GET", "HEAD"] as const) {
-				const handler = routes["/a/:id"]![
-					method
-				] as unknown as NativeHandler;
+				const handler = routes["/a/:id"]![method] as unknown as NativeHandler;
 
 				expect(handler).not.toBe(response);
-				expect(
-					await handler(nativeRequest({ id: "1" }), server).text(),
-				).toBe("static");
-				expect(
-					await handler(nativeRequest({ id: ".." }), server).text(),
-				).toBe("fallback");
+				expect(await handler(nativeRequest({ id: "1" }), server).text()).toBe("static");
+				expect(await handler(nativeRequest({ id: ".." }), server).text()).toBe("fallback");
 			}
 		});
 	});
@@ -530,9 +434,7 @@ describe("core/compile/native", () => {
 						ok(`rest ${context.request.params.rest.join("|")}`),
 					)
 					.route("GET", "/users/:id/posts/:post?", (context) =>
-						ok(
-							`optional ${context.request.params.id} ${context.request.params.post}`,
-						),
+						ok(`optional ${context.request.params.id} ${context.request.params.post}`),
 					)
 					.route("GET", "/users/:id", (context) =>
 						ok(`param ${context.request.params.id}`),
@@ -547,22 +449,13 @@ describe("core/compile/native", () => {
 						ok(`tag ${context.request.params.tag}`),
 					)
 					.route("GET", "/tags/café", () => ok("tag static"))
-					.route("GET", "/:p/y/z", (context) =>
-						ok(`p ${context.request.params.p}`),
-					)
+					.route("GET", "/:p/y/z", (context) => ok(`p ${context.request.params.p}`))
 					.route("GET", "/x/...r", () => ok("x rest"))
-					.route("GET", "/opt/:a?", (context) =>
-						ok(`opt ${context.request.params.a}`),
-					)
-					.route("GET", "/opt/:b/c", (context) =>
-						ok(`opt c ${context.request.params.b}`),
-					)
+					.route("GET", "/opt/:a?", (context) => ok(`opt ${context.request.params.a}`))
+					.route("GET", "/opt/:b/c", (context) => ok(`opt c ${context.request.params.b}`))
 					.use(
-						new Module({ prefix: "/v1" }).route(
-							"GET",
-							"/items/:id",
-							(context) =>
-								ok(`item ${context.request.params.id}`),
+						new Module({ prefix: "/v1" }).route("GET", "/items/:id", (context) =>
+							ok(`item ${context.request.params.id}`),
 						),
 					),
 			);
@@ -610,9 +503,7 @@ describe("core/compile/native", () => {
 				await using server = serveApp(module);
 
 				const served = await server.fetch(url);
-				const memory = await server.app.fetch(
-					new Request(server.url(url)),
-				);
+				const memory = await server.app.fetch(new Request(server.url(url)));
 
 				expect(await served.text()).toBe(body);
 				expect(await memory.text()).toBe(body);
@@ -635,9 +526,7 @@ describe("core/compile/native", () => {
 
 				await using server = serveApp(module);
 
-				const response = await server.fetch(
-					native.replace(":y", "1") as `/${string}`,
-				);
+				const response = await server.fetch(native.replace(":y", "1") as `/${string}`);
 
 				expect(appState(server.app).routes[native]?.GET).toBeFunction();
 				expect(await response.text()).toBe(native);
@@ -673,9 +562,7 @@ describe("core/compile/native", () => {
 						.route("GET", "/fallback/:id?", late),
 				);
 
-				expect(
-					appState(server.app).routes["/native"]?.GET,
-				).toBeFunction();
+				expect(appState(server.app).routes["/native"]?.GET).toBeFunction();
 
 				await abortAfter(server.url("/native"));
 				await abortAfter(server.url("/native/1"));
@@ -743,9 +630,7 @@ describe("core/compile/native", () => {
 					`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nConnection: close\r\n\r\n`,
 				);
 				const direct = await resolved(
-					await server.app.fetch(
-						new Request(server.url("/") + target.slice(1)),
-					),
+					await server.app.fetch(new Request(server.url("/") + target.slice(1))),
 				);
 
 				expect({ body, status }).toEqual(expected);
@@ -760,20 +645,13 @@ describe("core/compile/native", () => {
 				),
 			);
 
-			for (const target of [
-				"/one/..",
-				"/one/%2e%2e",
-				"/one/%2E.",
-				"/one/.",
-			]) {
+			for (const target of ["/one/..", "/one/%2e%2e", "/one/%2E.", "/one/."]) {
 				const { body, status } = await rawRouters(
 					server,
 					`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nConnection: close\r\n\r\n`,
 				);
 				const direct = await resolved(
-					await server.app.fetch(
-						new Request(server.url("/") + target.slice(1)),
-					),
+					await server.app.fetch(new Request(server.url("/") + target.slice(1))),
 				);
 
 				expect({ body, status }).toEqual({ body: "", status: 404 });
@@ -806,11 +684,7 @@ describe("core/compile/native", () => {
 					new Request(server.url("/") + target.slice(1), { method }),
 				);
 
-				expect({ method, status, target }).toEqual({
-					method,
-					status: 404,
-					target,
-				});
+				expect({ method, status, target }).toEqual({ method, status: 404, target });
 				expect(direct.status).toBe(404);
 			}
 
@@ -866,9 +740,7 @@ describe("core/compile/native", () => {
 		it("should still decode an encoded slash in a simple param", async () => {
 			await using server = serveApp(
 				new Module()
-					.route("GET", "/native/:id", (context) =>
-						ok(context.request.params.id),
-					)
+					.route("GET", "/native/:id", (context) => ok(context.request.params.id))
 					.route("GET", "/fallback/:id?", (context) =>
 						ok(String(context.request.params.id)),
 					),
@@ -892,11 +764,7 @@ describe("core/compile/native", () => {
 			await using server = serveApp(
 				new Module()
 					.route("PUT", "/put", ok({ saved: true }))
-					.route(
-						"POST",
-						"/post",
-						ok({ saved: true }, { status: 201 }),
-					)
+					.route("POST", "/post", ok({ saved: true }, { status: 201 }))
 					.route("DELETE", "/delete", ok("gone"))
 					.route("GET", "/get", ok("got")),
 			);
@@ -911,10 +779,7 @@ describe("core/compile/native", () => {
 
 				await response.arrayBuffer();
 
-				expect({ etag: response.headers.has("etag"), path }).toEqual({
-					etag,
-					path,
-				});
+				expect({ etag: response.headers.has("etag"), path }).toEqual({ etag, path });
 			}
 		});
 
@@ -926,9 +791,7 @@ describe("core/compile/native", () => {
 					.route("GET", "/png", ok(new Blob([PNG])))
 					.route("GET", "/fn/png", () => ok(new Blob([PNG])))
 					.route("GET", "/raw", ok(new Response(PNG)))
-					.route("GET", "/fn/raw", () =>
-						ok(new Response(new Blob([PNG]))),
-					),
+					.route("GET", "/fn/raw", () => ok(new Response(new Blob([PNG])))),
 			);
 
 			for (const path of ["/text", "/png", "/raw"] as const) {
@@ -939,9 +802,7 @@ describe("core/compile/native", () => {
 				await get.arrayBuffer();
 				await twin.arrayBuffer();
 
-				expect(get.headers.get("content-type")).toBe(
-					twin.headers.get("content-type"),
-				);
+				expect(get.headers.get("content-type")).toBe(twin.headers.get("content-type"));
 				expect([null, get.headers.get("content-type")]).toContain(
 					head.headers.get("content-type"),
 				);

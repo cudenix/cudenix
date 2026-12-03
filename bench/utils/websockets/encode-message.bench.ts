@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	instancesOf,
-	runBench,
-	sourceOf,
-} from "../../harness";
+import { type BenchScenario, instancesOf, runBench, sourceOf } from "../../harness";
 
 type Encode = (message: unknown) => unknown;
 
@@ -33,24 +28,10 @@ await runBench<Subject, unknown>({
 			})),
 			name: "object",
 		},
-		{
-			inputs: messages(BATCH, (i) => `pedido UY-${3008 + i}`),
-			name: "string",
-		},
-		{
-			inputs: messages(BINARY_BATCH, (i) =>
-				new Uint8Array(64).fill(i % 256),
-			),
-			name: "bytes",
-		},
-		{
-			inputs: messages(BINARY_BATCH, () => new ArrayBuffer(64)),
-			name: "ArrayBuffer",
-		},
-		{
-			inputs: messages(BINARY_BATCH, () => undefined),
-			name: "unserializable",
-		},
+		{ inputs: messages(BATCH, (i) => `pedido UY-${3008 + i}`), name: "string" },
+		{ inputs: messages(BINARY_BATCH, (i) => new Uint8Array(64).fill(i % 256)), name: "bytes" },
+		{ inputs: messages(BINARY_BATCH, () => new ArrayBuffer(64)), name: "ArrayBuffer" },
+		{ inputs: messages(BINARY_BATCH, () => undefined), name: "unserializable" },
 	],
 	target: (create, scenario) => create(scenario.name),
 	title: "encodeMessage",

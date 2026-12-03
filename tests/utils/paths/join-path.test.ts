@@ -23,9 +23,7 @@ describe("joinPath", () => {
 	});
 
 	it("should agree with MergePaths", () => {
-		expectTypeOf<
-			MergePaths<"/users/", "/me">
-		>().toEqualTypeOf<"/users/me">();
+		expectTypeOf<MergePaths<"/users/", "/me">>().toEqualTypeOf<"/users/me">();
 		expect(joinPath("/users/", "/me")).toBe("/users/me");
 		expectTypeOf<MergePaths<"/users", "/">>().toEqualTypeOf<"/users">();
 		expect(joinPath("/users", "/")).toBe("/users");

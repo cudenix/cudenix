@@ -22,9 +22,7 @@ const scopedModules = () => {
 			return { user: "u1" };
 		})
 		.route("GET", "/me", (context) => ok(context.store.user));
-	const posts = new Module({ prefix: "/posts" }).route("GET", "/", () =>
-		ok("posts"),
-	);
+	const posts = new Module({ prefix: "/posts" }).route("GET", "/", () => ok("posts"));
 
 	return { posts, runs, users };
 };
@@ -42,9 +40,7 @@ describe("core/module", () => {
 	describe("prefixes", () => {
 		it("should nest used routes under the parent prefix when only the parent declares one", async () => {
 			await using server = serveApp(
-				new Module({ prefix: "/v1" }).use(
-					new Module().route("GET", "/a", () => ok("v1")),
-				),
+				new Module({ prefix: "/v1" }).use(new Module().route("GET", "/a", () => ok("v1"))),
 			);
 
 			const prefixed = await server.fetch("/v1/a");
@@ -57,11 +53,7 @@ describe("core/module", () => {
 
 		it("should serve used routes under the used module's own prefix when the parent has none", async () => {
 			await using server = serveApp(
-				new Module().use(
-					new Module({ prefix: "/v1" }).route("GET", "/a", () =>
-						ok("v1"),
-					),
-				),
+				new Module().use(new Module({ prefix: "/v1" }).route("GET", "/a", () => ok("v1"))),
 			);
 
 			const prefixed = await server.fetch("/v1/a");
@@ -75,9 +67,7 @@ describe("core/module", () => {
 		it("should compose the parent and used module prefixes", async () => {
 			await using server = serveApp(
 				new Module({ prefix: "/v1" }).use(
-					new Module({ prefix: "/v2" }).route("GET", "/a", () =>
-						ok("v1"),
-					),
+					new Module({ prefix: "/v2" }).route("GET", "/a", () => ok("v1")),
 				),
 			);
 
@@ -92,11 +82,7 @@ describe("core/module", () => {
 		it("should treat a root used prefix the same as no prefix", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module({ prefix: "/" }).route("GET", "/a", () =>
-							ok("v1"),
-						),
-					)
+					.use(new Module({ prefix: "/" }).route("GET", "/a", () => ok("v1")))
 					.route("GET", "/b", () => ok("v2")),
 			);
 
@@ -111,9 +97,7 @@ describe("core/module", () => {
 		it("should serve routes under a multi-segment used prefix", async () => {
 			await using server = serveApp(
 				new Module().use(
-					new Module({ prefix: "/v1/v2" }).route("GET", "/a", () =>
-						ok("v1"),
-					),
+					new Module({ prefix: "/v1/v2" }).route("GET", "/a", () => ok("v1")),
 				),
 			);
 
@@ -127,11 +111,7 @@ describe("core/module", () => {
 
 		it("should serve a root route at the used prefix itself", async () => {
 			await using server = serveApp(
-				new Module().use(
-					new Module({ prefix: "/v1" }).route("GET", "/", () =>
-						ok("v1"),
-					),
-				),
+				new Module().use(new Module({ prefix: "/v1" }).route("GET", "/", () => ok("v1"))),
 			);
 
 			const exact = await server.fetch("/v1");
@@ -145,9 +125,7 @@ describe("core/module", () => {
 		it("should match a param segment declared in the used prefix", async () => {
 			await using server = serveApp(
 				new Module().use(
-					new Module({ prefix: "/v1/:p1" }).route("GET", "/a", () =>
-						ok("v1"),
-					),
+					new Module({ prefix: "/v1/:p1" }).route("GET", "/a", () => ok("v1")),
 				),
 			);
 
@@ -165,11 +143,7 @@ describe("core/module", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/a", () => ok("v1"))
-					.use(
-						new Module({ prefix: "/v1" }).route("GET", "/b", () =>
-							ok("v2"),
-						),
-					),
+					.use(new Module({ prefix: "/v1" }).route("GET", "/b", () => ok("v2"))),
 			);
 
 			const before = await server.fetch("/a");
@@ -198,16 +172,8 @@ describe("core/module", () => {
 		it("should keep each consecutive prefixed use under its own prefix", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module({ prefix: "/v1" }).route("GET", "/a", () =>
-							ok("v1"),
-						),
-					)
-					.use(
-						new Module({ prefix: "/v2" }).route("GET", "/b", () =>
-							ok("v2"),
-						),
-					),
+					.use(new Module({ prefix: "/v1" }).route("GET", "/a", () => ok("v1")))
+					.use(new Module({ prefix: "/v2" }).route("GET", "/b", () => ok("v2"))),
 			);
 
 			const first = await server.fetch("/v1/a");
@@ -222,11 +188,7 @@ describe("core/module", () => {
 		it("should keep sibling routes declared after a prefixed use at the parent's root", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module({ prefix: "/v1" }).route("GET", "/a", () =>
-							ok("v1"),
-						),
-					)
+					.use(new Module({ prefix: "/v1" }).route("GET", "/a", () => ok("v1")))
 					.route("GET", "/b", () => ok("v2")),
 			);
 
@@ -250,18 +212,10 @@ describe("core/module", () => {
 						.route("GET", "/a", () => ok("a")) as never,
 				),
 				new Module()
-					.use(
-						new Module({ prefix: "//" }).middleware((_, next) =>
-							next(),
-						) as never,
-					)
+					.use(new Module({ prefix: "//" }).middleware((_, next) => next()) as never)
 					.route("GET", "/a", () => ok("a")),
 				new Module()
-					.use(
-						new Module({ prefix: "/v1/:p1" }).middleware(
-							(_, next) => next(),
-						) as never,
-					)
+					.use(new Module({ prefix: "/v1/:p1" }).middleware((_, next) => next()) as never)
 					.route("GET", "/a", () => ok("a")),
 				new Module().group((group) =>
 					group
@@ -274,9 +228,7 @@ describe("core/module", () => {
 
 			expect(() =>
 				new Cudenix(
-					new Module()
-						.use(new Module({ prefix: "/" }))
-						.route("GET", "/a", () => ok("a")),
+					new Module().use(new Module({ prefix: "/" })).route("GET", "/a", () => ok("a")),
 				).compile(),
 			).not.toThrow();
 		});
@@ -299,9 +251,7 @@ describe("core/module", () => {
 			await using server = serveApp(
 				new Module({ prefix: "/v1" }).use(
 					new Module({ prefix: "/v2" }).use(
-						new Module({ prefix: "/v3" }).route("GET", "/a", () =>
-							ok("v1"),
-						),
+						new Module({ prefix: "/v3" }).route("GET", "/a", () => ok("v1")),
 					),
 				),
 			);
@@ -411,11 +361,7 @@ describe("core/module", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/a", () => ok("v1"))
-					.use(
-						new Module().middleware(() =>
-							fail("blocked", { status: 403 }),
-						),
-					)
+					.use(new Module().middleware(() => fail("blocked", { status: 403 })))
 					.route("GET", "/b", () => ok("v2")),
 			);
 
@@ -430,11 +376,7 @@ describe("core/module", () => {
 		it("should apply one used module's middleware to a sibling use declared after it", async () => {
 			await using server = serveApp(
 				new Module()
-					.use(
-						new Module().middleware(() =>
-							fail("blocked", { status: 403 }),
-						),
-					)
+					.use(new Module().middleware(() => fail("blocked", { status: 403 })))
 					.use(new Module().route("GET", "/a", () => ok("v1"))),
 			);
 
@@ -566,9 +508,7 @@ describe("core/module", () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/a", (context) => {
-						expectTypeOf(context.store).toEqualTypeOf<
-							NonNullable<unknown>
-						>();
+						expectTypeOf(context.store).toEqualTypeOf<NonNullable<unknown>>();
 
 						return ok("a" in context.store ? "present" : "absent");
 					})
@@ -625,9 +565,7 @@ describe("core/module", () => {
 				await using server = serveApp(root);
 
 				const post = await server.fetch("/posts");
-				const me = await server.fetch("/users/me", {
-					headers: { authorization: "a" },
-				});
+				const me = await server.fetch("/users/me", { headers: { authorization: "a" } });
 
 				expect(post.status).toBe(200);
 				expect(await me.text()).toBe("u1");
@@ -659,19 +597,16 @@ describe("core/module", () => {
 		});
 
 		it("should scope a used module whose only route is in a group or is a websocket", async () => {
-			const blocked = new Module().middleware(() =>
-				fail("blocked", { status: 403 }),
-			);
+			const blocked = new Module().middleware(() => fail("blocked", { status: 403 }));
 
 			await using server = serveApp(
 				new Module()
 					.use(
 						new Module()
 							.use(blocked)
-							.group(
-								(group) => group.route("GET", "/g", ok("g")),
-								{ prefix: "/grp" },
-							),
+							.group((group) => group.route("GET", "/g", ok("g")), {
+								prefix: "/grp",
+							}),
 					)
 					.use(new Module().use(blocked).ws("/socket", {}))
 					.route("GET", "/s", () => ok("s")),
@@ -693,11 +628,7 @@ describe("core/module", () => {
 				new Module()
 					.use(admin)
 					.route("GET", "/admin/users", () => ok("users"))
-					.use(
-						new Module().middleware(() =>
-							fail("forbidden", { status: 403 }),
-						),
-					)
+					.use(new Module().middleware(() => fail("forbidden", { status: 403 })))
 					.route("GET", "/admin/audit", () => ok("audit")),
 			);
 
@@ -732,9 +663,7 @@ describe("core/module", () => {
 					guard.route("POST", "/logout", bye);
 
 					return new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 				},
 				USE_EXTENDED,
@@ -750,9 +679,7 @@ describe("core/module", () => {
 					addLogout(guard);
 
 					return new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 				},
 				USE_EXTENDED,
@@ -780,9 +707,7 @@ describe("core/module", () => {
 					guard.route("POST", "/logout", bye);
 
 					return new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 				},
 				USE_EXTENDED,
@@ -792,9 +717,7 @@ describe("core/module", () => {
 				() => {
 					const guard = createGuard();
 					const app = new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 
 					guard.route("POST", "/logout", bye);
@@ -830,9 +753,7 @@ describe("core/module", () => {
 					);
 
 					return new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 				},
 				GROUP_EXTENDED,
@@ -845,9 +766,7 @@ describe("core/module", () => {
 					guard.use(new Module().route("POST", "/logout", bye));
 
 					return new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 				},
 				USE_EXTENDED,
@@ -861,9 +780,7 @@ describe("core/module", () => {
 					guard.route("POST", "/logout", bye);
 
 					return new Cudenix(
-						new Module()
-							.use(guard)
-							.route("GET", "/admin/users", listUsers),
+						new Module().use(guard).route("GET", "/admin/users", listUsers),
 					);
 				},
 				EXTENDED,
@@ -871,11 +788,7 @@ describe("core/module", () => {
 			[
 				"F9 a statement on the root before new Cudenix",
 				() => {
-					const root = new Module().route(
-						"GET",
-						"/admin/users",
-						listUsers,
-					);
+					const root = new Module().route("GET", "/admin/users", listUsers);
 
 					root.route("GET", "/extra", bye);
 
@@ -927,18 +840,14 @@ describe("core/module", () => {
 					.route("GET", "/admin/users", listUsers)
 					.use(new Module({ prefix: "/v1" }).use(dynamic)),
 			);
-			const denied = await app.fetch(
-				new Request("http://localhost/admin/users"),
-			);
+			const denied = await app.fetch(new Request("http://localhost/admin/users"));
 			const allowed = await app.fetch(
 				new Request("http://localhost/admin/users", {
 					headers: { authorization: "secret" },
 				}),
 			);
 			const looped = await app.fetch(
-				new Request("http://localhost/v1/b", {
-					headers: { authorization: "secret" },
-				}),
+				new Request("http://localhost/v1/b", { headers: { authorization: "secret" } }),
 			);
 
 			expect(denied.status).toBe(401);
@@ -957,16 +866,8 @@ describe("core/module", () => {
 			const app = new Cudenix(
 				new Module()
 					.use(auth)
-					.use(
-						authed().route("GET", "/a", ({ store }) =>
-							ok(store.user),
-						),
-					)
-					.use(
-						authed().route("GET", "/b", ({ store }) =>
-							ok(store.user),
-						),
-					),
+					.use(authed().route("GET", "/a", ({ store }) => ok(store.user)))
+					.use(authed().route("GET", "/b", ({ store }) => ok(store.user))),
 			);
 			const first = await app.fetch(new Request("http://localhost/a"));
 			const second = await app.fetch(new Request("http://localhost/b"));
@@ -1000,9 +901,7 @@ describe("core/module", () => {
 		it("should throw when the same module is used twice under the same prefix", () => {
 			const users = new Module().route("GET", "/users", ok("users"));
 
-			expect(() =>
-				new Cudenix(new Module().use(users).use(users)).compile(),
-			).toThrow(
+			expect(() => new Cudenix(new Module().use(users).use(users)).compile()).toThrow(
 				'duplicate route "GET /users": "GET /users" already matches it',
 			);
 		});
@@ -1015,8 +914,7 @@ describe("core/module", () => {
 			const module = new Module().ws("/live", definition, {
 				validator: { request: { query } },
 			});
-			const link = (module as unknown as ModuleState)
-				.chain[0] as AnyRoute;
+			const link = (module as unknown as ModuleState).chain[0] as AnyRoute;
 
 			const { handler, ...rest } = link;
 
@@ -1036,10 +934,8 @@ describe("core/module", () => {
 				},
 			});
 			expect(
-				(
-					(new Module().ws("/plain", {}) as unknown as ModuleState)
-						.chain[0] as AnyRoute
-				).validator,
+				((new Module().ws("/plain", {}) as unknown as ModuleState).chain[0] as AnyRoute)
+					.validator,
 			).toBeUndefined();
 		});
 
@@ -1093,9 +989,7 @@ describe("core/module", () => {
 				["/a/", "slash"],
 			] as const) {
 				const served = await server.fetch(path);
-				const direct = await server.app.fetch(
-					new Request(server.url(path)),
-				);
+				const direct = await server.app.fetch(new Request(server.url(path)));
 
 				expect(await served.text()).toBe(body);
 				expect(await direct.text()).toBe(body);
@@ -1106,9 +1000,7 @@ describe("core/module", () => {
 	describe("compilation", () => {
 		it("should serve siblings normally when the used module declares no links", async () => {
 			await using server = serveApp(
-				new Module()
-					.use(new Module())
-					.route("GET", "/a", () => ok("v1")),
+				new Module().use(new Module()).route("GET", "/a", () => ok("v1")),
 			);
 
 			const result = await server.fetch("/a");
@@ -1119,9 +1011,7 @@ describe("core/module", () => {
 
 		it("should serve a static-value route inside a used module at the composed path", async () => {
 			await using server = serveApp(
-				new Module().use(
-					new Module({ prefix: "/v1" }).route("GET", "/a", ok("v1")),
-				),
+				new Module().use(new Module({ prefix: "/v1" }).route("GET", "/a", ok("v1"))),
 			);
 
 			const prefixed = await server.fetch("/v1/a");
@@ -1181,16 +1071,10 @@ describe("core/module", () => {
 	describe("event streams", () => {
 		it("should throw on a HEAD event stream route", () => {
 			expect(() =>
-				new Module().sse(
-					"HEAD" as "GET",
-					"/events",
-					async function* () {
-						yield { data: 1 };
-					},
-				),
-			).toThrow(
-				'SSE route "/events" cannot use HEAD: a HEAD response has no body to stream',
-			);
+				new Module().sse("HEAD" as "GET", "/events", async function* () {
+					yield { data: 1 };
+				}),
+			).toThrow('SSE route "/events" cannot use HEAD: a HEAD response has no body to stream');
 		});
 	});
 });

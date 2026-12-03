@@ -10,5 +10,4 @@ export const TEXT_MEDIA_TYPE = /^text\//i;
 
 export const TEXT_PLAIN_TYPE = "text/plain;charset=utf-8";
 
-export const URLENCODED_MEDIA_TYPE =
-	/^application\/x-www-form-urlencoded[\t ]*(?:[,;]|$)/i;
+export const URLENCODED_MEDIA_TYPE = /^application\/x-www-form-urlencoded[\t ]*(?:[,;]|$)/i;

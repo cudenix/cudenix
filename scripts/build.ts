@@ -22,17 +22,16 @@ const CLIENT_FORBIDDEN_CODE = /\bBun\.|\bnode:/u;
 const CLIENT_FORBIDDEN_MODULE = /^src\/(?:core|ecosystem\/plugins)\//u;
 // a module may live in two bundles only while it holds no module state and nothing compares its values across bundles; the hash pins the source that was checked
 const DUPLICABLE = new Map([
-	["src/core/response.ts", "ccead3762b52dff0"],
-	["src/utils/headers/media-types.ts", "aee70e69c8fc4c0b"],
-	["src/utils/paths/compile-path-pattern.ts", "555d6125e543df97"],
-	["src/utils/paths/encode-path-literal.ts", "e6a884f1e50b073e"],
-	["src/utils/requests/in-memory-requests.ts", "f10ba077d08823b5"],
-	["src/utils/websockets/decode-message.ts", "53af125ed14fb18d"],
-	["src/utils/websockets/encode-message.ts", "002c23287a2ed093"],
-	["src/utils/websockets/is-websocket-upgrade.ts", "63976e6e685a5246"],
+	["src/core/response.ts", "9b360f0919659544"],
+	["src/utils/headers/media-types.ts", "6f18db77ca850a7c"],
+	["src/utils/paths/compile-path-pattern.ts", "799beb354f4c9970"],
+	["src/utils/paths/encode-path-literal.ts", "e1405578f7ab3028"],
+	["src/utils/requests/in-memory-requests.ts", "fe4eacd511435da8"],
+	["src/utils/websockets/decode-message.ts", "70c5a075ce8865ed"],
+	["src/utils/websockets/encode-message.ts", "0712d7c966194eb5"],
+	["src/utils/websockets/is-websocket-upgrade.ts", "d766ecfeee967bd0"],
 ]);
-const EXTENSIONLESS =
-	/(?<prefix>from\s+|import\()"(?<path>\.{1,2}\/[^"]+)(?<!\.js)"/gu;
+const EXTENSIONLESS = /(?<prefix>from\s+|import\()"(?<path>\.{1,2}\/[^"]+)(?<!\.js)"/gu;
 const OUTDIR = "dist";
 const ROOT_ENTRY = "./src/index.ts";
 const CLIENT_SOURCE = "./src/ecosystem/client/index.ts";
@@ -49,8 +48,7 @@ const fail = (reason: string, details = ""): never => {
 	process.exit(1);
 };
 
-const lines = (items: readonly string[]): string =>
-	items.map((item) => `${item}\n`).join("");
+const lines = (items: readonly string[]): string => items.map((item) => `${item}\n`).join("");
 
 const entries = Object.values(manifest.exports);
 
@@ -110,22 +108,15 @@ const rewrite = ([declaration, source]: [string, string]): [string, string] => {
 
 const relink = async (map: string): Promise<Relinked> => {
 	const file = Bun.file(path.join(OUTDIR, map));
-	const json = (await file.json()) as {
-		sources: string[];
-		sourcesContent: undefined[];
-	};
+	const json = (await file.json()) as { sources: string[]; sourcesContent: undefined[] };
 	const directory = path.dirname(path.join(OUTDIR, map));
 	// Bun.build writes nested maps' sources relative to the outdir, not to the map
-	const absolutes = json.sources.map((source) =>
-		path.resolve(OUTDIR, source),
-	);
+	const absolutes = json.sources.map((source) => path.resolve(OUTDIR, source));
 	const existFlags = await Promise.all(
 		absolutes.map(async (absolute) => Bun.file(absolute).exists()),
 	);
 
-	json.sources = absolutes.map((absolute) =>
-		path.relative(directory, absolute),
-	);
+	json.sources = absolutes.map((absolute) => path.relative(directory, absolute));
 	// Bun decodes embedded sources on the first stack it formats, and stacks map to file, line and column without them
 	json.sourcesContent = json.sources.map(() => undefined);
 
@@ -137,8 +128,7 @@ const relink = async (map: string): Promise<Relinked> => {
 		outside: absolutes
 			.filter(
 				(absolute, index) =>
-					!absolute.startsWith(SOURCE_ROOT) ||
-					existFlags[index] !== true,
+					!absolute.startsWith(SOURCE_ROOT) || existFlags[index] !== true,
 			)
 			.map((absolute) => `${map}: ${path.relative(".", absolute)}`),
 	};
@@ -150,9 +140,7 @@ const layouts: readonly Partial<Bun.BuildConfig>[] = [
 	{ entrypoints: [ROOT_ENTRY], splitting: false },
 	{ entrypoints: [CLIENT_SOURCE], splitting: true },
 	{
-		entrypoints: entrypoints.filter((entrypoint) =>
-			entrypoint.includes("/plugins/"),
-		),
+		entrypoints: entrypoints.filter((entrypoint) => entrypoint.includes("/plugins/")),
 		plugins: [publicCore],
 		splitting: false,
 	},
@@ -198,29 +186,19 @@ const rewritten = declarations.map((declaration) => rewrite(declaration));
 const aliased = rewritten.filter(([, source]) => source.includes('"@/'));
 
 if (aliased.length > 0) {
-	fail(
-		'declarations still import "@/"',
-		lines(aliased.map(([file]) => path.join(OUTDIR, file))),
-	);
+	fail('declarations still import "@/"', lines(aliased.map(([file]) => path.join(OUTDIR, file))));
 }
 
-const { reached, unresolved, unsupported } = await pruneDeclarations(
-	OUTDIR,
-	new Map(rewritten),
-	[
-		...new Set(
-			targets
-				.filter((target) => target.endsWith(".d.ts"))
-				.map((target) => path.relative(OUTDIR, target)),
-		),
-	],
-);
+const { reached, unresolved, unsupported } = await pruneDeclarations(OUTDIR, new Map(rewritten), [
+	...new Set(
+		targets
+			.filter((target) => target.endsWith(".d.ts"))
+			.map((target) => path.relative(OUTDIR, target)),
+	),
+]);
 
 if (unsupported.length > 0) {
-	fail(
-		"declarations hold statements the pruning cannot follow",
-		lines(unsupported),
-	);
+	fail("declarations hold statements the pruning cannot follow", lines(unsupported));
 }
 
 if (unresolved.length > 0) {
@@ -230,9 +208,7 @@ if (unresolved.length > 0) {
 await Promise.all(
 	declarations
 		.filter(([declaration]) => !reached.has(declaration))
-		.map(async ([declaration]) =>
-			Bun.file(path.join(OUTDIR, declaration)).delete(),
-		),
+		.map(async ([declaration]) => Bun.file(path.join(OUTDIR, declaration)).delete()),
 );
 await Promise.all(
 	[...reached].map(async ([declaration, source]) =>
@@ -253,9 +229,7 @@ if (outside.length > 0) {
 }
 
 const chunks = new Map(await readAll("**/*.js"));
-const unmapped = [...chunks.keys()].filter(
-	(chunk) => !maps.includes(`${chunk}.map`),
-);
+const unmapped = [...chunks.keys()].filter((chunk) => !maps.includes(`${chunk}.map`));
 
 if (unmapped.length > 0) {
 	fail("chunks without a source map", lines(unmapped));
@@ -303,10 +277,7 @@ const rejected = [
 	...duplicated.filter((problem) => problem !== undefined),
 	...[...DUPLICABLE.keys()]
 		.filter((module) => (owners.get(module)?.size ?? 0) < 2)
-		.map(
-			(module) =>
-				`${module}: pinned in DUPLICABLE, but one file holds it`,
-		),
+		.map((module) => `${module}: pinned in DUPLICABLE, but one file holds it`),
 ];
 
 if (rejected.length > 0) {
@@ -317,13 +288,7 @@ const allowances = await Promise.all(
 	CLIENT_ALLOWED_CODE.map(async ({ code, module, reason }) => {
 		const source = await Bun.file(module).text();
 
-		return {
-			code,
-			expected: source.split(code).length - 1,
-			module,
-			reason,
-			used: false,
-		};
+		return { code, expected: source.split(code).length - 1, module, reason, used: false };
 	}),
 );
 const transpiler = new Bun.Transpiler({ loader: "js" });
@@ -388,9 +353,7 @@ if (leaks.length > 0) {
 	fail(`${CLIENT_ENTRY} reaches server code`, lines(leaks));
 }
 
-const existFlags = await Promise.all(
-	targets.map(async (target) => Bun.file(target).exists()),
-);
+const existFlags = await Promise.all(targets.map(async (target) => Bun.file(target).exists()));
 const missing = targets.filter((_, index) => existFlags[index] === false);
 
 if (missing.length > 0) {
@@ -398,9 +361,7 @@ if (missing.length > 0) {
 }
 
 const surface = async (entrypoint: string): Promise<string[]> => {
-	const output = entrypoint
-		.replace("./src/", `./${OUTDIR}/`)
-		.replace(/\.ts$/u, ".js");
+	const output = entrypoint.replace("./src/", `./${OUTDIR}/`).replace(/\.ts$/u, ".js");
 	const [source, built] = (await Promise.all([
 		import(path.resolve(entrypoint)),
 		import(path.resolve(output)),
@@ -409,17 +370,13 @@ const surface = async (entrypoint: string): Promise<string[]> => {
 	const actual = Object.keys(built).toSorted();
 
 	if (!Bun.deepEquals(actual, expected)) {
-		return [
-			`${output}: exports ${actual.join(", ")} instead of ${expected.join(", ")}`,
-		];
+		return [`${output}: exports ${actual.join(", ")} instead of ${expected.join(", ")}`];
 	}
 
 	return expected.flatMap((name) =>
 		typeof built[name] === typeof source[name]
 			? []
-			: [
-					`${output}: ${name} is a ${typeof built[name]}, not a ${typeof source[name]}`,
-				],
+			: [`${output}: ${name} is a ${typeof built[name]}, not a ${typeof source[name]}`],
 	);
 };
 
@@ -429,8 +386,5 @@ const surfaces = await Promise.all(
 const mismatches = surfaces.flat();
 
 if (mismatches.length > 0) {
-	fail(
-		"entry points differ from their sources at runtime",
-		lines(mismatches),
-	);
+	fail("entry points differ from their sources at runtime", lines(mismatches));
 }

@@ -1,22 +1,9 @@
 import type { EndpointChain } from "@/core/compile/flatten";
 import type { Endpoint } from "@/core/compile/router";
-import type {
-	AnyContext,
-	ContextRequest,
-	StagedResponse,
-} from "@/core/context";
+import type { AnyContext, ContextRequest, StagedResponse } from "@/core/context";
 import { discard } from "@/core/discard";
-import {
-	type AnyFail,
-	type AnyOk,
-	Reply,
-	withContent,
-	withResponse,
-} from "@/core/reply";
-import {
-	type ResponseStandards,
-	validateReply,
-} from "@/core/response-validator";
+import { type AnyFail, type AnyOk, Reply, withContent, withResponse } from "@/core/reply";
+import { type ResponseStandards, validateReply } from "@/core/response-validator";
 import type { SSEGenerator } from "@/core/route";
 import { BUN_IDLE_TIMEOUT, LISTEN_SERVERS } from "@/core/servers";
 import { UPGRADE } from "@/core/socket";
@@ -189,18 +176,11 @@ const dropFailed = (
 ): void => {
 	const { content } = context.response;
 
-	if (
-		content instanceof Reply &&
-		content !== reply &&
-		content.content !== reply.content
-	) {
+	if (content instanceof Reply && content !== reply && content.content !== reply.content) {
 		discard(content);
 	}
 
-	if (
-		downstream instanceof Promise &&
-		Bun.peek.status(downstream) === "pending"
-	) {
+	if (downstream instanceof Promise && Bun.peek.status(downstream) === "pending") {
 		const cut = CUTS.get(context);
 
 		if (cut === undefined || depth < cut) {
@@ -232,8 +212,7 @@ const restage = (
 
 	if (
 		downstream === THROWN ||
-		(downstream instanceof Promise &&
-			Bun.peek.status(downstream) !== "fulfilled")
+		(downstream instanceof Promise && Bun.peek.status(downstream) !== "fulfilled")
 	) {
 		dropFailed(context, reply, downstream, kept, mark, depth);
 	} else if (
@@ -249,11 +228,7 @@ const restage = (
 	return stageReply(context, reply);
 };
 
-const mergeStore = (
-	context: AnyContext,
-	returned: unknown,
-	next: Run,
-): MaybePromise<void> => {
+const mergeStore = (context: AnyContext, returned: unknown, next: Run): MaybePromise<void> => {
 	if (returned instanceof Reply && !returned.success) {
 		return stageReply(context, returned);
 	}
@@ -292,11 +267,7 @@ const composeValidated =
 		}
 
 		if (Bun.peek.status(returned) === "fulfilled") {
-			return stageValidated(
-				context,
-				Bun.peek(returned) as AnyFail | AnyOk,
-				responses,
-			);
+			return stageValidated(context, Bun.peek(returned) as AnyFail | AnyOk, responses);
 		}
 
 		return returned.then((reply): MaybePromise<void> => {
@@ -330,10 +301,7 @@ const composeStream =
 		const served = server !== undefined && !IN_MEMORY_REQUESTS.has(raw);
 		const release: Release = served
 			? (): void => {
-					server.timeout(
-						raw,
-						LISTEN_SERVERS.get(server) ?? BUN_IDLE_TIMEOUT,
-					);
+					server.timeout(raw, LISTEN_SERVERS.get(server) ?? BUN_IDLE_TIMEOUT);
 				}
 			: ignore;
 		const iterator = handler(context);
@@ -350,11 +318,7 @@ const composeStream =
 			} as unknown as AnyContext;
 			const read = (): AnyFail | AnyOk | undefined =>
 				scratch.response.content as AnyFail | AnyOk | undefined;
-			const staged = stageEnd(
-				scratch,
-				value as AnyFail | AnyOk,
-				responses,
-			);
+			const staged = stageEnd(scratch, value as AnyFail | AnyOk, responses);
 
 			return staged instanceof Promise ? staged.then(read) : read();
 		};
@@ -384,9 +348,7 @@ const composeStream =
 			if (first.done !== true) {
 				const encoded = encodeFirst(iterator, first.value);
 
-				return encoded instanceof Promise
-					? encoded.then(open)
-					: open(encoded);
+				return encoded instanceof Promise ? encoded.then(open) : open(encoded);
 			}
 
 			const { value } = first;
@@ -405,9 +367,7 @@ const composeStream =
 
 			const settled = settle(value);
 
-			return settled instanceof Promise
-				? settled.then(close)
-				: close(settled);
+			return settled instanceof Promise ? settled.then(close) : close(settled);
 		};
 
 		if (!served) {
@@ -420,16 +380,7 @@ const composeStream =
 			return RESOLVED.then((): MaybePromise<void> =>
 				Bun.peek.status(head) === "fulfilled"
 					? begin(Bun.peek(head) as First, open)
-					: openWindow(
-							iterator,
-							head,
-							settle,
-							release,
-							raw,
-							begin,
-							open,
-							place,
-						),
+					: openWindow(iterator, head, settle, release, raw, begin, open, place),
 			);
 		}
 
@@ -493,11 +444,7 @@ const composeRoute = (
 	};
 };
 
-const composeLink = (
-	link: EndpointChain[number],
-	next: Run,
-	depth: number,
-): Run => {
+const composeLink = (link: EndpointChain[number], next: Run, depth: number): Run => {
 	if (link.type === "MIDDLEWARE") {
 		const { handler } = link;
 
@@ -542,14 +489,7 @@ const composeLink = (
 									return;
 								}
 
-								return restage(
-									context,
-									reply,
-									downstream,
-									kept,
-									mark,
-									depth,
-								);
+								return restage(context, reply, downstream, kept, mark, depth);
 							});
 				}
 
@@ -557,14 +497,7 @@ const composeLink = (
 			}
 
 			if (returned) {
-				return restage(
-					context,
-					returned,
-					downstream,
-					kept,
-					mark,
-					depth,
-				);
+				return restage(context, returned, downstream, kept, mark, depth);
 			}
 		};
 	}
@@ -597,10 +530,7 @@ const composeLink = (
 };
 
 // the last-resort 500 keeps what survives a failure, such as CORS, so a browser on another origin can read it
-export const keepSurviving = (
-	result: Response,
-	staged: StagedResponse,
-): Response => {
+export const keepSurviving = (result: Response, staged: StagedResponse): Response => {
 	const { stagedHeaders } = staged;
 
 	if (stagedHeaders === undefined) {

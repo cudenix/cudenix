@@ -95,9 +95,7 @@ const typeRoots = path.dirname(
 const toolModules = path.dirname(typeRoots);
 
 const readNumber = (output: string, label: string): number => {
-	const match = new RegExp(`^${label}:\\s+(?<value>[\\d.,]+)`, "mu").exec(
-		output,
-	);
+	const match = new RegExp(`^${label}:\\s+(?<value>[\\d.,]+)`, "mu").exec(output);
 	const value = match?.groups?.value;
 
 	if (value === undefined) {
@@ -107,16 +105,8 @@ const readNumber = (output: string, label: string): number => {
 	return Number(value.replaceAll(",", ""));
 };
 
-const run = async (
-	command: string[],
-	cwd: string,
-): Promise<{ code: number; output: string }> => {
-	const child = Bun.spawn(command, {
-		cwd,
-		stderr: "pipe",
-		stdin: "ignore",
-		stdout: "pipe",
-	});
+const run = async (command: string[], cwd: string): Promise<{ code: number; output: string }> => {
+	const child = Bun.spawn(command, { cwd, stderr: "pipe", stdin: "ignore", stdout: "pipe" });
 	const [stdout, stderr, code] = await Promise.all([
 		new Response(child.stdout).text(),
 		new Response(child.stderr).text(),
@@ -139,9 +129,7 @@ const exists = async (file: string): Promise<boolean> => {
 export const withWorkdir = async <Result>(
 	task: (workdir: string) => Promise<Result>,
 ): Promise<Result> => {
-	const workdir = await realpath(
-		await mkdtemp(path.join(tmpdir(), "measure-types-")),
-	);
+	const workdir = await realpath(await mkdtemp(path.join(tmpdir(), "measure-types-")));
 
 	try {
 		return await task(workdir);
@@ -151,10 +139,7 @@ export const withWorkdir = async <Result>(
 };
 
 export const ambientFiles = async (src: string): Promise<string[]> => {
-	const entries = await readdir(src, {
-		recursive: true,
-		withFileTypes: true,
-	});
+	const entries = await readdir(src, { recursive: true, withFileTypes: true });
 
 	return entries
 		.filter((entry) => entry.isFile() && entry.name.endsWith(".d.ts"))
@@ -185,9 +170,7 @@ const writeTsconfig = async (
 	);
 };
 
-export const measureProject = async (
-	directory: string,
-): Promise<TypeMeasurement> => {
+export const measureProject = async (directory: string): Promise<TypeMeasurement> => {
 	const { code, output } = await run(
 		[
 			process.execPath,
@@ -232,9 +215,7 @@ const importedSpecifiers = async (files: string[]): Promise<string[]> => {
 			if (specifier.startsWith(".")) {
 				const resolved = path.resolve(path.dirname(file), specifier);
 
-				queue.push(
-					resolved.endsWith(".ts") ? resolved : `${resolved}.ts`,
-				);
+				queue.push(resolved.endsWith(".ts") ? resolved : `${resolved}.ts`);
 			} else if (/^@[\w-]*\//u.test(specifier)) {
 				specifiers.add(specifier);
 			}
@@ -244,22 +225,12 @@ const importedSpecifiers = async (files: string[]): Promise<string[]> => {
 	return [...specifiers].toSorted();
 };
 
-const srcPaths = (src: string): Record<string, string[]> => ({
-	"@/*": [path.join(src, "*")],
-});
+const srcPaths = (src: string): Record<string, string[]> => ({ "@/*": [path.join(src, "*")] });
 
-const errorFile = (line: string): string =>
-	ERROR_LINE.exec(line)?.groups?.file ?? line;
+const errorFile = (line: string): string => ERROR_LINE.exec(line)?.groups?.file ?? line;
 
-const appErrors = (
-	errors: string[],
-	directory: string,
-	src: string,
-): string[] =>
-	errors.filter(
-		(line) =>
-			!path.resolve(directory, errorFile(line)).startsWith(`${src}/`),
-	);
+const appErrors = (errors: string[], directory: string, src: string): string[] =>
+	errors.filter((line) => !path.resolve(directory, errorFile(line)).startsWith(`${src}/`));
 
 export const measureFiles = async (
 	root: string,
@@ -270,12 +241,7 @@ export const measureFiles = async (
 	const appDirectory = path.join(workdir, `app-${key}`);
 	const ambient = await ambientFiles(src);
 
-	await writeTsconfig(
-		root,
-		appDirectory,
-		[...files, ...ambient],
-		srcPaths(src),
-	);
+	await writeTsconfig(root, appDirectory, [...files, ...ambient], srcPaths(src));
 
 	const app = await measureProject(appDirectory);
 	let floorMeasurement = { instantiations: 0, types: 0 };
@@ -295,12 +261,7 @@ export const measureFiles = async (
 			);
 		}
 
-		await writeTsconfig(
-			root,
-			floorDirectory,
-			[floorFile, ...ambient],
-			srcPaths(src),
-		);
+		await writeTsconfig(root, floorDirectory, [floorFile, ...ambient], srcPaths(src));
 		floorMeasurement = await measureProject(floorDirectory);
 	}
 
@@ -329,30 +290,17 @@ export const runTypeBench = async ({
 	await withWorkdir(async (workdir) => {
 		const ambient = await ambientFiles(src);
 
-		const measureSource = async (
-			name: string,
-			source: string,
-		): Promise<TypeMeasurement> => {
+		const measureSource = async (name: string, source: string): Promise<TypeMeasurement> => {
 			const directory = path.join(workdir, name);
 
-			await writeTsconfig(
-				root,
-				directory,
-				["./*.ts", ...ambient],
-				srcPaths(src),
-			);
-			await writeFile(
-				path.join(directory, "bench.ts"),
-				`${source}\nexport {};\n`,
-			);
+			await writeTsconfig(root, directory, ["./*.ts", ...ambient], srcPaths(src));
+			await writeFile(path.join(directory, "bench.ts"), `${source}\nexport {};\n`);
 
 			const measurement = await measureProject(directory);
 
 			return {
 				...measurement,
-				errors: measurement.errors.filter((line) =>
-					/(?:^|\/)bench\.ts\(/u.test(line),
-				),
+				errors: measurement.errors.filter((line) => /(?:^|\/)bench\.ts\(/u.test(line)),
 			};
 		};
 
@@ -365,15 +313,12 @@ export const runTypeBench = async ({
 			);
 
 			if (measurement.errors.length > 0) {
-				throw new Error(
-					`${name} does not typecheck:\n${measurement.errors.join("\n")}`,
-				);
+				throw new Error(`${name} does not typecheck:\n${measurement.errors.join("\n")}`);
 			}
 
 			results[name] = {
 				...measurement,
-				instantiations:
-					measurement.instantiations - floor.instantiations,
+				instantiations: measurement.instantiations - floor.instantiations,
 				types: measurement.types - floor.types,
 			};
 		}
@@ -386,11 +331,7 @@ export const runTypeBench = async ({
 			throw new Error("--check needs a variant named current");
 		}
 
-		const compare = (
-			left: string,
-			right: string,
-			label: string,
-		): Promise<TypeMeasurement> =>
+		const compare = (left: string, right: string, label: string): Promise<TypeMeasurement> =>
 			measureSource(
 				`check-${label}`,
 				[
@@ -414,11 +355,7 @@ export const runTypeBench = async ({
 
 		for (const [index, name] of names.entries()) {
 			if (name !== "current") {
-				const measurement = await compare(
-					"current",
-					name,
-					`variant-${index}`,
-				);
+				const measurement = await compare("current", name, `variant-${index}`);
 
 				if (measurement.errors.length > 0) {
 					throw new Error(
@@ -439,9 +376,7 @@ export const runTypeBench = async ({
 			"vs current":
 				current === undefined
 					? ""
-					: ((results[name]?.instantiations ?? 0) / current).toFixed(
-							3,
-						),
+					: ((results[name]?.instantiations ?? 0) / current).toFixed(3),
 		})),
 	);
 
@@ -449,9 +384,8 @@ export const runTypeBench = async ({
 };
 
 const stripLevel = async (patchFile: string): Promise<number> => {
-	const target = /^\+\+\+ (?<target>\S+)/mu.exec(
-		await readFile(patchFile, "utf8"),
-	)?.groups?.target;
+	const target = /^\+\+\+ (?<target>\S+)/mu.exec(await readFile(patchFile, "utf8"))?.groups
+		?.target;
 
 	if (target === undefined) {
 		throw new Error(`${patchFile} has no +++ header`);
@@ -460,19 +394,13 @@ const stripLevel = async (patchFile: string): Promise<number> => {
 	const index = target.split("/").findIndex((part) => CLONED.has(part));
 
 	if (index === -1) {
-		throw new Error(
-			`${patchFile}: cannot find a cloned entry in ${target}`,
-		);
+		throw new Error(`${patchFile}: cannot find a cloned entry in ${target}`);
 	}
 
 	return index;
 };
 
-const cloneRoot = async (
-	root: string,
-	target: string,
-	patches: string[],
-): Promise<void> => {
+const cloneRoot = async (root: string, target: string, patches: string[]): Promise<void> => {
 	await mkdir(target, { recursive: true });
 
 	const entries = new Set(await readdir(root));
@@ -480,10 +408,7 @@ const cloneRoot = async (
 	for (const entry of CLONED) {
 		if (entries.has(entry)) {
 			const from = path.join(root, entry);
-			const cloned = await run(
-				["cp", "-Rc", from, path.join(target, entry)],
-				target,
-			);
+			const cloned = await run(["cp", "-Rc", from, path.join(target, entry)], target);
 
 			if (cloned.code !== 0) {
 				await cp(from, path.join(target, entry), { recursive: true });
@@ -518,14 +443,8 @@ const cloneRoot = async (
 	}
 };
 
-const rewriteAlias = async (
-	directory: string,
-	alias: string,
-): Promise<void> => {
-	const entries = await readdir(directory, {
-		recursive: true,
-		withFileTypes: true,
-	});
+const rewriteAlias = async (directory: string, alias: string): Promise<void> => {
+	const entries = await readdir(directory, { recursive: true, withFileTypes: true });
 
 	for (const entry of entries) {
 		if (entry.isFile() && entry.name.endsWith(".ts")) {
@@ -543,9 +462,7 @@ const relativeError = (line: string): string =>
 const errorKey = (line: string): string => {
 	const groups = ERROR_LINE.exec(relativeError(line))?.groups;
 
-	return groups === undefined
-		? line
-		: `${groups.file} ${groups.code} ${groups.message}`;
+	return groups === undefined ? line : `${groups.file} ${groups.code} ${groups.message}`;
 };
 
 const appLabels = (apps: string[]): Map<string, string> => {
@@ -567,17 +484,13 @@ const appLabels = (apps: string[]): Map<string, string> => {
 
 export const usageKeys = async (app: string): Promise<string[]> => {
 	const source = await readFile(app, "utf8");
-	const body = /^export interface Usages \{(?<body>[\s\S]*?)\n\}/mu.exec(
-		source,
-	)?.groups?.body;
+	const body = /^export interface Usages \{(?<body>[\s\S]*?)\n\}/mu.exec(source)?.groups?.body;
 
 	if (body === undefined) {
 		throw new Error(`${app} must export "interface Usages { ... }"`);
 	}
 
-	return [...body.matchAll(/^\t(?<key>\w+):/gmu)].map(
-		(match) => match.groups?.key ?? "",
-	);
+	return [...body.matchAll(/^\t(?<key>\w+):/gmu)].map((match) => match.groups?.key ?? "");
 };
 
 export const copyNoop = async (src: string, target: string): Promise<void> => {
@@ -605,10 +518,7 @@ export const checkIdentity = async (
 	rightSrc: string,
 	app: string,
 ): Promise<string> => {
-	const directory = path.join(
-		workdir,
-		`check-${name}-${Bun.hash(app).toString(36)}`,
-	);
+	const directory = path.join(workdir, `check-${name}-${Bun.hash(app).toString(36)}`);
 	const keys = await usageKeys(app);
 	const ambient: string[] = [];
 
@@ -617,13 +527,9 @@ export const checkIdentity = async (
 		["right", rightSrc],
 	] as const) {
 		await cp(src, path.join(directory, side, "src"), { recursive: true });
-		await cp(path.dirname(app), path.join(directory, side, "apps"), {
-			recursive: true,
-		});
+		await cp(path.dirname(app), path.join(directory, side, "apps"), { recursive: true });
 		await rewriteAlias(path.join(directory, side), `@${side}`);
-		ambient.push(
-			...(await ambientFiles(path.join(directory, side, "src"))),
-		);
+		ambient.push(...(await ambientFiles(path.join(directory, side, "src"))));
 	}
 
 	const header = [
@@ -642,23 +548,16 @@ export const checkIdentity = async (
 	];
 
 	await writeFile(path.join(directory, "check.ts"), `${lines.join("\n")}\n`);
-	await writeTsconfig(
-		root,
-		directory,
-		[path.join(directory, "check.ts"), ...ambient],
-		{
-			"@left/*": [path.join(directory, "left/src/*")],
-			"@right/*": [path.join(directory, "right/src/*")],
-		},
-	);
+	await writeTsconfig(root, directory, [path.join(directory, "check.ts"), ...ambient], {
+		"@left/*": [path.join(directory, "left/src/*")],
+		"@right/*": [path.join(directory, "right/src/*")],
+	});
 
 	const { errors } = await measureProject(directory);
 
 	if (
 		errors.some(
-			(line) =>
-				!line.startsWith("check.ts(") &&
-				/(?:^|\/)apps\/[\w-]+\.ts\(/u.test(line),
+			(line) => !line.startsWith("check.ts(") && /(?:^|\/)apps\/[\w-]+\.ts\(/u.test(line),
 		)
 	) {
 		return "app does not compile";
@@ -667,18 +566,12 @@ export const checkIdentity = async (
 	const failing = errors
 		.filter((line) => line.startsWith("check.ts("))
 		.map((line) => {
-			const index =
-				Number(ERROR_LINE.exec(line)?.groups?.line) - header.length - 1;
+			const index = Number(ERROR_LINE.exec(line)?.groups?.line) - header.length - 1;
 
-			return (
-				keys[index] ??
-				(index === keys.length ? "whole" : "negative control broken")
-			);
+			return keys[index] ?? (index === keys.length ? "whole" : "negative control broken");
 		});
 
-	return failing.length === 0
-		? "yes"
-		: `NO (${[...new Set(failing)].join(", ")})`;
+	return failing.length === 0 ? "yes" : `NO (${[...new Set(failing)].join(", ")})`;
 };
 
 const printPatchRows = (rows: PatchBenchRow[]): void => {
@@ -686,9 +579,7 @@ const printPatchRows = (rows: PatchBenchRow[]): void => {
 
 	console.table(
 		rows.map((row) => {
-			const table: Record<string, number | string> = {
-				variant: row.variant,
-			};
+			const table: Record<string, number | string> = { variant: row.variant };
 
 			if (row.failure !== undefined) {
 				table.failure = row.failure.slice(0, 120);
@@ -700,8 +591,7 @@ const printPatchRows = (rows: PatchBenchRow[]): void => {
 				table[`${app} total`] = measurement.instantiations;
 				table[`${app} marginal`] = measurement.marginal;
 				table[`${app} ×`] = (
-					measurement.marginal /
-					(base?.apps[app]?.marginal ?? Number.NaN)
+					measurement.marginal / (base?.apps[app]?.marginal ?? Number.NaN)
 				).toFixed(3);
 
 				if (measurement.errors.length > 0) {
@@ -726,16 +616,12 @@ const printPatchRows = (rows: PatchBenchRow[]): void => {
 	for (const row of rows) {
 		for (const [app, measurement] of Object.entries(row.apps)) {
 			if (measurement.errors.length > 0) {
-				console.error(
-					`${row.variant} ${app}:\n${measurement.errors.join("\n")}`,
-				);
+				console.error(`${row.variant} ${app}:\n${measurement.errors.join("\n")}`);
 			}
 		}
 
 		if (row.newProjectErrors.length > 0) {
-			console.error(
-				`${row.variant} new project errors:\n${row.newProjectErrors.join("\n")}`,
-			);
+			console.error(`${row.variant} new project errors:\n${row.newProjectErrors.join("\n")}`);
 		}
 	}
 };
@@ -755,10 +641,7 @@ export const runPatchBench = async ({
 		const currentSrc = path.join(workdir, "current", "src");
 		const currentErrors = new Set<string>();
 
-		for (const [name, patches] of Object.entries({
-			current: [],
-			...variants,
-		})) {
+		for (const [name, patches] of Object.entries({ current: [], ...variants })) {
 			const clone = path.join(workdir, name);
 			const row: PatchBenchRow = {
 				apps: {},
@@ -774,23 +657,16 @@ export const runPatchBench = async ({
 					throw error;
 				}
 
-				row.failure = (error as Error).message
-					.split("\n")
-					.slice(0, 3)
-					.join(" ");
+				row.failure = (error as Error).message.split("\n").slice(0, 3).join(" ");
 				rows.push(row);
 				continue;
 			}
 
 			for (const app of apps) {
-				row.apps[labels.get(app) ?? app] = await measureFiles(
-					clone,
-					[app],
-					{
-						src: path.join(clone, "src"),
-						workdir: path.join(workdir, `${name}-measure`),
-					},
-				);
+				row.apps[labels.get(app) ?? app] = await measureFiles(clone, [app], {
+					src: path.join(clone, "src"),
+					workdir: path.join(workdir, `${name}-measure`),
+				});
 			}
 
 			if (project) {
@@ -845,10 +721,7 @@ export const runPatchBench = async ({
 			}
 
 			rows.push(row);
-			await rm(path.join(workdir, `${name}-measure`), {
-				force: true,
-				recursive: true,
-			});
+			await rm(path.join(workdir, `${name}-measure`), { force: true, recursive: true });
 		}
 
 		printPatchRows(rows);

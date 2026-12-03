@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { type BenchScenario, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Lifecycle = (streams: number) => number;
 
@@ -32,8 +27,6 @@ await runBench<Subject, number>({
 	title: "SSE keep-alive: shared ticker vs a native interval per stream",
 	variants: [
 		sourceVariant("current", (root) => sourceOf(root, FILE, SHARED_TICKER)),
-		sourceVariant("setInterval per stream", () => INTERVAL_PER_STREAM, {
-			decided: true,
-		}),
+		sourceVariant("setInterval per stream", () => INTERVAL_PER_STREAM, { decided: true }),
 	],
 });

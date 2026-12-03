@@ -1,23 +1,8 @@
-import type {
-	AnyGroup,
-	AnyGroupFn,
-	AnyGroupOptions,
-	GroupFn,
-	GroupOptions,
-} from "@/core/group";
-import type {
-	AnyMiddleware,
-	AnyMiddlewareFn,
-	MiddlewareFn,
-	Next,
-} from "@/core/middleware";
+import type { AnyGroup, AnyGroupFn, AnyGroupOptions, GroupFn, GroupOptions } from "@/core/group";
+import type { AnyMiddleware, AnyMiddlewareFn, MiddlewareFn, Next } from "@/core/middleware";
 import { type AnyFail, type AnyOk, type Ok, withContent } from "@/core/reply";
 import { classifyContent, CONTENT_STREAM } from "@/core/response";
-import type {
-	ResponseError,
-	ResponseSchemas,
-	ValidateResponse,
-} from "@/core/response-validator";
+import type { ResponseError, ResponseSchemas, ValidateResponse } from "@/core/response-validator";
 import type {
 	AnyRoute,
 	AnyRouteFn,
@@ -34,11 +19,7 @@ import type {
 	SSEStream,
 	ValidatorsWithParams,
 } from "@/core/route";
-import type {
-	AnySocketDefinition,
-	SocketDefinition,
-	SocketMessages,
-} from "@/core/socket";
+import type { AnySocketDefinition, SocketDefinition, SocketMessages } from "@/core/socket";
 import { STALE } from "@/core/stale";
 import type { AnyStore, AnyStoreFn, StoreFn } from "@/core/store";
 import {
@@ -81,10 +62,7 @@ export interface Module<
 	readonly "~prefix"?: Prefix;
 	readonly "~replies"?: Replies;
 	readonly "~routes"?: Routes;
-	group: <
-		const GroupReturn extends AnyModule,
-		const GroupPrefix extends `/${string}` = "/",
-	>(
+	group: <const GroupReturn extends AnyModule, const GroupPrefix extends `/${string}` = "/">(
 		handler: GroupFn<
 			Module<
 				Replies,
@@ -103,15 +81,8 @@ export interface Module<
 		Stores,
 		Validators
 	>;
-	middleware: <
-		const MiddlewareReturn extends MaybePromise<AnyFail | AnyOk | Next> =
-			Next,
-	>(
-		handler: MiddlewareFn<
-			MiddlewareReturn,
-			Stores,
-			ScopeOutputs<Validators>
-		>,
+	middleware: <const MiddlewareReturn extends MaybePromise<AnyFail | AnyOk | Next> = Next>(
+		handler: MiddlewareFn<MiddlewareReturn, Stores, ScopeOutputs<Validators>>,
 	) => Module<
 		Extract<Awaited<MiddlewareReturn>, AnyFail | AnyOk> | Replies,
 		Prefix,
@@ -123,8 +94,7 @@ export interface Module<
 		const RouteMethod extends HttpMethod,
 		const RoutePath extends `/${string}`,
 		const RouteReturn extends MaybePromise<AnyFail | AnyOk>,
-		const RouteValidatorRequest extends ValidatorSchemas =
-			NonNullable<unknown>,
+		const RouteValidatorRequest extends ValidatorSchemas = NonNullable<unknown>,
 		const RouteValidatorResponse extends ResponseSchemas = never,
 		MergedPath extends `/${string}` = MergePaths<Prefix, RoutePath>,
 	>(
@@ -140,11 +110,7 @@ export interface Module<
 			>
 		>,
 		options?: RouteOptions<
-			RouteValidatorOptions<
-				RouteValidatorRequest,
-				MergedPath,
-				RouteValidatorResponse
-			>
+			RouteValidatorOptions<RouteValidatorRequest, MergedPath, RouteValidatorResponse>
 		>,
 	) => IsInvalidPath<MergedPath> extends true
 		? {
@@ -154,20 +120,10 @@ export interface Module<
 			? {
 					"a params validator of the module names a param that this path does not declare": MergedPath;
 				}
-			: BodilessBody<
-						RouteMethod,
-						Validators["outputs"],
-						RouteValidatorRequest
-				  > extends true
-				? {
-						"a GET, HEAD or TRACE route cannot validate a body": MergedPath;
-					}
+			: BodilessBody<RouteMethod, Validators["outputs"], RouteValidatorRequest> extends true
+				? { "a GET, HEAD or TRACE route cannot validate a body": MergedPath }
 				: [
-							ResponseError<
-								Awaited<RouteReturn>,
-								RouteValidatorResponse,
-								MergedPath
-							>,
+							ResponseError<Awaited<RouteReturn>, RouteValidatorResponse, MergedPath>,
 					  ] extends [never]
 					? AddRoute<
 							Replies,
@@ -178,24 +134,15 @@ export interface Module<
 							RouteMethod,
 							MergedPath,
 							RouteValidatorRequest,
-							| Replies
-							| ValidateResponse<
-									Awaited<RouteReturn>,
-									RouteValidatorResponse
-							  >
+							Replies | ValidateResponse<Awaited<RouteReturn>, RouteValidatorResponse>
 						>
-					: ResponseError<
-							Awaited<RouteReturn>,
-							RouteValidatorResponse,
-							MergedPath
-						>;
+					: ResponseError<Awaited<RouteReturn>, RouteValidatorResponse, MergedPath>;
 	sse: <
 		const RouteMethod extends Exclude<HttpMethod, "HEAD">,
 		const RoutePath extends `/${string}`,
 		const RouteFrame extends AnySSEFrame = never,
 		const RouteResult extends AnyFail | AnyOk | void = void,
-		const RouteValidatorRequest extends ValidatorSchemas =
-			NonNullable<unknown>,
+		const RouteValidatorRequest extends ValidatorSchemas = NonNullable<unknown>,
 		const RouteValidatorResponse extends ResponseSchemas = never,
 		MergedPath extends `/${string}` = MergePaths<Prefix, RoutePath>,
 	>(
@@ -211,11 +158,7 @@ export interface Module<
 			>
 		>,
 		options?: RouteOptions<
-			RouteValidatorOptions<
-				RouteValidatorRequest,
-				MergedPath,
-				RouteValidatorResponse
-			>
+			RouteValidatorOptions<RouteValidatorRequest, MergedPath, RouteValidatorResponse>
 		>,
 	) => IsInvalidPath<MergedPath> extends true
 		? {
@@ -225,18 +168,10 @@ export interface Module<
 			? {
 					"a params validator of the module names a param that this path does not declare": MergedPath;
 				}
-			: BodilessBody<
-						RouteMethod,
-						Validators["outputs"],
-						RouteValidatorRequest
-				  > extends true
-				? {
-						"a GET, HEAD or TRACE route cannot validate a body": MergedPath;
-					}
+			: BodilessBody<RouteMethod, Validators["outputs"], RouteValidatorRequest> extends true
+				? { "a GET, HEAD or TRACE route cannot validate a body": MergedPath }
 				: [FrameDataError<RouteFrame>] extends [never]
-					? [
-							Extract<"" | "return", SSEEventName<RouteFrame>>,
-						] extends [never]
+					? [Extract<"" | "return", SSEEventName<RouteFrame>>] extends [never]
 						? [
 								ResponseError<
 									Exclude<RouteResult, void>,
@@ -260,10 +195,7 @@ export interface Module<
 														? undefined
 														: never)
 												| ValidateResponse<
-														Exclude<
-															RouteResult,
-															void
-														>,
+														Exclude<RouteResult, void>,
 														RouteValidatorResponse
 												  >
 											>
@@ -285,16 +217,11 @@ export interface Module<
 									path: MergedPath;
 								};
 							}
-					: Record<
-							FrameDataError<RouteFrame>,
-							{ frame: RouteFrame; path: MergedPath }
-						>;
+					: Record<FrameDataError<RouteFrame>, { frame: RouteFrame; path: MergedPath }>;
 	store: <StoreReturn>(
 		handler: NoInfer<StoreCheck<Exclude<Awaited<StoreReturn>, AnyFail>>> &
 			StoreFn<StoreReturn, Stores, ScopeOutputs<Validators>>,
-	) => Awaited<StoreReturn> extends infer Resolved extends
-		| AnyFail
-		| Record<PropertyKey, unknown>
+	) => Awaited<StoreReturn> extends infer Resolved extends AnyFail | Record<PropertyKey, unknown>
 		? Module<
 				Extract<Resolved, AnyFail> | Replies,
 				Prefix,
@@ -310,13 +237,7 @@ export interface Module<
 		const ModuleStores extends Record<PropertyKey, unknown>,
 		const ModuleValidators extends ModuleValidatorsConstraint,
 	>(
-		module: Module<
-			ModuleReplies,
-			ModulePrefix,
-			ModuleRoutes,
-			ModuleStores,
-			ModuleValidators
-		>,
+		module: Module<ModuleReplies, ModulePrefix, ModuleRoutes, ModuleStores, ModuleValidators>,
 	) => [keyof ModuleRoutes] extends [never]
 		? [ModulePrefix] extends ["/"]
 			? Module<
@@ -324,10 +245,9 @@ export interface Module<
 					Prefix,
 					Routes,
 					IntersectOrMerge<Stores, ModuleStores>,
-					[
-						| keyof ModuleValidators["inputs"]
-						| keyof ModuleValidators["outputs"],
-					] extends [never]
+					[keyof ModuleValidators["inputs"] | keyof ModuleValidators["outputs"]] extends [
+						never,
+					]
 						? Validators
 						: KeepParams<
 								Validators,
@@ -346,18 +266,11 @@ export interface Module<
 			: {
 					"a module without routes cannot take a prefix: its links apply to the routes declared after it": ModulePrefix;
 				}
-		: InheritedBodilessLeaf<
-					Validators["outputs"],
-					ModuleRoutes
-			  > extends true
+		: InheritedBodilessLeaf<Validators["outputs"], ModuleRoutes> extends true
 			? {
 					"a GET, HEAD, TRACE or websocket route cannot follow a body validator": keyof ModuleRoutes;
 				}
-			: UnservedLeafParams<
-						Validators["inputs"],
-						Prefix,
-						ModuleRoutes
-				  > extends true
+			: UnservedLeafParams<Validators["inputs"], Prefix, ModuleRoutes> extends true
 				? {
 						"a params validator of the module names a param that a used route does not declare": keyof ModuleRoutes;
 					}
@@ -367,28 +280,17 @@ export interface Module<
 						MergeRoutes<
 							Routes,
 							Prefix extends "/"
-								? LinkRoutes<
-										ModuleRoutes,
-										Replies,
-										Validators["inputs"]
-									>
+								? LinkRoutes<ModuleRoutes, Replies, Validators["inputs"]>
 								: NormalizePrefix<Prefix> extends `/${infer Rest}`
 									? PathToObject<
 											Rest,
 											LinkRoutes<
 												ModuleRoutes,
 												Replies,
-												PrefixInputs<
-													Prefix,
-													Validators["inputs"]
-												>
+												PrefixInputs<Prefix, Validators["inputs"]>
 											>
 										>
-									: LinkRoutes<
-											ModuleRoutes,
-											Replies,
-											Validators["inputs"]
-										>
+									: LinkRoutes<ModuleRoutes, Replies, Validators["inputs"]>
 						>,
 						Stores,
 						Validators
@@ -418,8 +320,7 @@ export interface Module<
 		const RoutePath extends `/${string}`,
 		Incoming extends StandardSchemaV1 | undefined = undefined,
 		Outgoing extends StandardSchemaV1 | undefined = undefined,
-		const RouteValidatorRequest extends SocketValidatorSchemas =
-			NonNullable<unknown>,
+		const RouteValidatorRequest extends SocketValidatorSchemas = NonNullable<unknown>,
 		MergedPath extends `/${string}` = MergePaths<Prefix, RoutePath>,
 	>(
 		path: RoutePath,
@@ -437,9 +338,7 @@ export interface Module<
 				>
 			>
 		>,
-		options?: RouteOptions<
-			RouteValidatorOptions<RouteValidatorRequest, MergedPath>
-		>,
+		options?: RouteOptions<RouteValidatorOptions<RouteValidatorRequest, MergedPath>>,
 	) => IsInvalidPath<MergedPath> extends true
 		? {
 				"a route path cannot contain a backslash, a * or dot segment, an optional static segment, a second rest param, a repeated param name or a param name that is not an identifier": MergedPath;
@@ -449,12 +348,8 @@ export interface Module<
 					"a params validator of the module names a param that this path does not declare": MergedPath;
 				}
 			: InheritsBody<Validators["outputs"]> extends true
-				? {
-						"a websocket route cannot follow a body validator": MergedPath;
-					}
-				: [SocketContent<SchemaInput<Incoming>>] extends [
-							SchemaInput<Incoming>,
-					  ]
+				? { "a websocket route cannot follow a body validator": MergedPath }
+				: [SocketContent<SchemaInput<Incoming>>] extends [SchemaInput<Incoming>]
 					? true extends HasBigInt<SchemaInput<Incoming>>
 						? {
 								"an incoming schema must accept the JSON or Uint8Array that a message arrives as": MergedPath;
@@ -472,10 +367,7 @@ export interface Module<
 									"WS",
 									MergedPath,
 									RouteValidatorRequest,
-									SocketMessages<
-										SchemaInput<Incoming>,
-										SchemaOutput<Outgoing>
-									>
+									SocketMessages<SchemaInput<Incoming>, SchemaOutput<Outgoing>>
 								>
 					: {
 							"an incoming schema must accept the JSON or Uint8Array that a message arrives as": MergedPath;
@@ -508,11 +400,7 @@ type AddEndpoint<
 					ParseRoute<
 						Method,
 						MergedPath,
-						([
-							PathParams extends unknown
-								? keyof PathParams
-								: never,
-						] extends [never]
+						([PathParams extends unknown ? keyof PathParams : never] extends [never]
 							? NonNullable<unknown>
 							: {
 									params: NonNullable<unknown> extends PathParams
@@ -556,9 +444,7 @@ type AddRoute<
 	| Response
 >;
 
-type BodilessBody<Method, Outputs, Request> = [Method] extends [
-	"GET" | "HEAD" | "TRACE",
-]
+type BodilessBody<Method, Outputs, Request> = [Method] extends ["GET" | "HEAD" | "TRACE"]
 	? "body" extends keyof Request
 		? true
 		: InheritsBody<Outputs>
@@ -568,56 +454,38 @@ type DotSegment = `${"." | "%2e" | "%2E"}${"." | "" | "%2e" | "%2E"}`;
 
 type FrameData<Frame> = Frame extends AnySSEFrame ? Frame["data"] : never;
 
-type FrameDataError<Frame> = [
-	Extract<FrameData<Frame>, PromiseLike<unknown>>,
-] extends [never]
+type FrameDataError<Frame> = [Extract<FrameData<Frame>, PromiseLike<unknown>>] extends [never]
 	? true extends HasBigInt<FrameData<Frame>>
 		? "a bigint is not JSON; convert it with String() or Number() before yielding"
 		: never
 	: "await the data before yielding";
 
-type GroupValidators<
-	Validators extends ModuleValidatorsConstraint,
-	Path extends string,
-> =
+type GroupValidators<Validators extends ModuleValidatorsConstraint, Path extends string> =
 	ExtractUrlParams<Path> extends infer Params extends object
 		? [Params extends unknown ? keyof Params : never] extends [never]
 			? Validators
-			: {
-					inputs: Validators["inputs"];
-					outputs: Validators["outputs"];
-					params: Params;
-				}
+			: { inputs: Validators["inputs"]; outputs: Validators["outputs"]; params: Params }
 		: Validators;
 
-type HasBodilessLeaf<
-	Routes,
-	Depth extends unknown[] = [],
-> = Depth["length"] extends 16
+type HasBodilessLeaf<Routes, Depth extends unknown[] = []> = Depth["length"] extends 16
 	? false
 	: true extends {
-				[K in keyof Routes]: Routes[K] extends {
-					method: infer Method extends string;
-				}
+				[K in keyof Routes]: Routes[K] extends { method: infer Method extends string }
 					? Method extends "GET" | "HEAD" | "TRACE" | "WS"
 						? true
-						: HasBodilessLeaf<
-								Omit<Routes[K], LeafKey>,
-								[...Depth, unknown]
-							>
+						: HasBodilessLeaf<Omit<Routes[K], LeafKey>, [...Depth, unknown]>
 					: HasBodilessLeaf<Routes[K], [...Depth, unknown]>;
 		  }[keyof Routes]
 		? true
 		: false;
 
-type HasOptionalStatic<Path extends string> =
-	Path extends `${infer Head}?${infer Tail}`
-		? Tail extends "" | `/${string}`
-			? LastSegment<Head> extends `:${string}` | `...${string}`
-				? HasOptionalStatic<Tail>
-				: true
-			: HasOptionalStatic<Tail>
-		: false;
+type HasOptionalStatic<Path extends string> = Path extends `${infer Head}?${infer Tail}`
+	? Tail extends "" | `/${string}`
+		? LastSegment<Head> extends `:${string}` | `...${string}`
+			? HasOptionalStatic<Tail>
+			: true
+		: HasOptionalStatic<Tail>
+	: false;
 
 type InheritedBodilessLeaf<Outputs, Routes> =
 	InheritsBody<Outputs> extends true ? HasBodilessLeaf<Routes> : false;
@@ -650,9 +518,7 @@ type IsInvalidPath<Path extends string> = Path extends InvalidPath
 			? false
 			: true;
 
-type KeepParams<Validators, Rebuilt> = Validators extends {
-	params: infer Params;
-}
+type KeepParams<Validators, Rebuilt> = Validators extends { params: infer Params }
 	? { params: Params } & Rebuilt
 	: Rebuilt;
 
@@ -671,9 +537,7 @@ type LinkRoutes<Routes, Replies, Inputs> = [Replies] extends [never]
 	: LinkTree<Routes, Replies, Inputs>;
 
 type LinkTree<Routes, Replies, Inputs> = {
-	[K in keyof Routes]: Routes[K] extends {
-		method: infer Method extends string;
-	}
+	[K in keyof Routes]: Routes[K] extends { method: infer Method extends string }
 		? ([Exclude<keyof Routes[K], LeafKey>] extends [never]
 				? unknown
 				: LinkTree<Omit<Routes[K], LeafKey>, Replies, Inputs>) & {
@@ -686,14 +550,7 @@ type LinkTree<Routes, Replies, Inputs> = {
 		: LinkTree<Routes[K], Replies, Inputs>;
 };
 
-type ModuleChain = (
-	| AnyGroup
-	| AnyMiddleware
-	| AnyRoute
-	| AnyStore
-	| AnyValidator
-	| ModuleState
-)[];
+type ModuleChain = (AnyGroup | AnyMiddleware | AnyRoute | AnyStore | AnyValidator | ModuleState)[];
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an alias inlines into consumer declarations, where an interface outside the package exports cannot be named (TS4023)
 type ModuleConstructor = {
@@ -710,14 +567,7 @@ type ModuleConstructor = {
 		>
 	>;
 	prototype: Record<
-		| "group"
-		| "middleware"
-		| "route"
-		| "sse"
-		| "store"
-		| "use"
-		| "validator"
-		| "ws",
+		"group" | "middleware" | "route" | "sse" | "store" | "use" | "validator" | "ws",
 		(this: never, ...args: never[]) => unknown
 	>;
 };
@@ -727,9 +577,7 @@ interface ModuleValidatorsConstraint {
 	outputs: Record<PropertyKey, unknown>;
 }
 
-type ModuleValidatorShape = {
-	response?: unknown;
-} & ValidatorOptions<ValidatorSchemas>;
+type ModuleValidatorShape = { response?: unknown } & ValidatorOptions<ValidatorSchemas>;
 
 type PrefixInputs<Prefix extends string, Inputs> =
 	ExtractUrlParams<Prefix> extends infer Params extends object
@@ -738,21 +586,15 @@ type PrefixInputs<Prefix extends string, Inputs> =
 			: { params: Params } & Inputs
 		: Inputs;
 
-type RouteValidatorShape = RouteValidatorOptions<
-	ValidatorSchemas,
-	string,
-	ResponseSchemas
->;
+type RouteValidatorShape = RouteValidatorOptions<ValidatorSchemas, string, ResponseSchemas>;
 
-type ScopeOutputs<Validators extends ModuleValidatorsConstraint> =
-	Validators extends { params: infer Params extends object }
-		? Merge<{ params: Params }, Validators["outputs"]>
-		: Validators["outputs"];
+type ScopeOutputs<Validators extends ModuleValidatorsConstraint> = Validators extends {
+	params: infer Params extends object;
+}
+	? Merge<{ params: Params }, Validators["outputs"]>
+	: Validators["outputs"];
 
-type SocketValidatorSchemas = { body?: undefined } & Omit<
-	ValidatorSchemas,
-	"body"
->;
+type SocketValidatorSchemas = { body?: undefined } & Omit<ValidatorSchemas, "body">;
 
 type StoreCheck<Value> = unknown extends Value
 	? unknown
@@ -771,17 +613,9 @@ type UnservedLeaf<
 > = Depth["length"] extends 16
 	? false
 	: true extends {
-				[K in keyof Routes]: Routes[K] extends {
-					request: infer Request;
-				}
-					? [Exclude<Missing, keyof LeafParams<Request>>] extends [
-							never,
-						]
-						? UnservedLeaf<
-								Missing,
-								Omit<Routes[K], LeafKey>,
-								[...Depth, unknown]
-							>
+				[K in keyof Routes]: Routes[K] extends { request: infer Request }
+					? [Exclude<Missing, keyof LeafParams<Request>>] extends [never]
+						? UnservedLeaf<Missing, Omit<Routes[K], LeafKey>, [...Depth, unknown]>
 						: true
 					: UnservedLeaf<Missing, Routes[K], [...Depth, unknown]>;
 		  }[keyof Routes]
@@ -804,12 +638,8 @@ type UnservedLeafParams<
 				: false
 		: false;
 
-type UnservedParams<Inputs, Path extends string> = Inputs extends {
-	params: infer Params;
-}
-	? [
-			Exclude<ValidatedParamNames<Params>, keyof ExtractUrlParams<Path>>,
-		] extends [never]
+type UnservedParams<Inputs, Path extends string> = Inputs extends { params: infer Params }
+	? [Exclude<ValidatedParamNames<Params>, keyof ExtractUrlParams<Path>>] extends [never]
 		? false
 		: true
 	: false;
@@ -819,19 +649,13 @@ type ValidatedParamNames<Params> = Exclude<
 	string extends keyof Params ? string : never
 >;
 
-export const Module = function (
-	this: ModuleState,
-	{ prefix = "" }: { prefix?: string } = {},
-) {
+export const Module = function (this: ModuleState, { prefix = "" }: { prefix?: string } = {}) {
 	this.chain = [];
 	this.prefix = prefix;
 	this.type = "MODULE";
 } as unknown as ModuleConstructor;
 
-const extend = (
-	module: ModuleState,
-	link: ModuleChain[number] | undefined,
-): ModuleState => {
+const extend = (module: ModuleState, link: ModuleChain[number] | undefined): ModuleState => {
 	const { chain } = module;
 
 	if (Object.isFrozen(chain)) {
@@ -862,17 +686,11 @@ const shareContent = (reply: AnyFail | AnyOk): unknown => {
 	return classifyContent(content) === CONTENT_STREAM &&
 		!(content instanceof Blob) &&
 		!(content instanceof FormData)
-		? new Response(content as Bun.BodyInit, {
-				status: reply.status as number,
-			})
+		? new Response(content as Bun.BodyInit, { status: reply.status as number })
 		: content;
 };
 
-const checkSocketSchema = (
-	schema: unknown,
-	direction: string,
-	path: string,
-): void => {
+const checkSocketSchema = (schema: unknown, direction: string, path: string): void => {
 	if (schema !== undefined && readStandard(schema) === undefined) {
 		throw new Error(
 			`${direction} schema of websocket route "${path}" must be a Standard Schema`,
@@ -885,24 +703,14 @@ Module.prototype.group = function (
 	handler: AnyGroupFn,
 	{ prefix = "" }: AnyGroupOptions = {},
 ): ModuleState {
-	return extend(this, {
-		handler,
-		prefix: prefix as `/${string}`,
-		type: "GROUP",
-	});
+	return extend(this, { handler, prefix: prefix as `/${string}`, type: "GROUP" });
 };
 
-Module.prototype.middleware = function (
-	this: ModuleState,
-	handler: AnyMiddlewareFn,
-): ModuleState {
+Module.prototype.middleware = function (this: ModuleState, handler: AnyMiddlewareFn): ModuleState {
 	return extend(this, { handler, type: "MIDDLEWARE" as const });
 };
 
-Module.prototype.use = function (
-	this: ModuleState,
-	module: ModuleState,
-): ModuleState {
+Module.prototype.use = function (this: ModuleState, module: ModuleState): ModuleState {
 	if (module.chain === STALE) {
 		throw new Error(
 			"use() got a module that was extended afterwards: pass the value its last call returned",
@@ -979,10 +787,7 @@ Module.prototype.sse = function (
 	});
 };
 
-Module.prototype.store = function (
-	this: ModuleState,
-	handler: AnyStoreFn,
-): ModuleState {
+Module.prototype.store = function (this: ModuleState, handler: AnyStoreFn): ModuleState {
 	return extend(this, { handler, type: "STORE" as const });
 };
 

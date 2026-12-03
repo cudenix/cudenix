@@ -23,14 +23,8 @@ const watched = () => {
 describe("core/discard", () => {
 	it.each([
 		["a stream", (stream: ReadableStream): unknown => stream],
-		[
-			"a reply of a stream",
-			(stream: ReadableStream): unknown => ok(stream),
-		],
-		[
-			"a Response body",
-			(stream: ReadableStream): unknown => new Response(stream),
-		],
+		["a reply of a stream", (stream: ReadableStream): unknown => ok(stream)],
+		["a Response body", (stream: ReadableStream): unknown => new Response(stream)],
 		[
 			"a reply of a Response body",
 			(stream: ReadableStream): unknown => ok(new Response(stream)),
@@ -93,10 +87,7 @@ describe("core/discard", () => {
 	it("should return an async iterator", async () => {
 		let returned = 0;
 		const iterable = {
-			next: async (): Promise<IteratorResult<string>> => ({
-				done: true,
-				value: undefined,
-			}),
+			next: async (): Promise<IteratorResult<string>> => ({ done: true, value: undefined }),
 			return: async (): Promise<IteratorResult<string>> => {
 				returned++;
 
@@ -112,12 +103,9 @@ describe("core/discard", () => {
 		expect(returned).toBe(1);
 	});
 
-	it.each([undefined, "text", { a: 1 }, ok({ a: 1 })])(
-		"should ignore %p",
-		(content) => {
-			expect(() => {
-				discard(content);
-			}).not.toThrow();
-		},
-	);
+	it.each([undefined, "text", { a: 1 }, ok({ a: 1 })])("should ignore %p", (content) => {
+		expect(() => {
+			discard(content);
+		}).not.toThrow();
+	});
 });

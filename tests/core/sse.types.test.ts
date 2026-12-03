@@ -18,18 +18,13 @@ const auth = new Module()
 			: fail("unauthorized", { status: 401 }),
 	);
 
-type FrameOf<Response> =
-	StreamOf<Response> extends SSEStream<infer Frame, infer _> ? Frame : never;
+type FrameOf<Response> = StreamOf<Response> extends SSEStream<infer Frame, infer _> ? Frame : never;
 
 type ResultOf<Response> =
-	StreamOf<Response> extends SSEStream<infer _, infer Result>
-		? Result
-		: never;
+	StreamOf<Response> extends SSEStream<infer _, infer Result> ? Result : never;
 
 type StreamOf<Response> =
-	Extract<Response, { status: 200; success: true }> extends Ok<infer Stream>
-		? Stream
-		: never;
+	Extract<Response, { status: 200; success: true }> extends Ok<infer Stream> ? Stream : never;
 
 describe("core/sse types", () => {
 	describe("frames", () => {
@@ -40,19 +35,13 @@ describe("core/sse types", () => {
 				yield { data: { a: [1] }, event: "obj", id: "1", retry: 1 };
 			});
 
-			type Frame = FrameOf<
-				NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]
-			>;
+			type Frame = FrameOf<NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"]>;
 
-			expectTypeOf<
-				Extract<Frame, { event: "tick" }>["data"]
-			>().toEqualTypeOf<"x">();
-			expectTypeOf<
-				Extract<Frame, { event: "obj" }>["data"]
-			>().toEqualTypeOf<{ readonly a: readonly [1] }>();
-			expectTypeOf<
-				Extract<Frame, { event?: undefined }>["data"]
-			>().toEqualTypeOf<1>();
+			expectTypeOf<Extract<Frame, { event: "tick" }>["data"]>().toEqualTypeOf<"x">();
+			expectTypeOf<Extract<Frame, { event: "obj" }>["data"]>().toEqualTypeOf<{
+				readonly a: readonly [1];
+			}>();
+			expectTypeOf<Extract<Frame, { event?: undefined }>["data"]>().toEqualTypeOf<1>();
 		});
 
 		it("should type the context like a route", () => {
@@ -60,27 +49,16 @@ describe("core/sse types", () => {
 				"GET",
 				"/:room",
 				async function* ({ request, store }) {
-					expectTypeOf(request.params).toEqualTypeOf<{
-						room: string;
-					}>();
-					expectTypeOf(request.query).toEqualTypeOf<{
-						since: number;
-					}>();
-					expectTypeOf(request.headers).toEqualTypeOf<{
-						authorization: string;
-					}>();
+					expectTypeOf(request.params).toEqualTypeOf<{ room: string }>();
+					expectTypeOf(request.query).toEqualTypeOf<{ since: number }>();
+					expectTypeOf(request.headers).toEqualTypeOf<{ authorization: string }>();
 					expectTypeOf(store.user).toEqualTypeOf<{ id: string }>();
 
 					yield { data: 1 };
 				},
 				{
 					validator: {
-						request: {
-							query: schema<
-								{ since: number },
-								{ since: string }
-							>(),
-						},
+						request: { query: schema<{ since: number }, { since: string }>() },
 					},
 				},
 			);
@@ -103,12 +81,7 @@ describe("core/sse types", () => {
 				},
 				{
 					validator: {
-						request: {
-							query: schema<
-								{ since: number },
-								{ since: string }
-							>(),
-						},
+						request: { query: schema<{ since: number }, { since: string }>() },
 					},
 				},
 			);
@@ -120,16 +93,9 @@ describe("core/sse types", () => {
 			expectTypeOf<Exclude<Response, { status: 422 }>>().toEqualTypeOf<
 				| Fail<"closed", 404>
 				| Fail<"unauthorized", 401>
-				| Ok<
-						SSEStream<
-							{ readonly data: 1 },
-							Fail<"closed", 404> | Ok<"done">
-						>
-				  >
+				| Ok<SSEStream<{ readonly data: 1 }, Fail<"closed", 404> | Ok<"done">>>
 			>();
-			expectTypeOf<
-				Extract<Response, { status: 422 }>["success"]
-			>().toEqualTypeOf<false>();
+			expectTypeOf<Extract<Response, { status: 422 }>["success"]>().toEqualTypeOf<false>();
 		});
 
 		it("should add undefined to the return value only when the generator can end without one", () => {
@@ -152,15 +118,13 @@ describe("core/sse types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				ResultOf<Routes["always"]["get"]["response"]>
-			>().toEqualTypeOf<Ok<"done">>();
-			expectTypeOf<
-				ResultOf<Routes["maybe"]["get"]["response"]>
-			>().toEqualTypeOf<Ok<"done"> | undefined>();
-			expectTypeOf<
-				ResultOf<Routes["never"]["get"]["response"]>
-			>().toEqualTypeOf<undefined>();
+			expectTypeOf<ResultOf<Routes["always"]["get"]["response"]>>().toEqualTypeOf<
+				Ok<"done">
+			>();
+			expectTypeOf<ResultOf<Routes["maybe"]["get"]["response"]>>().toEqualTypeOf<
+				Ok<"done"> | undefined
+			>();
+			expectTypeOf<ResultOf<Routes["never"]["get"]["response"]>>().toEqualTypeOf<undefined>();
 		});
 
 		it("should type the return value and the early fail by their response schemas", () => {
@@ -186,9 +150,7 @@ describe("core/sse types", () => {
 				},
 			);
 
-			type Response = NonNullable<
-				(typeof module)["~routes"]
-			>["a"]["get"]["response"];
+			type Response = NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"];
 
 			expectTypeOf<Exclude<Response, { status: 200 }>>().toEqualTypeOf<
 				Fail<{ reason: string }, 404>
@@ -204,10 +166,7 @@ describe("core/sse types", () => {
 				"/a",
 				async function* () {
 					if (allowed) {
-						return fail(
-							{ code: 1, reason: "gone" },
-							{ status: allowed ? 404 : 409 },
-						);
+						return fail({ code: 1, reason: "gone" }, { status: allowed ? 404 : 409 });
 					}
 
 					yield { data: 1 };
@@ -217,14 +176,8 @@ describe("core/sse types", () => {
 				{
 					validator: {
 						response: {
-							200: schema<
-								{ seen: string },
-								{ secret: string; seen: string }
-							>(),
-							404: schema<
-								{ reason: string },
-								{ code: number; reason: string }
-							>(),
+							200: schema<{ seen: string }, { secret: string; seen: string }>(),
+							404: schema<{ reason: string }, { code: number; reason: string }>(),
 						},
 					},
 				},
@@ -237,16 +190,10 @@ describe("core/sse types", () => {
 
 					return ok(allowed ? { seen: 1 } : undefined);
 				},
-				{
-					validator: {
-						response: { 200: schema<{ seen: string }>() },
-					},
-				},
+				{ validator: { response: { 200: schema<{ seen: string }>() } } },
 			);
 
-			type Response = NonNullable<
-				(typeof module)["~routes"]
-			>["a"]["get"]["response"];
+			type Response = NonNullable<(typeof module)["~routes"]>["a"]["get"]["response"];
 
 			expectTypeOf<ResultOf<Response>>().toEqualTypeOf<
 				| Fail<{ readonly code: 1; readonly reason: "gone" }, 409>
@@ -260,13 +207,9 @@ describe("core/sse types", () => {
 		});
 
 		it("should reach the routes of a group and of a used module with a prefix", () => {
-			const events = new Module().sse(
-				"GET",
-				"/events",
-				async function* () {
-					yield { data: 1 };
-				},
-			);
+			const events = new Module().sse("GET", "/events", async function* () {
+				yield { data: 1 };
+			});
 			const module = new Module()
 				.group((group) =>
 					group.sse("GET", "/feed", async function* () {
@@ -277,12 +220,12 @@ describe("core/sse types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				FrameOf<Routes["feed"]["get"]["response"]>
-			>().toEqualTypeOf<{ readonly data: "f" }>();
-			expectTypeOf<
-				FrameOf<Routes["v1"]["events"]["get"]["response"]>
-			>().toEqualTypeOf<{ readonly data: 1 }>();
+			expectTypeOf<FrameOf<Routes["feed"]["get"]["response"]>>().toEqualTypeOf<{
+				readonly data: "f";
+			}>();
+			expectTypeOf<FrameOf<Routes["v1"]["events"]["get"]["response"]>>().toEqualTypeOf<{
+				readonly data: 1;
+			}>();
 		});
 	});
 
@@ -298,13 +241,9 @@ describe("core/sse types", () => {
 				yield { data: 1 };
 			});
 
-			const backslash = new Module().sse(
-				"GET",
-				"/a\\b",
-				async function* () {
-					yield { data: 1 };
-				},
-			);
+			const backslash = new Module().sse("GET", "/a\\b", async function* () {
+				yield { data: 1 };
+			});
 
 			expectTypeOf(backslash).toEqualTypeOf<{
 				"a route path cannot contain a backslash, a * or dot segment, an optional static segment, a second rest param, a repeated param name or a param name that is not an identifier": "/a\\b";
@@ -320,11 +259,7 @@ describe("core/sse types", () => {
 
 					return ok({ seen: "no" });
 				},
-				{
-					validator: {
-						response: { 200: schema<{ seen: number }>() },
-					},
-				},
+				{ validator: { response: { 200: schema<{ seen: number }>() } } },
 			);
 
 			// @ts-expect-error - a return value that does not match its schema
@@ -332,8 +267,7 @@ describe("core/sse types", () => {
 		});
 
 		it("should reject an empty, return or wide event name", () => {
-			const eventError =
-				"an event name cannot be empty, return or a wide string";
+			const eventError = "an event name cannot be empty, return or a wide string";
 
 			expectTypeOf(
 				new Module().sse("GET", "/a", async function* () {
@@ -344,9 +278,7 @@ describe("core/sse types", () => {
 				new Module().sse("GET", "/a", async function* () {
 					yield { data: 1, event: "return" as const };
 				}),
-			).toEqualTypeOf<{
-				[eventError]: { event: "return"; path: "/a" };
-			}>();
+			).toEqualTypeOf<{ [eventError]: { event: "return"; path: "/a" } }>();
 			expectTypeOf(
 				new Module().sse("GET", "/a", async function* () {
 					yield { data: 1, event: String(allowed) };

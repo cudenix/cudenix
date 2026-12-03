@@ -8,8 +8,7 @@ import type { StagedHeaders } from "@/utils/headers/staged-headers";
 
 import { schema } from "../helpers/schema";
 
-const userAgent = (context: Context) =>
-	context.request.raw.headers.get("user-agent");
+const userAgent = (context: Context) => context.request.raw.headers.get("user-agent");
 const timing: MiddlewareFn = async (context, next) => {
 	const done = await next();
 
@@ -52,12 +51,8 @@ describe("core/context types", () => {
 
 		it("should type the staged headers as StagedHeaders, not as a native Headers", () => {
 			new Module().middleware((context, next) => {
-				expectTypeOf(
-					context.response.headers,
-				).toEqualTypeOf<StagedHeaders>();
-				expectTypeOf(
-					context.response.headers,
-				).not.toEqualTypeOf<Headers>();
+				expectTypeOf(context.response.headers).toEqualTypeOf<StagedHeaders>();
+				expectTypeOf(context.response.headers).not.toEqualTypeOf<Headers>();
 				expectTypeOf<StagedHeaders["getAll"]>()
 					.parameter(0)
 					.toEqualTypeOf<"set-cookie" | "Set-Cookie">();
@@ -70,9 +65,7 @@ describe("core/context types", () => {
 			new Module().route("GET", "/", (context) => {
 				expectTypeOf(context.response.headers).toExtend<Headers>();
 
-				return ok(
-					new Response(null, { headers: context.response.headers }),
-				);
+				return ok(new Response(null, { headers: context.response.headers }));
 			});
 		});
 
@@ -112,9 +105,7 @@ describe("core/context types", () => {
 	describe("server", () => {
 		it("should type the server as possibly missing", () => {
 			new Module().middleware((context, next) => {
-				expectTypeOf(context.server).toEqualTypeOf<
-					Bun.Server<unknown> | undefined
-				>();
+				expectTypeOf(context.server).toEqualTypeOf<Bun.Server<unknown> | undefined>();
 
 				// @ts-expect-error - the server is missing under app.fetch
 				context.server.requestIP(context.request.raw);
@@ -132,9 +123,7 @@ describe("core/context types", () => {
 			expectTypeOf(
 				new Module()
 					.store(() => ({ user: { id: "1" } }))
-					.validator({
-						request: { query: schema<{ page: string }>() },
-					})
+					.validator({ request: { query: schema<{ page: string }>() } })
 					.middleware(timing)
 					.store((context) => ({ agent: userAgent(context) }))
 					.route("GET", "/", ({ store }) =>

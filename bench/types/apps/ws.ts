@@ -5,11 +5,7 @@ import { publish, topic } from "@/core/socket";
 import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
 
 const schema = <Output, Input = Output>(): StandardSchemaV1<Input, Output> => ({
-	"~standard": {
-		validate: (value) => ({ value: value as Output }),
-		vendor: "ws",
-		version: 1,
-	},
+	"~standard": { validate: (value) => ({ value: value as Output }), vendor: "ws", version: 1 },
 });
 
 const ChatIn = schema<{ text: string }>();
@@ -34,10 +30,7 @@ const rooms = new Module({ prefix: "/rooms" })
 		{
 			close(socket, code, reason) {
 				socket.unsubscribe(
-					topic(
-						`room:${socket.data.request.params.room}:${code}:${reason}`,
-						ChatOut,
-					),
+					topic(`room:${socket.data.request.params.room}:${code}:${reason}`, ChatOut),
 				);
 			},
 			drain(socket) {
@@ -46,38 +39,27 @@ const rooms = new Module({ prefix: "/rooms" })
 			incoming: ChatIn,
 			message(socket, message) {
 				socket.data.store.seen.add(message.text);
-				socket.publish(
-					topic(`room:${socket.data.request.params.room}`, ChatOut),
-					{
-						at: String(socket.data.request.query.since),
-						from: socket.data.store.user.id,
-						text: message.text,
-					},
-				);
+				socket.publish(topic(`room:${socket.data.request.params.room}`, ChatOut), {
+					at: String(socket.data.request.query.since),
+					from: socket.data.store.user.id,
+					text: message.text,
+				});
 			},
 			open(socket) {
-				socket.subscribe(
-					topic(`room:${socket.data.request.params.room}`, ChatOut),
-				);
+				socket.subscribe(topic(`room:${socket.data.request.params.room}`, ChatOut));
 			},
 			outgoing: ChatOut,
 		},
-		{
-			validator: {
-				request: {
-					query: schema<{ since: number }, { since: string }>(),
-				},
-			},
-		},
+		{ validator: { request: { query: schema<{ since: number }, { since: string }>() } } },
 	)
 	.route("GET", "/:room", ({ request }) => ok({ room: request.params.room }))
 	.route("POST", "/:room/announce", ({ request, server }) =>
 		ok({
-			sent: publish(
-				server,
-				topic(`room:${request.params.room}`, ChatOut),
-				{ at: "now", from: "system", text: "announce" },
-			),
+			sent: publish(server, topic(`room:${request.params.room}`, ChatOut), {
+				at: "now",
+				from: "system",
+				text: "announce",
+			}),
 		}),
 	);
 

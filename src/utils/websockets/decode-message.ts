@@ -1,8 +1,6 @@
 export const INVALID_MESSAGE: unique symbol = Symbol("invalid message");
 
-export const decodeMessage = (
-	message: ArrayBuffer | ArrayBufferView | string,
-): unknown => {
+export const decodeMessage = (message: ArrayBuffer | ArrayBufferView | string): unknown => {
 	if (typeof message === "string") {
 		try {
 			return JSON.parse(message);

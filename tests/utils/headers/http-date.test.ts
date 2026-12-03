@@ -1,11 +1,4 @@
-import {
-	afterEach,
-	describe,
-	expect,
-	it,
-	setSystemTime,
-	spyOn,
-} from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime, spyOn } from "bun:test";
 
 import { httpDate } from "@/utils/headers/http-date";
 

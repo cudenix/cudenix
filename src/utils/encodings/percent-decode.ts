@@ -83,8 +83,7 @@ export const percentDecode = (value: string): string => {
 
 		if (value.charCodeAt(probedFrom) === 37) {
 			const leadCharCode = value.charCodeAt(firstPercentIndex + 1);
-			const leadNibble =
-				leadCharCode < 256 ? HEX_VALUES[leadCharCode]! : -1;
+			const leadNibble = leadCharCode < 256 ? HEX_VALUES[leadCharCode]! : -1;
 
 			probedIndex = probedFrom;
 
@@ -127,9 +126,7 @@ export const percentDecode = (value: string): string => {
 			isNative =
 				rest >= 0 &&
 				(gap > 0 ? TOLERANT_RUN_COST - gap : TOLERANT_ESCAPE_COST) +
-					(rest > 0
-						? TOLERANT_RUN_COST - rest
-						: TOLERANT_ESCAPE_COST) >=
+					(rest > 0 ? TOLERANT_RUN_COST - rest : TOLERANT_ESCAPE_COST) >=
 					NATIVE_FIXED_COST + firstPercentIndex;
 
 			if (
@@ -160,8 +157,7 @@ export const percentDecode = (value: string): string => {
 
 	while (i < length) {
 		if (value.charCodeAt(i) !== 37) {
-			const nextPercentIndex =
-				i === probedFrom ? probedIndex : value.indexOf("%", i);
+			const nextPercentIndex = i === probedFrom ? probedIndex : value.indexOf("%", i);
 			const runEnd = nextPercentIndex === -1 ? length : nextPercentIndex;
 
 			if (runEnd - i > 2) {
@@ -251,9 +247,7 @@ export const percentDecode = (value: string): string => {
 		while (missing > 0 && i + 2 < length && value.charCodeAt(i) === 37) {
 			const continuationHighCharCode = value.charCodeAt(i + 1);
 			const continuationHighNibble =
-				continuationHighCharCode < 256
-					? HEX_VALUES[continuationHighCharCode]!
-					: -1;
+				continuationHighCharCode < 256 ? HEX_VALUES[continuationHighCharCode]! : -1;
 
 			if (continuationHighNibble < 8 || continuationHighNibble > 11) {
 				break;
@@ -261,18 +255,13 @@ export const percentDecode = (value: string): string => {
 
 			const continuationLowCharCode = value.charCodeAt(i + 2);
 			const continuationLowNibble =
-				continuationLowCharCode < 256
-					? HEX_VALUES[continuationLowCharCode]!
-					: -1;
+				continuationLowCharCode < 256 ? HEX_VALUES[continuationLowCharCode]! : -1;
 
 			if (continuationLowNibble === -1) {
 				break;
 			}
 
-			codePoint =
-				codePoint * 64 +
-				(continuationHighNibble - 8) * 16 +
-				continuationLowNibble;
+			codePoint = codePoint * 64 + (continuationHighNibble - 8) * 16 + continuationLowNibble;
 			missing--;
 			i += 3;
 		}

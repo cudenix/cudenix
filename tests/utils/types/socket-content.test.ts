@@ -4,30 +4,23 @@ import type { SocketContent } from "@/utils/types/socket-content";
 
 describe("SocketContent", () => {
 	it("should deliver binary messages as the Uint8Array over an ArrayBuffer that arrives", () => {
-		expectTypeOf<SocketContent<ArrayBuffer>>().toEqualTypeOf<
-			Uint8Array<ArrayBuffer>
-		>();
-		expectTypeOf<SocketContent<Uint8Array>>().toEqualTypeOf<
-			Uint8Array<ArrayBuffer>
-		>();
+		expectTypeOf<SocketContent<ArrayBuffer>>().toEqualTypeOf<Uint8Array<ArrayBuffer>>();
+		expectTypeOf<SocketContent<Uint8Array>>().toEqualTypeOf<Uint8Array<ArrayBuffer>>();
 		expectTypeOf<SocketContent<Uint8Array<ArrayBuffer>>>().toEqualTypeOf<
 			Uint8Array<ArrayBuffer>
 		>();
-		expectTypeOf<SocketContent<DataView>>().toEqualTypeOf<
-			Uint8Array<ArrayBuffer>
-		>();
-		expectTypeOf<SocketContent<Blob>>().toEqualTypeOf<
-			Uint8Array<ArrayBuffer>
-		>();
+		expectTypeOf<SocketContent<DataView>>().toEqualTypeOf<Uint8Array<ArrayBuffer>>();
+		expectTypeOf<SocketContent<Blob>>().toEqualTypeOf<Uint8Array<ArrayBuffer>>();
 		expectTypeOf<SocketContent<Uint8Array>>().toExtend<
 			Parameters<typeof crypto.subtle.digest>[1]
 		>();
 	});
 
 	it("should deliver everything else as its JSON", () => {
-		expectTypeOf<
-			SocketContent<{ at: Date; text: string }>
-		>().toEqualTypeOf<{ at: string; text: string }>();
+		expectTypeOf<SocketContent<{ at: Date; text: string }>>().toEqualTypeOf<{
+			at: string;
+			text: string;
+		}>();
 		expectTypeOf<SocketContent<"a" | 1>>().toEqualTypeOf<"a" | 1>();
 		expectTypeOf<SocketContent<unknown>>().toEqualTypeOf<unknown>();
 	});

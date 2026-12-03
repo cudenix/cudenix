@@ -34,26 +34,15 @@ type CompressApi = typeof import("@/ecosystem/plugins/compress/index");
 
 type CorsApi = typeof import("@/ecosystem/plugins/cors/index");
 
-type Feature = (
-	api: Api,
-	module: LooseModule,
-	index: number,
-) => LooseModule | undefined;
+type Feature = (api: Api, module: LooseModule, index: number) => LooseModule | undefined;
 
 interface LegacyPlugins {
 	initializeStandardSchema: () => unknown;
 }
 
 interface LooseModule {
-	middleware: (
-		handler: (context: unknown, next: () => Promise<void>) => unknown,
-	) => LooseModule;
-	route: (
-		method: string,
-		path: string,
-		handler: unknown,
-		options?: unknown,
-	) => LooseModule;
+	middleware: (handler: (context: unknown, next: () => Promise<void>) => unknown) => LooseModule;
+	route: (method: string, path: string, handler: unknown, options?: unknown) => LooseModule;
 	sse?: (method: string, path: string, handler: unknown) => LooseModule;
 	use: (module: LooseModule) => LooseModule;
 	validator: (validator: unknown) => LooseModule;
@@ -75,8 +64,7 @@ const CORS = "src/ecosystem/plugins/cors/index.ts";
 const FEATURE = "feature:";
 const FEATURE_TOTAL = "feature total:";
 const LARGE = "x".repeat(16_384);
-const IMPORT =
-	/^import\s*\{(?<names>[^}]*)\}\s*from\s*"@\/(?<specifier>[^"]+)";$/gmu;
+const IMPORT = /^import\s*\{(?<names>[^}]*)\}\s*from\s*"@\/(?<specifier>[^"]+)";$/gmu;
 const METHODS = ["GET", "POST", "PUT"] as const;
 const PLUGIN = "src/ecosystem/plugins/standard-schema/index.ts";
 const RESPONSE_VALIDATOR = "src/core/response-validator.ts";
@@ -199,15 +187,14 @@ const FEATURES: Readonly<Record<string, Feature>> = {
 		),
 	"listen routes": (api, module, index) =>
 		module.route("GET", `/f${index}/a`, () => api.ok({ index })),
-	plugins: (api, module, index) =>
-		module.route("GET", `/f${index}/a`, () => api.ok({ index })),
+	plugins: (api, module, index) => module.route("GET", `/f${index}/a`, () => api.ok({ index })),
 	prefixed: (api, module, index) =>
 		module.use(
-			(
-				new api.Module({
-					prefix: `/f${index}`,
-				}) as unknown as LooseModule
-			).route("GET", "/a", () => api.ok({ index })),
+			(new api.Module({ prefix: `/f${index}` }) as unknown as LooseModule).route(
+				"GET",
+				"/a",
+				() => api.ok({ index }),
+			),
 		),
 	"response validator": (api, module, index) =>
 		module.route("GET", `/f${index}/a`, () => api.ok({ index }), {
@@ -217,16 +204,12 @@ const FEATURES: Readonly<Record<string, Feature>> = {
 		module.sse?.("GET", `/f${index}/a`, async function* () {
 			yield { data: index };
 		}),
-	"static json": (api, module, index) =>
-		module.route("GET", `/f${index}/a`, api.ok({ index })),
+	"static json": (api, module, index) => module.route("GET", `/f${index}/a`, api.ok({ index })),
 	"static large": (api, module, index) =>
 		module.route("GET", `/f${index}/a`, api.ok(`${LARGE}${index}`)),
 	websocket: (_api, module, index) =>
 		module.ws?.(`/f${index}/a`, {
-			message: (
-				socket: { send: (value: unknown) => void },
-				message: unknown,
-			): void => {
+			message: (socket: { send: (value: unknown) => void }, message: unknown): void => {
 				socket.send(message);
 			},
 		}),
@@ -237,9 +220,7 @@ const createModule = (api: Api, size: number): LooseModule => {
 	let routes = new Module() as unknown as LooseModule;
 
 	for (let i = 0; i < size; i++) {
-		routes = routes.route(METHODS[i % METHODS.length]!, routePath(i), () =>
-			ok({ i }),
-		);
+		routes = routes.route(METHODS[i % METHODS.length]!, routePath(i), () => ok({ i }));
 	}
 
 	return (new Module() as unknown as LooseModule)
@@ -264,9 +245,7 @@ const fingerprint = async ({ copy, root }: Subject): Promise<unknown[]> => {
 	const answers: unknown[] = [];
 
 	for (const [method, pathname] of FINGERPRINT_REQUESTS) {
-		const response = await app.fetch(
-			new Request(`http://localhost${pathname}`, { method }),
-		);
+		const response = await app.fetch(new Request(`http://localhost${pathname}`, { method }));
 
 		answers.push([
 			method,
@@ -280,21 +259,14 @@ const fingerprint = async ({ copy, root }: Subject): Promise<unknown[]> => {
 	return answers;
 };
 
-const measureCompile = async (
-	{ copy, root }: Subject,
-	size: number,
-): Promise<Results> => {
+const measureCompile = async ({ copy, root }: Subject, size: number): Promise<Results> => {
 	const api = await importRoot<Api>(root, "src/index.ts", copy);
 	const plugins = existsSync(path.join(root, PLUGIN))
 		? await importRoot<LegacyPlugins>(root, PLUGIN, copy)
 		: undefined;
-	const declared = new api.Cudenix(
-		createModule(api, size) as never,
-	) as unknown as AppLike;
+	const declared = new api.Cudenix(createModule(api, size) as never) as unknown as AppLike;
 	const app =
-		plugins === undefined
-			? declared
-			: declared.plugins!([plugins.initializeStandardSchema()]);
+		plugins === undefined ? declared : declared.plugins!([plugins.initializeStandardSchema()]);
 	const started = performance.now();
 
 	app.compile();
@@ -320,12 +292,8 @@ const measureFeature = async (
 	const api = await importRoot<Api>(root, "src/index.ts", copy);
 	const declare = FEATURES[feature]!;
 	const isPlugins = feature === "plugins";
-	const cors = isPlugins
-		? await importRoot<CorsApi>(root, CORS, copy)
-		: undefined;
-	const compress = isPlugins
-		? await importRoot<CompressApi>(root, COMPRESS, copy)
-		: undefined;
+	const cors = isPlugins ? await importRoot<CorsApi>(root, CORS, copy) : undefined;
+	const compress = isPlugins ? await importRoot<CompressApi>(root, COMPRESS, copy) : undefined;
 	const started = performance.now();
 
 	const empty = new api.Module() as unknown as LooseModule;
@@ -333,9 +301,7 @@ const measureFeature = async (
 	let module: LooseModule | undefined =
 		cors === undefined || compress === undefined
 			? empty
-			: empty
-					.middleware(cors.cors() as never)
-					.middleware(compress.compress() as never);
+			: empty.middleware(cors.cors() as never).middleware(compress.compress() as never);
 
 	for (let i = 0; module !== undefined && i < size; i++) {
 		module = declare(api, module, i);
@@ -391,9 +357,7 @@ const loadDependencies = async (
 	root: string,
 	totals: Results,
 ): Promise<Record<string, unknown>> => {
-	const source = transpiler.transformSync(
-		readFileSync(path.join(root, COMPILE), "utf8"),
-	);
+	const source = transpiler.transformSync(readFileSync(path.join(root, COMPILE), "utf8"));
 	const timed =
 		(label: string, fn: (...args: unknown[]) => unknown) =>
 		(...args: unknown[]): unknown => {
@@ -408,10 +372,7 @@ const loadDependencies = async (
 
 	for (const match of source.matchAll(IMPORT)) {
 		const { names, specifier } = match.groups!;
-		const module = await importRoot<Record<string, unknown>>(
-			root,
-			`src/${specifier!}.ts`,
-		);
+		const module = await importRoot<Record<string, unknown>>(root, `src/${specifier!}.ts`);
 
 		for (const name of names!.split(",")) {
 			const [imported, local = imported] = name.trim().split(/\s+as\s+/u);
@@ -423,27 +384,18 @@ const loadDependencies = async (
 			const value = module[imported] as (...args: unknown[]) => unknown;
 			const label = TIMED[imported];
 
-			dependencies[local!] =
-				label === undefined ? value : timed(label, value);
+			dependencies[local!] = label === undefined ? value : timed(label, value);
 		}
 	}
 
 	return dependencies;
 };
 
-const measureBreakdown = async (
-	{ copy, root }: Subject,
-	size: number,
-): Promise<Results> => {
+const measureBreakdown = async ({ copy, root }: Subject, size: number): Promise<Results> => {
 	const totals: Results = {};
 	const api = await importRoot<Api>(root, "src/index.ts", copy);
 	const dependencies = await loadDependencies(root, totals);
-	const source = sourceOf(
-		root,
-		COMPILE,
-		"compile",
-		Object.keys(dependencies),
-	);
+	const source = sourceOf(root, COMPILE, "compile", Object.keys(dependencies));
 	const compile = instantiate(
 		source.includes("rejectDuplicates = (")
 			? patch(source, [
@@ -500,16 +452,11 @@ const spawnPart = (size: number, part: string): Results => {
 	);
 
 	if (child.exitCode !== 0) {
-		throw new Error(
-			`compile ${part} ${size} failed:\n${child.stderr.toString()}`,
-		);
+		throw new Error(`compile ${part} ${size} failed:\n${child.stderr.toString()}`);
 	}
 
-	return (
-		JSON.parse(child.stdout.toString().trim().split("\n").at(-1)!) as {
-			results: Results;
-		}
-	).results;
+	return (JSON.parse(child.stdout.toString().trim().split("\n").at(-1)!) as { results: Results })
+		.results;
 };
 
 const measureSizes = (subject: Subject): Results => {
@@ -525,10 +472,7 @@ const measureSizes = (subject: Subject): Results => {
 
 		for (const feature of Object.keys(FEATURES)) {
 			Object.assign(results, spawnPart(size, `${FEATURE}${feature}`));
-			Object.assign(
-				results,
-				spawnPart(size, `${FEATURE_TOTAL}${feature}`),
-			);
+			Object.assign(results, spawnPart(size, `${FEATURE_TOTAL}${feature}`));
 		}
 	}
 
@@ -547,21 +491,11 @@ await runBench<Subject, never>({
 		const part = argument("part")!;
 
 		if (part.startsWith(FEATURE)) {
-			return measureFeature(
-				subject,
-				Number(size),
-				part.slice(FEATURE.length),
-				true,
-			);
+			return measureFeature(subject, Number(size), part.slice(FEATURE.length), true);
 		}
 
 		if (part.startsWith(FEATURE_TOTAL)) {
-			return measureFeature(
-				subject,
-				Number(size),
-				part.slice(FEATURE_TOTAL.length),
-				false,
-			);
+			return measureFeature(subject, Number(size), part.slice(FEATURE_TOTAL.length), false);
 		}
 
 		return part === "breakdown"

@@ -3,11 +3,7 @@ import { discard } from "@/core/discard";
 import { type AnyFail, type AnyOk, Reply, withContent } from "@/core/reply";
 import { normalizeIssues } from "@/utils/schemas/normalize-issues";
 import { readStandard } from "@/utils/schemas/read-standard";
-import type {
-	ErrorStatus,
-	NullBodyStatus,
-	SuccessStatus,
-} from "@/utils/types/http-status";
+import type { ErrorStatus, NullBodyStatus, SuccessStatus } from "@/utils/types/http-status";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 import type { StandardSchemaV1 } from "@/utils/types/standard-schema";
 
@@ -33,9 +29,7 @@ export type ResponseSchemas = Partial<
 	Record<ErrorStatus | SuccessStatus, StandardSchemaV1 | undefined>
 >;
 
-export type ResponseStandards = Readonly<
-	Partial<Record<number, StandardSchemaV1.Props>>
->;
+export type ResponseStandards = Readonly<Partial<Record<number, StandardSchemaV1.Props>>>;
 
 export type ValidateResponse<Return, Schemas> = [Schemas] extends [never]
 	? Return
@@ -67,35 +61,25 @@ type SchemaStatus<Schemas, Status> = Status extends keyof Schemas
 		: Status
 	: never;
 
-type StatusContent<Return extends AnyFail | AnyOk, Status> = [
-	Return["status"],
-] extends [Status]
+type StatusContent<Return extends AnyFail | AnyOk, Status> = [Return["status"]] extends [Status]
 	? Return["content"]
 	: Status extends NullBodyStatus
 		? Extract<Return["content"], null | undefined>
 		: Exclude<Return["content"], null | undefined>;
 
-type StatusMismatch<
-	Return extends AnyFail | AnyOk,
-	Status,
-	Schemas,
-> = Status extends keyof Schemas
+type StatusMismatch<Return extends AnyFail | AnyOk, Status, Schemas> = Status extends keyof Schemas
 	? Schemas[Status] extends undefined
 		? never
 		: StatusContent<Return, Status> extends
 					| AcceptReadonly<
-							StandardSchemaV1.InferInput<
-								Extract<Schemas[Status], StandardSchemaV1>
-							>
+							StandardSchemaV1.InferInput<Extract<Schemas[Status], StandardSchemaV1>>
 					  >
 					| Response
 			? never
 			: Return
 	: never;
 
-type UnusedResponseStatus<Return, Schemas> = [
-	ErrorStatus | SuccessStatus,
-] extends [keyof Schemas]
+type UnusedResponseStatus<Return, Schemas> = [ErrorStatus | SuccessStatus] extends [keyof Schemas]
 	? never
 	: [Return] extends [AnyFail | AnyOk]
 		? number extends Return["status"]
@@ -103,11 +87,7 @@ type UnusedResponseStatus<Return, Schemas> = [
 			: SchemaStatus<Schemas, Exclude<keyof Schemas, Return["status"]>>
 		: never;
 
-type ValidateStatus<
-	Return extends AnyFail | AnyOk,
-	Status,
-	Schemas,
-> = Status extends keyof Schemas
+type ValidateStatus<Return extends AnyFail | AnyOk, Status, Schemas> = Status extends keyof Schemas
 	? Return["content"] extends Response
 		? Reply<Return["content"], number & Status, Return["success"]>
 		: Schemas[Status] extends StandardSchemaV1
@@ -117,11 +97,7 @@ type ValidateStatus<
 					Return["success"]
 				>
 			: Schemas[Status] extends undefined
-				? Reply<
-						StatusContent<Return, Status>,
-						number & Status,
-						Return["success"]
-					>
+				? Reply<StatusContent<Return, Status>, number & Status, Return["success"]>
 				: | Reply<
 							StandardSchemaV1.InferOutput<
 								Extract<Schemas[Status], StandardSchemaV1>
@@ -129,11 +105,7 @@ type ValidateStatus<
 							number & Status,
 							Return["success"]
 					  >
-					| Reply<
-							StatusContent<Return, Status>,
-							number & Status,
-							Return["success"]
-					  >
+					| Reply<StatusContent<Return, Status>, number & Status, Return["success"]>
 	: Reply<StatusContent<Return, Status>, number & Status, Return["success"]>;
 
 const STATUS = /^[2-5]\d\d$/u;
@@ -160,34 +132,23 @@ export const readResponses = (
 		}
 
 		if (!STATUS.test(key)) {
-			throw new Error(
-				`response schema status "${key}" must be between 200 and 599`,
-			);
+			throw new Error(`response schema status "${key}" must be between 200 and 599`);
 		}
 
 		const standard = readStandard(value);
 
 		if (standard === undefined) {
-			throw new Error(
-				`response schema for status ${key} must be a Standard Schema`,
-			);
+			throw new Error(`response schema for status ${key} must be a Standard Schema`);
 		}
 
-		standards ??= Object.create(null) as Record<
-			number,
-			StandardSchemaV1.Props
-		>;
+		standards ??= Object.create(null) as Record<number, StandardSchemaV1.Props>;
 		standards[Number.parseInt(key, 10)] = standard;
 	}
 
 	return standards;
 };
 
-const settle = (
-	context: AnyContext,
-	reply: AnyFail | AnyOk,
-	result: Result,
-): void => {
+const settle = (context: AnyContext, reply: AnyFail | AnyOk, result: Result): void => {
 	if (result.issues !== undefined) {
 		context.response.content = undefined;
 		discard(reply);
@@ -270,7 +231,5 @@ export const validateStaticReply = (
 		);
 	}
 
-	return result.value === reply.content
-		? reply
-		: withContent(reply, result.value);
+	return result.value === reply.content ? reply : withContent(reply, result.value);
 };

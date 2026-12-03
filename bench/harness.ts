@@ -40,23 +40,13 @@ interface BenchNetwork {
 
 interface BenchSpec<Subject, Input> {
 	readonly async?: boolean;
-	check?: (
-		output: unknown,
-		scenario: BenchScenario<Input>,
-		mode: string,
-	) => string | undefined;
-	cold?: (
-		load: () => Promise<Subject>,
-	) => Promise<Readonly<Record<string, number>>>;
+	check?: (output: unknown, scenario: BenchScenario<Input>, mode: string) => string | undefined;
+	cold?: (load: () => Promise<Subject>) => Promise<Readonly<Record<string, number>>>;
 	coldFingerprint?: (subject: Subject) => unknown;
 	readonly iterations?: number | undefined;
 	readonly modes?: readonly string[];
 	readonly network?: BenchNetwork;
-	normalize?: (
-		output: unknown,
-		scenario: BenchScenario<Input>,
-		variant: string,
-	) => unknown;
+	normalize?: (output: unknown, scenario: BenchScenario<Input>, variant: string) => unknown;
 	readonly scenarios: readonly BenchScenario<Input>[];
 	target?: (
 		subject: Subject,
@@ -164,21 +154,16 @@ export const currentRoot = path.resolve(import.meta.dir, "..");
 export const argument = (name: string): string | undefined => {
 	const prefix = `--${name}=`;
 
-	return process.argv
-		.find((value) => value.startsWith(prefix))
-		?.slice(prefix.length);
+	return process.argv.find((value) => value.startsWith(prefix))?.slice(prefix.length);
 };
 
-export const flag = (name: string): boolean =>
-	process.argv.includes(`--${name}`);
+export const flag = (name: string): boolean => process.argv.includes(`--${name}`);
 
 const median = (values: Iterable<number>): number => {
 	const sorted = [...values].toSorted((left, right) => left - right);
 	const middle = Math.floor(sorted.length / 2);
 
-	return sorted.length % 2 === 0
-		? (sorted[middle - 1]! + sorted[middle]!) / 2
-		: sorted[middle]!;
+	return sorted.length % 2 === 0 ? (sorted[middle - 1]! + sorted[middle]!) / 2 : sorted[middle]!;
 };
 
 const workspace = (): string => {
@@ -213,12 +198,7 @@ let sockets = 0;
 export const listenAddress = (kind: Transport = transport()): ListenAddress =>
 	kind === "tcp"
 		? { hostname: "127.0.0.1", port: 0 }
-		: {
-				unix: path.join(
-					workspace(),
-					`${process.pid}-${String(++sockets)}.sock`,
-				),
-			};
+		: { unix: path.join(workspace(), `${process.pid}-${String(++sockets)}.sock`) };
 
 const unixPath = (server: Bun.Server<unknown>): string | undefined =>
 	server.port === undefined ? server.url.pathname : undefined;
@@ -242,16 +222,11 @@ const HTTP_DATE =
 export const sortedHeaders = (headers: Headers): [string, string][] =>
 	[...headers]
 		.map(([name, value]): [string, string] =>
-			name === "date" && HTTP_DATE.test(value)
-				? [name, "<http date>"]
-				: [name, value],
+			name === "date" && HTTP_DATE.test(value) ? [name, "<http date>"] : [name, value],
 		)
 		.toSorted(([left], [right]) => left.localeCompare(right));
 
-export const socketUrl = (
-	server: Bun.Server<unknown>,
-	pathname: string,
-): string => {
+export const socketUrl = (server: Bun.Server<unknown>, pathname: string): string => {
 	const unix = unixPath(server);
 
 	return unix === undefined
@@ -275,10 +250,7 @@ export const runClean = async (
 	args: readonly string[],
 ): Promise<Readonly<Record<string, number>>> => {
 	const directory = workspace();
-	const script = path.join(
-		directory,
-		`clean-${Bun.hash(source).toString(16)}.mjs`,
-	);
+	const script = path.join(directory, `clean-${Bun.hash(source).toString(16)}.mjs`);
 
 	if (!existsSync(script)) {
 		writeFileSync(script, source);
@@ -296,15 +268,10 @@ export const runClean = async (
 	]);
 
 	if (code !== 0) {
-		throw new Error(
-			`clean process failed (${args.join(" ")}):\n${errors}${output}`,
-		);
+		throw new Error(`clean process failed (${args.join(" ")}):\n${errors}${output}`);
 	}
 
-	return JSON.parse(output.trim().split("\n").at(-1)!) as Record<
-		string,
-		number
-	>;
+	return JSON.parse(output.trim().split("\n").at(-1)!) as Record<string, number>;
 };
 
 export const perScenario = <Instance>(
@@ -341,10 +308,7 @@ export const sourceOf = (
 ): string =>
 	`const { ${dependencies.join(", ")} } = dependencies;\n${(typeof files === "string" ? [files] : files).map((file) => bodyOf(root, file)).join("\n")}\nreturn ${exportName};`;
 
-export const patch = (
-	source: string,
-	replacements: readonly Replacement[],
-): string => {
+export const patch = (source: string, replacements: readonly Replacement[]): string => {
 	let patched = source;
 
 	for (const [from, to] of replacements) {
@@ -362,11 +326,7 @@ export const patch = (
 	return patched;
 };
 
-const copiedRoot = (
-	key: string,
-	root: string,
-	write?: (target: string) => void,
-): string => {
+const copiedRoot = (key: string, root: string, write?: (target: string) => void): string => {
 	const name = `CUDENIX_BENCH_ROOT_${Bun.hash(key).toString(16)}`;
 	const existing = process.env[name];
 
@@ -377,9 +337,7 @@ const copiedRoot = (
 	const target = path.join(workspace(), `root-${Bun.hash(key).toString(16)}`);
 
 	mkdirSync(target);
-	cpSync(path.join(root, "src"), path.join(target, "src"), {
-		recursive: true,
-	});
+	cpSync(path.join(root, "src"), path.join(target, "src"), { recursive: true });
 	writeFileSync(
 		path.join(target, "tsconfig.json"),
 		JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }),
@@ -395,19 +353,12 @@ export const patchedRoot = (
 	file: string,
 	replacements: readonly Replacement[],
 ): string =>
-	copiedRoot(
-		JSON.stringify(["patched", root, file, replacements]),
-		root,
-		(target) => {
-			writeFileSync(
-				path.join(target, file),
-				patch(
-					readFileSync(path.join(root, file), "utf8"),
-					replacements,
-				),
-			);
-		},
-	);
+	copiedRoot(JSON.stringify(["patched", root, file, replacements]), root, (target) => {
+		writeFileSync(
+			path.join(target, file),
+			patch(readFileSync(path.join(root, file), "utf8"), replacements),
+		);
+	});
 
 const plainCopy = (root: string, label: string): string =>
 	copiedRoot(JSON.stringify(["copy", root, label]), root);
@@ -428,9 +379,7 @@ export const instancesOf = (
 	copy: string,
 	scope?: Readonly<Record<string, unknown>>,
 ): ((label: string) => never) =>
-	perScenario(
-		(label) => instantiate(source, `${copy} ${label}`, scope) as never,
-	);
+	perScenario((label) => instantiate(source, `${copy} ${label}`, scope) as never);
 
 export const sourceVariant = (
 	name: string,
@@ -456,9 +405,7 @@ export const importRoot = async <Module>(
 	const target = path.resolve(root, file);
 
 	return (await import(
-		copy === undefined
-			? target
-			: `${target}?copy=${encodeURIComponent(copy)}`
+		copy === undefined ? target : `${target}?copy=${encodeURIComponent(copy)}`
 	)) as Module;
 };
 
@@ -468,9 +415,8 @@ const baseRoot = (): string | undefined => {
 	return base === undefined ? undefined : path.resolve(base);
 };
 
-const requestedModes = <Subject, Input>(
-	spec: BenchSpec<Subject, Input>,
-): readonly string[] => argument("modes")?.split(",") ?? spec.modes ?? [HOT];
+const requestedModes = <Subject, Input>(spec: BenchSpec<Subject, Input>): readonly string[] =>
+	argument("modes")?.split(",") ?? spec.modes ?? [HOT];
 
 const selectVariants = <Subject, Input>(
 	spec: BenchSpec<Subject, Input>,
@@ -494,9 +440,7 @@ const selectVariants = <Subject, Input>(
 		}
 
 		if (RESERVED.has(variant.name)) {
-			throw new Error(
-				`${spec.title}: variant name "${variant.name}" is reserved`,
-			);
+			throw new Error(`${spec.title}: variant name "${variant.name}" is reserved`);
 		}
 
 		if (requested === undefined) {
@@ -507,9 +451,7 @@ const selectVariants = <Subject, Input>(
 	});
 };
 
-const prepareVariants = <Subject, Input>(
-	spec: BenchSpec<Subject, Input>,
-): Prepared<Subject> => {
+const prepareVariants = <Subject, Input>(spec: BenchSpec<Subject, Input>): Prepared<Subject> => {
 	const current = spec.variants.find((variant) => variant.name === CURRENT);
 
 	if (current === undefined) {
@@ -517,16 +459,11 @@ const prepareVariants = <Subject, Input>(
 	}
 
 	const base = baseRoot();
-	const others = selectVariants(spec).map(
-		(variant): PreparedVariant<Subject> => {
-			const root = variant.root?.() ?? currentRoot;
+	const others = selectVariants(spec).map((variant): PreparedVariant<Subject> => {
+		const root = variant.root?.() ?? currentRoot;
 
-			return {
-				load: async () => variant.load(root, variant.name),
-				name: variant.name,
-			};
-		},
-	);
+		return { load: async () => variant.load(root, variant.name), name: variant.name };
+	});
 	const hot: PreparedVariant<Subject>[] = [
 		{ load: async () => current.load(currentRoot, CURRENT), name: CURRENT },
 		{ load: async () => current.load(currentRoot, CONTROL), name: CONTROL },
@@ -540,15 +477,12 @@ const prepareVariants = <Subject, Input>(
 
 	const isCold =
 		spec.cold !== undefined &&
-		(argument("variant") === undefined
-			? requestedModes(spec).includes(COLD)
-			: flag("cold"));
+		(argument("variant") === undefined ? requestedModes(spec).includes(COLD) : flag("cold"));
 	const usesCopies =
 		base !== undefined ||
 		spec.variants.some(
 			(variant) =>
-				variant.root !== undefined &&
-				others.some((other) => other.name === variant.name),
+				variant.root !== undefined && others.some((other) => other.name === variant.name),
 		);
 
 	if (!isCold || !usesCopies) {
@@ -571,10 +505,7 @@ const prepareVariants = <Subject, Input>(
 	if (base !== undefined) {
 		const baseCopy = plainCopy(base, BASE);
 
-		cold.push({
-			load: async () => current.load(baseCopy, BASE),
-			name: BASE,
-		});
+		cold.push({ load: async () => current.load(baseCopy, BASE), name: BASE });
 	}
 
 	cold.push(...others);
@@ -599,9 +530,7 @@ const selectScenarios = <Subject, Input>(
 	const requested = argument("scenarios")?.split(",");
 	const only = argument("only");
 	const subset =
-		only === undefined
-			? undefined
-			: (JSON.parse(decodeURIComponent(only)) as string[]);
+		only === undefined ? undefined : (JSON.parse(decodeURIComponent(only)) as string[]);
 
 	return spec.scenarios.filter(
 		(scenario) =>
@@ -633,10 +562,7 @@ const createTask = <Input>(
 		) => () => unknown
 	)(fn, holder, now);
 
-const prime = async <Input>(
-	fn: BenchFunction<Input>,
-	inputs: readonly Input[],
-): Promise<void> => {
+const prime = async <Input>(fn: BenchFunction<Input>, inputs: readonly Input[]): Promise<void> => {
 	for (let i = 0; i < inputs.length; i++) {
 		const output = fn(inputs[i]!);
 
@@ -682,10 +608,7 @@ const runChild = async <Subject, Input>(
 		await prime(fn, scenario.inputs(mode));
 
 		const inputs = scenario.inputs(mode);
-		const holder = {
-			inputs,
-			outputs: Array.from<unknown>({ length: inputs.length }),
-		};
+		const holder = { inputs, outputs: Array.from<unknown>({ length: inputs.length }) };
 		const options = {
 			async: isAsync,
 			beforeEach: (): void => {
@@ -696,13 +619,7 @@ const runChild = async <Subject, Input>(
 		if (names.length === 0) {
 			bench.add(
 				"discarded",
-				createTask(
-					`discarded ${variant.name}`,
-					isAsync,
-					fn,
-					holder,
-					now,
-				),
+				createTask(`discarded ${variant.name}`, isAsync, fn, holder, now),
 				options,
 			);
 		}
@@ -710,13 +627,7 @@ const runChild = async <Subject, Input>(
 		names.push(scenario.name);
 		bench.add(
 			scenario.name,
-			createTask(
-				`${scenario.name} ${variant.name}`,
-				isAsync,
-				fn,
-				holder,
-				now,
-			),
+			createTask(`${scenario.name} ${variant.name}`, isAsync, fn, holder, now),
 			options,
 		);
 	}
@@ -751,10 +662,7 @@ const runProbeChild = async <Subject, Input>(
 
 	writeOutput({
 		scenarios: selectScenarios(spec, mode)
-			.filter(
-				(scenario) =>
-					resolveTarget(spec, subject, scenario, mode) !== undefined,
-			)
+			.filter((scenario) => resolveTarget(spec, subject, scenario, mode) !== undefined)
 			.map((scenario) => scenario.name),
 	});
 };
@@ -792,8 +700,7 @@ const load = (): string =>
 		.map((line) => line.slice(0, 120))
 		.join("\n")}\nTIME_WAIT: ${timeWait()}`;
 
-const childTimeout = (): number =>
-	Number(argument("child-timeout") ?? CHILD_TIMEOUT_SECONDS);
+const childTimeout = (): number => Number(argument("child-timeout") ?? CHILD_TIMEOUT_SECONDS);
 
 const keyOf = (value: string): string => {
 	const end = value.indexOf("=");
@@ -813,10 +720,11 @@ const spawnChild = async <Output>(args: readonly string[]): Promise<Output> => {
 		return !PARENT_ONLY.has(key) && !overridden.has(key);
 	});
 	const seconds = childTimeout();
-	const child = Bun.spawn(
-		[process.execPath, process.argv[1]!, ...args, ...forwarded],
-		{ env: { ...process.env }, stderr: "pipe", stdout: "pipe" },
-	);
+	const child = Bun.spawn([process.execPath, process.argv[1]!, ...args, ...forwarded], {
+		env: { ...process.env },
+		stderr: "pipe",
+		stdout: "pipe",
+	});
 	const timer = setTimeout(() => {
 		child.kill("SIGKILL");
 	}, seconds * 1000);
@@ -835,9 +743,7 @@ const spawnChild = async <Output>(args: readonly string[]): Promise<Output> => {
 	}
 
 	if (code !== 0) {
-		throw new Error(
-			`child failed (${args.join(" ")}):\n${errors}${output}`,
-		);
+		throw new Error(`child failed (${args.join(" ")}):\n${errors}${output}`);
 	}
 
 	return JSON.parse(output.trim().split("\n").at(-1)!) as Output;
@@ -850,11 +756,7 @@ const orderFor = <Item>(items: readonly Item[], round: number): Item[] => {
 	return round % 2 === 0 ? rotated : rotated.toReversed();
 };
 
-const push = <Key, Value>(
-	map: Map<Key, Value[]>,
-	key: Key,
-	value: Value,
-): void => {
+const push = <Key, Value>(map: Map<Key, Value[]>, key: Key, value: Value): void => {
 	const list = map.get(key);
 
 	if (list === undefined) {
@@ -864,10 +766,7 @@ const push = <Key, Value>(
 	}
 };
 
-const nested = (
-	map: Map<string, Map<string, number[]>>,
-	key: string,
-): Map<string, number[]> => {
+const nested = (map: Map<string, Map<string, number[]>>, key: string): Map<string, number[]> => {
 	let inner = map.get(key);
 
 	if (inner === undefined) {
@@ -887,12 +786,7 @@ const childArgs = (
 	const args =
 		mode === COLD
 			? ["--cold", `--variant=${name}`, `--round=${String(round)}`]
-			: [
-					"--child",
-					`--variant=${name}`,
-					`--mode=${mode}`,
-					`--round=${String(round)}`,
-				];
+			: ["--child", `--variant=${name}`, `--mode=${mode}`, `--round=${String(round)}`];
 
 	if (only !== undefined) {
 		args.push(`--only=${encodeURIComponent(JSON.stringify(only))}`);
@@ -949,11 +843,7 @@ const measurePass = async <Subject>(
 				}
 
 				push(nested(measured.values, scenario), name, value);
-				push(
-					nested(measured.ratios, scenario),
-					name,
-					reference / value,
-				);
+				push(nested(measured.ratios, scenario), name, reference / value);
 
 				if (name === CONTROL) {
 					push(
@@ -974,14 +864,10 @@ const measurePass = async <Subject>(
 };
 
 const isWithin = (values: readonly number[] | undefined): boolean =>
-	values !== undefined &&
-	values.length > 0 &&
-	Math.abs(median(values) - 1) <= CONTROL_TOLERANCE;
+	values !== undefined && values.length > 0 && Math.abs(median(values) - 1) <= CONTROL_TOLERANCE;
 
 const formatControl = (values: readonly number[] | undefined): string =>
-	values === undefined || values.length === 0
-		? "-"
-		: median(values).toFixed(3);
+	values === undefined || values.length === 0 ? "-" : median(values).toFixed(3);
 
 const random = (seed: number): (() => number) => {
 	let state = seed >>> 0;
@@ -1012,10 +898,7 @@ const interval = (values: readonly number[]): readonly [number, number] => {
 
 	medians.sort();
 
-	return [
-		medians[Math.floor(RESAMPLES * 0.025)]!,
-		medians[Math.ceil(RESAMPLES * 0.975) - 1]!,
-	];
+	return [medians[Math.floor(RESAMPLES * 0.025)]!, medians[Math.ceil(RESAMPLES * 0.975) - 1]!];
 };
 
 const formatInterval = ([low, high]: readonly [number, number]): string =>
@@ -1027,12 +910,7 @@ const isControlInterval = ([low, high]: readonly [number, number]): boolean =>
 const reading = (name: string, ratio: number): string =>
 	`current is ${ratio >= 1 ? `${ratio.toFixed(3)}× slower` : `${(1 / ratio).toFixed(3)}× faster`} than ${name === BASE ? BASE : "the variant"}`;
 
-const judge = (
-	name: string,
-	low: number,
-	high: number,
-	tie: number,
-): string => {
+const judge = (name: string, low: number, high: number, tie: number): string => {
 	if (name === BASE) {
 		if (low > REGRESSION) {
 			return ": REGRESSION";
@@ -1048,12 +926,7 @@ const judge = (
 	return high < tie ? ": variant loses" : ": no verdict";
 };
 
-const hotVerdict = (
-	name: string,
-	ratio: number,
-	isControlValid: boolean,
-	tie: number,
-): string => {
+const hotVerdict = (name: string, ratio: number, isControlValid: boolean, tie: number): string => {
 	if (name === CURRENT) {
 		return "";
 	}
@@ -1064,9 +937,7 @@ const hotVerdict = (
 
 	const text = reading(name, ratio);
 
-	return isControlValid
-		? `${text}${judge(name, ratio, ratio, tie)}`
-		: `control off; ${text}`;
+	return isControlValid ? `${text}${judge(name, ratio, ratio, tie)}` : `control off; ${text}`;
 };
 
 const coldVerdict = (
@@ -1118,11 +989,9 @@ const tabulate = <Subject>(
 			.filter((list) => list !== undefined);
 		const controlBounds = controls.map((list) => interval(list));
 		const isControlValid = isCold
-			? controlBounds.length > 0 &&
-				controlBounds.every((bound) => isControlInterval(bound))
+			? controlBounds.length > 0 && controlBounds.every((bound) => isControlInterval(bound))
 			: isWithin(forward) && isWithin(reverse);
-		const isTiny =
-			isCold && median(values.get(CURRENT)!) < COLD_INFORMATIVE_MS;
+		const isTiny = isCold && median(values.get(CURRENT)!) < COLD_INFORMATIVE_MS;
 
 		for (const variant of pass.variants) {
 			const list = values.get(variant.name);
@@ -1137,21 +1006,12 @@ const tabulate = <Subject>(
 				? interval(ratioList)
 				: ([Math.min(...ratioList), Math.max(...ratioList)] as const);
 			const verdict = isCold
-				? coldVerdict(
-						variant,
-						ratio,
-						bounds,
-						isControlValid,
-						isTiny,
-						tie,
-					)
+				? coldVerdict(variant, ratio, bounds, isControlValid, isTiny, tie)
 				: hotVerdict(variant.name, ratio, isControlValid, tie);
 
 			rows.push({
 				control: isCold
-					? controlBounds
-							.map((bound) => formatInterval(bound))
-							.join(" ")
+					? controlBounds.map((bound) => formatInterval(bound)).join(" ")
 					: `${formatControl(forward)}/${formatControl(reverse)}`,
 				mode: pass.mode,
 				range: isCold
@@ -1186,9 +1046,9 @@ const completeRows = <Subject, Input>(
 	};
 	const complete: Row[] = [];
 
-	for (const scenario of [
-		...new Set(rows.map((row) => row.scenario)),
-	].toSorted((left, right) => rank(left) - rank(right))) {
+	for (const scenario of [...new Set(rows.map((row) => row.scenario))].toSorted(
+		(left, right) => rank(left) - rank(right),
+	)) {
 		const measured = rows.filter((row) => row.scenario === scenario);
 
 		for (const variant of participants) {
@@ -1266,14 +1126,8 @@ const verify = async <Subject, Input>(
 	const mismatched = new Set<string>();
 	const current = spec.variants.find((variant) => variant.name === CURRENT)!;
 	const original = await current.load(currentRoot, "original");
-	const normalize = (
-		output: unknown,
-		scenario: BenchScenario<Input>,
-		variant: string,
-	): unknown =>
-		spec.normalize === undefined
-			? output
-			: spec.normalize(output, scenario, variant);
+	const normalize = (output: unknown, scenario: BenchScenario<Input>, variant: string): unknown =>
+		spec.normalize === undefined ? output : spec.normalize(output, scenario, variant);
 	const subjects = new Map<string, Subject>();
 
 	for (const variant of variants) {
@@ -1296,34 +1150,21 @@ const verify = async <Subject, Input>(
 			const expected: unknown[] = [];
 
 			for (const input of inputs) {
-				expected.push(
-					await normalize(
-						await settle(reference(input)),
-						scenario,
-						CURRENT,
-					),
-				);
+				expected.push(await normalize(await settle(reference(input)), scenario, CURRENT));
 			}
 
 			for (const value of expected) {
 				const problem = spec.check?.(value, scenario, mode);
 
 				if (problem !== undefined) {
-					problems.push(
-						`${mode} / ${scenario.name} / original: ${problem}`,
-					);
+					problems.push(`${mode} / ${scenario.name} / original: ${problem}`);
 					mismatched.add(rowKey(mode, scenario.name, ANY));
 					break;
 				}
 			}
 
 			for (const variant of variants) {
-				const fn = resolveTarget(
-					spec,
-					subjects.get(variant.name)!,
-					scenario,
-					mode,
-				);
+				const fn = resolveTarget(spec, subjects.get(variant.name)!, scenario, mode);
 
 				if (fn === undefined) {
 					continue;
@@ -1342,9 +1183,7 @@ const verify = async <Subject, Input>(
 						problems.push(
 							`${mode} / ${scenario.name} / ${variant.name}: ${Bun.inspect(actual).slice(0, 160)} ≠ ${Bun.inspect(expected[i]).slice(0, 160)}`,
 						);
-						mismatched.add(
-							rowKey(mode, scenario.name, variant.name),
-						);
+						mismatched.add(rowKey(mode, scenario.name, variant.name));
 						break;
 					}
 				}
@@ -1450,9 +1289,7 @@ const probeScenarios = async <Subject, Input>(
 	if (
 		mode === COLD ||
 		spec.target === undefined ||
-		variants.every(
-			(variant) => variant.name === CURRENT || variant.name === CONTROL,
-		)
+		variants.every((variant) => variant.name === CURRENT || variant.name === CONTROL)
 	) {
 		return {
 			participants: variants,
@@ -1481,20 +1318,13 @@ const probeScenarios = async <Subject, Input>(
 		reference.length === 0
 			? []
 			: variants.filter(
-					(variant) =>
-						variant.name === CONTROL ||
-						sets.get(variant.name)!.length > 0,
+					(variant) => variant.name === CONTROL || sets.get(variant.name)!.length > 0,
 				);
-	const groups = new Map<
-		string,
-		{ only: string[]; variants: PreparedVariant<Subject>[] }
-	>();
+	const groups = new Map<string, { only: string[]; variants: PreparedVariant<Subject>[] }>();
 
 	for (const scenario of reference) {
 		const members = participants.filter(
-			(variant) =>
-				variant.name === CONTROL ||
-				sets.get(variant.name)!.includes(scenario),
+			(variant) => variant.name === CONTROL || sets.get(variant.name)!.includes(scenario),
 		);
 		const key = members.map((variant) => variant.name).join("\n");
 		const group = groups.get(key);
@@ -1534,20 +1364,13 @@ const runParent = async <Subject, Input>(
 
 	for (const mode of modes) {
 		if (!available.includes(mode)) {
-			throw new Error(
-				`${spec.title}: unknown mode "${mode}" (${available.join(", ")})`,
-			);
+			throw new Error(`${spec.title}: unknown mode "${mode}" (${available.join(", ")})`);
 		}
 	}
 
-	const networkModes = modes.filter(
-		(mode) => spec.network?.modes.includes(mode) === true,
-	);
+	const networkModes = modes.filter((mode) => spec.network?.modes.includes(mode) === true);
 	const kind: Transport = spec.network?.tcp === true ? "tcp" : transport();
-	const loopback =
-		networkModes.length > 0 && kind === "tcp"
-			? await probeLoopback()
-			: undefined;
+	const loopback = networkModes.length > 0 && kind === "tcp" ? await probeLoopback() : undefined;
 
 	console.log(
 		`# ${spec.title} | Bun ${Bun.version} (${Bun.revision.slice(0, 9)}) | rounds=${String(rounds)} samples=${String(samples)} | modes=${modes.join(",")} | ${new Date().toISOString()}`,
@@ -1560,9 +1383,7 @@ const runParent = async <Subject, Input>(
 		console.log(`base: ${base}`);
 	}
 
-	console.log(
-		`variants: ${prepared.hot.map((variant) => variant.name).join(", ")}`,
-	);
+	console.log(`variants: ${prepared.hot.map((variant) => variant.name).join(", ")}`);
 
 	if (prepared.cold !== prepared.hot && modes.includes(COLD)) {
 		console.log(
@@ -1595,21 +1416,14 @@ const runParent = async <Subject, Input>(
 		const count = isCold ? samples : rounds;
 		const isNetwork = networkModes.includes(mode);
 		const variants = isCold ? prepared.cold : prepared.hot;
-		const { participants, passes } = await probeScenarios(
-			spec,
-			variants,
-			mode,
-		);
+		const { participants, passes } = await probeScenarios(spec, variants, mode);
 		const modeRows: Row[] = [];
 
 		for (const pass of passes) {
 			const measured = await measurePass(pass, count, isNetwork);
 
 			for (const [name, list] of measured.fingerprints) {
-				fingerprints.set(name, [
-					...(fingerprints.get(name) ?? []),
-					...list,
-				]);
+				fingerprints.set(name, [...(fingerprints.get(name) ?? []), ...list]);
 			}
 
 			modeRows.push(
@@ -1649,14 +1463,7 @@ const runParent = async <Subject, Input>(
 	for (const table of tables) {
 		const marked = markRows(table.rows, verified.mismatched);
 
-		printRows(
-			table.mode,
-			spec.tie ?? TIE,
-			table.count,
-			table.passes,
-			table.absent,
-			marked,
-		);
+		printRows(table.mode, spec.tie ?? TIE, table.count, table.passes, table.absent, marked);
 		rows.push(...marked);
 	}
 
@@ -1695,27 +1502,20 @@ const runParent = async <Subject, Input>(
 		);
 	}
 
-	console.log(
-		`elapsed: ${((performance.now() - started) / 1000).toFixed(0)} s`,
-	);
+	console.log(`elapsed: ${((performance.now() - started) / 1000).toFixed(0)} s`);
 
 	if (problems.length > 0) {
 		process.exitCode = 1;
 	}
 };
 
-const verifyVariants = async <Subject, Input>(
-	spec: BenchSpec<Subject, Input>,
-): Promise<void> => {
+const verifyVariants = async <Subject, Input>(spec: BenchSpec<Subject, Input>): Promise<void> => {
 	const problems: string[] = [];
 	const modes = requestedModes(spec);
-	const checksCold =
-		modes.includes(COLD) && spec.coldFingerprint !== undefined;
+	const checksCold = modes.includes(COLD) && spec.coldFingerprint !== undefined;
 	const current = spec.variants.find((variant) => variant.name === CURRENT)!;
 	const expected = checksCold
-		? await spec.coldFingerprint!(
-				await current.load(currentRoot, "original"),
-			)
+		? await spec.coldFingerprint!(await current.load(currentRoot, "original"))
 		: undefined;
 
 	for (const variant of spec.variants) {
@@ -1728,12 +1528,7 @@ const verifyVariants = async <Subject, Input>(
 
 			const verified = await verify(
 				spec,
-				[
-					{
-						load: async () => variant.load(root, variant.name),
-						name: variant.name,
-					},
-				],
+				[{ load: async () => variant.load(root, variant.name), name: variant.name }],
 				modes,
 			);
 
@@ -1766,9 +1561,7 @@ const verifyVariants = async <Subject, Input>(
 	}
 };
 
-export const runBench = async <Subject, Input>(
-	spec: BenchSpec<Subject, Input>,
-): Promise<void> => {
+export const runBench = async <Subject, Input>(spec: BenchSpec<Subject, Input>): Promise<void> => {
 	const name = argument("variant");
 
 	if (name === undefined && flag("cold")) {

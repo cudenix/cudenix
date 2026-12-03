@@ -16,13 +16,9 @@ export interface ServedApp extends AsyncDisposable {
 
 type ServeOptions = Parameters<typeof Bun.serve>[0];
 
-export const appState = (app: Cudenix<AnyModule>): AppState =>
-	app as unknown as AppState;
+export const appState = (app: Cudenix<AnyModule>): AppState => app as unknown as AppState;
 
-export const serveApp = (
-	module: AnyModule,
-	options?: ServeAppOptions,
-): ServedApp => {
+export const serveApp = (module: AnyModule, options?: ServeAppOptions): ServedApp => {
 	const app = new Cudenix<AnyModule>(module);
 	const { serve } = Bun;
 
@@ -45,11 +41,7 @@ export const serveApp = (
 		port = app.listen(
 			listen !== undefined && "unix" in listen
 				? listen
-				: ({
-						hostname: "127.0.0.1",
-						port: 0,
-						...listen,
-					} as ListenOptions),
+				: ({ hostname: "127.0.0.1", port: 0, ...listen } as ListenOptions),
 		).port!;
 	} finally {
 		Bun.serve = serve;

@@ -1,2 +1,1 @@
-export const isDotSegment = (value: string): boolean =>
-	value === "." || value === "..";
+export const isDotSegment = (value: string): boolean => value === "." || value === "..";

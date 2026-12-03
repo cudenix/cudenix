@@ -10,10 +10,7 @@ import type { HttpMethod } from "@/utils/types/http-method";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 import { isDotSegment } from "@/utils/urls/is-dot-segment";
 
-type NativeFallback = (
-	request: Request,
-	server: Bun.Server<unknown>,
-) => MaybePromise<Response>;
+type NativeFallback = (request: Request, server: Bun.Server<unknown>) => MaybePromise<Response>;
 
 export const BUN_ROUTE_METHODS: ReadonlySet<HttpMethod> = new Set([
 	"CONNECT",
@@ -28,17 +25,11 @@ export const BUN_ROUTE_METHODS: ReadonlySet<HttpMethod> = new Set([
 ]);
 
 // Bun matches the raw target, which a client sends with the characters of needsPathEncoding encoded, and reads any ":" as a param
-const NON_NATIVE = new RegExp(
-	String.raw`${LITERAL_SYNTAX_SOURCE}|/\*|[^/]:|\.\.\.`,
-	"u",
-);
+const NON_NATIVE = new RegExp(String.raw`${LITERAL_SYNTAX_SOURCE}|/\*|[^/]:|\.\.\.`, "u");
 
 export const isNativePath = (path: string): boolean => !NON_NATIVE.test(path);
 
-const mayShadow = (
-	other: readonly string[],
-	native: readonly string[],
-): boolean => {
+const mayShadow = (other: readonly string[], native: readonly string[]): boolean => {
 	let isBounded = true;
 	let required = 0;
 
@@ -70,11 +61,7 @@ const mayShadow = (
 		const fixed = native[i]!;
 
 		// a router static matches its decoded literal and a plain native its raw one, so two different ones never meet
-		if (
-			segment !== fixed &&
-			isStaticSegment(segment) &&
-			PLAIN_SEGMENT.test(fixed)
-		) {
+		if (segment !== fixed && isStaticSegment(segment) && PLAIN_SEGMENT.test(fixed)) {
 			return false;
 		}
 	}
@@ -109,11 +96,7 @@ export const degradeShadowedNatives = (compiled: CompiledRoute[]): void => {
 
 			let isShadowed = false;
 
-			for (
-				let j = 0;
-				candidates !== undefined && j < candidates.length;
-				j++
-			) {
+			for (let j = 0; candidates !== undefined && j < candidates.length; j++) {
 				if (mayShadow(candidates[j]!, segments)) {
 					isShadowed = true;
 
@@ -122,11 +105,7 @@ export const degradeShadowedNatives = (compiled: CompiledRoute[]): void => {
 			}
 
 			// a synthetic route follows every declared one, natives included, whatever the rank Bun goes by
-			for (
-				let j = 0;
-				!isShadowed && declared !== undefined && j < declared.length;
-				j++
-			) {
+			for (let j = 0; !isShadowed && declared !== undefined && j < declared.length; j++) {
 				isShadowed = mayShadow(declared[j]!, segments);
 			}
 
@@ -164,10 +143,7 @@ const entityTagOf = (response: Response, body: Blob): string | undefined => {
 	const hash = new DataView(new ArrayBuffer(8));
 
 	// Bun tags a static route with the xxHash64 of its body as 16 hex digits
-	hash.setBigUint64(
-		0,
-		Bun.hash.xxHash64(Bun.peek(body.bytes()) as Uint8Array),
-	);
+	hash.setBigUint64(0, Bun.hash.xxHash64(Bun.peek(body.bytes()) as Uint8Array));
 
 	return `"${new Uint8Array(hash.buffer).toHex()}"`;
 };
@@ -184,10 +160,7 @@ const preconditionFailedOf = (headers: Headers): Response => {
 
 	failed.set("content-length", "0");
 
-	return new Response(undefined, {
-		headers: failed,
-		status: PRECONDITION_FAILED_STATUS,
-	});
+	return new Response(undefined, { headers: failed, status: PRECONDITION_FAILED_STATUS });
 };
 
 const buildStaticHead = (response: Response): StaticHead => {
@@ -226,10 +199,7 @@ const buildStaticHead = (response: Response): StaticHead => {
 		etag,
 		failed: preconditionFailedOf(headers),
 		head,
-		unchanged: new Response(undefined, {
-			headers: notModified,
-			status: NOT_MODIFIED_STATUS,
-		}),
+		unchanged: new Response(undefined, { headers: notModified, status: NOT_MODIFIED_STATUS }),
 	};
 };
 
@@ -238,8 +208,7 @@ const createStaticHead = (response: Response): NativeFallback => {
 	let built: StaticHead | undefined;
 
 	return (request): Response => {
-		const { etag, failed, head, unchanged } = (built ??=
-			buildStaticHead(response));
+		const { etag, failed, head, unchanged } = (built ??= buildStaticHead(response));
 
 		if (failed !== undefined) {
 			const { headers } = request;
@@ -252,11 +221,7 @@ const createStaticHead = (response: Response): NativeFallback => {
 
 			const cached = headers.get("if-none-match");
 
-			if (
-				unchanged !== undefined &&
-				cached &&
-				matchesEntityTag(cached, etag, true)
-			) {
+			if (unchanged !== undefined && cached && matchesEntityTag(cached, etag, true)) {
 				return stampDate(unchanged.clone());
 			}
 		}
@@ -283,16 +248,13 @@ const registerStaticRoute = (
 	}
 
 	const body = settled as Blob | undefined;
-	const isDerived =
-		endpoint.route.method === "GET" && pathRoutes.GET instanceof Response;
+	const isDerived = endpoint.route.method === "GET" && pathRoutes.GET instanceof Response;
 
 	if (method !== "HEAD") {
 		// a static Response route tags every method with an ETag, which a PUT must not send, and names no type for an untyped body, which Bun sniffs only from a handler
 		pathRoutes[method] =
 			method === "GET" &&
-			(body === undefined ||
-				body.size === 0 ||
-				response.headers.has("content-type"))
+			(body === undefined || body.size === 0 || response.headers.has("content-type"))
 				? response
 				: dispatch;
 	} else if (body !== undefined && isPathFile(body)) {

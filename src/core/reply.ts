@@ -1,31 +1,16 @@
 import type { ExtractContent } from "@/utils/types/extract-content";
 import type { HasBigInt } from "@/utils/types/has-bigint";
-import type {
-	ErrorStatus,
-	NullBodyStatus,
-	SuccessStatus,
-} from "@/utils/types/http-status";
+import type { ErrorStatus, NullBodyStatus, SuccessStatus } from "@/utils/types/http-status";
 
 export type AnyFail = Reply<any, any, false>;
 
 export type AnyOk = Reply<any, any>;
 
-export type Fail<Content, Status extends ErrorStatus = 400> = Reply<
-	Content,
-	Status,
-	false
->;
+export type Fail<Content, Status extends ErrorStatus = 400> = Reply<Content, Status, false>;
 
-export type Ok<Content, Status extends SuccessStatus = 200> = Reply<
-	Content,
-	Status
->;
+export type Ok<Content, Status extends SuccessStatus = 200> = Reply<Content, Status>;
 
-export interface Reply<
-	Content,
-	Status extends number = 200,
-	Success extends boolean = true,
-> {
+export interface Reply<Content, Status extends number = 200, Success extends boolean = true> {
 	readonly content: ExtractContent<Content>;
 	readonly status: Status;
 	readonly success: Success;
@@ -39,9 +24,7 @@ interface MutableReply {
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an alias inlines into consumer declarations, where an interface outside the package exports cannot be named (TS2883)
 type ReplyConstructor = {
-	[Symbol.hasInstance]: (
-		value: unknown,
-	) => value is Reply<unknown, number, boolean>;
+	[Symbol.hasInstance]: (value: unknown) => value is Reply<unknown, number, boolean>;
 	readonly prototype: Reply<unknown, number, boolean>;
 };
 
@@ -64,19 +47,15 @@ const ReplyFunction = function (
 
 export const Reply = ReplyFunction as unknown as ReplyConstructor;
 
-export const withContent = (
-	reply: AnyFail | AnyOk,
-	content: unknown,
-): AnyFail | AnyOk => new ReplyFunction(content, reply);
+export const withContent = (reply: AnyFail | AnyOk, content: unknown): AnyFail | AnyOk =>
+	new ReplyFunction(content, reply);
 
 export const withResponse = (response: Response): AnyFail | AnyOk => {
 	const { status } = response;
 
 	// Response.error() has status 0, which Bun refuses to send
 	if (status === 0) {
-		throw new TypeError(
-			"a route returned Response.error(), which has no status",
-		);
+		throw new TypeError("a route returned Response.error(), which has no status");
 	}
 
 	return new ReplyFunction(response, { status, success: status < 400 });
@@ -88,11 +67,7 @@ type FailContent<Content> = [ExtractContent<Content>] extends [Response]
 		: "return a Response with ok(); its status decides success"
 	: ReplyContent<Content>;
 
-type IsLoose<Content> = 0 extends 1 & Content
-	? true
-	: [Content] extends [never]
-		? true
-		: false;
+type IsLoose<Content> = 0 extends 1 & Content ? true : [Content] extends [never] ? true : false;
 
 type IsWireChunk<Chunk> = 0 extends 1 & Chunk
 	? true
@@ -102,9 +77,7 @@ type IsWireChunk<Chunk> = 0 extends 1 & Chunk
 			? true
 			: false;
 
-type OkReply<Content, Status extends SuccessStatus> = [
-	ExtractContent<Content>,
-] extends [Response]
+type OkReply<Content, Status extends SuccessStatus> = [ExtractContent<Content>] extends [Response]
 	? IsLoose<ExtractContent<Content>> extends true
 		? Ok<Content, Status>
 		: Reply<Content, number, boolean>
@@ -149,37 +122,24 @@ export function fail<const Content, const Status extends ErrorStatus = 400>(
 	content: FailContent<Content>,
 	options?: ReplyOptions<ExtractContent<Content>, Status>,
 ): Fail<Content, NoInfer<Status>>;
-export function fail(
-	content: unknown,
-	options?: { status?: number },
-): AnyFail | AnyOk {
-	return new ReplyFunction(content, {
-		status: options?.status ?? 400,
-		success: false,
-	});
+export function fail(content: unknown, options?: { status?: number }): AnyFail | AnyOk {
+	return new ReplyFunction(content, { status: options?.status ?? 400, success: false });
 }
 
 export function ok<
 	const Content,
-	const Status extends SuccessStatus = Content extends null | undefined
-		? 204
-		: 200,
+	const Status extends SuccessStatus = Content extends null | undefined ? 204 : 200,
 >(
 	content: ReplyContent<Content>,
 	options?: ReplyOptions<ExtractContent<Content>, Status>,
 ): OkReply<Content, NoInfer<Status>>;
-export function ok(
-	content: unknown,
-	options?: { status?: number },
-): AnyFail | AnyOk {
+export function ok(content: unknown, options?: { status?: number }): AnyFail | AnyOk {
 	if (content instanceof Response) {
 		return withResponse(content);
 	}
 
 	return new ReplyFunction(content, {
-		status:
-			options?.status ??
-			(content === undefined || content === null ? 204 : 200),
+		status: options?.status ?? (content === undefined || content === null ? 204 : 200),
 		success: true,
 	});
 }

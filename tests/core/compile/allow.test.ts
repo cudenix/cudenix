@@ -24,11 +24,7 @@ const allowOf = (entries: [HttpMethod, `/${string}`[]][]) =>
 const tagged =
 	(name: string, seen?: string[]) =>
 	(
-		context: {
-			request: { raw: Request };
-			response: { headers: Headers };
-			route: string;
-		},
+		context: { request: { raw: Request }; response: { headers: Headers }; route: string },
 		next: () => unknown,
 	): unknown => {
 		seen?.push(`${name} ${context.request.raw.method} ${context.route}`);
@@ -41,27 +37,18 @@ const UNSAFE_ESCAPE = /%(?:2f|5c|00)/iu;
 
 const routeA = (): AnyModule => new Module().route("GET", "/a", () => ok("a"));
 
-const longPath = (index: number): `/${string}` =>
-	`/${"long".repeat(40)}/${index}`;
+const longPath = (index: number): `/${string}` => `/${"long".repeat(40)}/${index}`;
 
-const PARTITION_METHODS: readonly HttpMethod[] = [
-	"DELETE",
-	"GET",
-	"PATCH",
-	"POST",
-];
+const PARTITION_METHODS: readonly HttpMethod[] = ["DELETE", "GET", "PATCH", "POST"];
 
 const PARTITION_WORDS = ["a", "users", "café", "v1", "x.y"];
 
-const createLargeTable = (
-	next: () => number,
-): Map<HttpMethod, `/${string}`[]> => {
+const createLargeTable = (next: () => number): Map<HttpMethod, `/${string}`[]> => {
 	const table = new Map<HttpMethod, `/${string}`[]>();
 
 	for (let i = 0; i < 3000; i++) {
 		const kind = i % 7;
-		const word =
-			PARTITION_WORDS[Math.floor(next() * PARTITION_WORDS.length)]!;
+		const word = PARTITION_WORDS[Math.floor(next() * PARTITION_WORDS.length)]!;
 		const path: `/${string}` =
 			kind === 0
 				? `/api/r${i}/:id`
@@ -76,8 +63,7 @@ const createLargeTable = (
 								: kind === 5
 									? `/api/r${i}`
 									: `/api/r${i}/tail/...rest?`;
-		const method =
-			PARTITION_METHODS[Math.floor(next() * PARTITION_METHODS.length)]!;
+		const method = PARTITION_METHODS[Math.floor(next() * PARTITION_METHODS.length)]!;
 		const paths = table.get(method);
 
 		if (paths === undefined) {
@@ -92,9 +78,7 @@ const createLargeTable = (
 	return table;
 };
 
-const unsplitList = (
-	table: Map<HttpMethod, `/${string}`[]>,
-): ((url: string) => string) => {
+const unsplitList = (table: Map<HttpMethod, `/${string}`[]>): ((url: string) => string) => {
 	const regexps = [...table.keys()]
 		.toSorted()
 		.map(
@@ -134,9 +118,7 @@ describe("core/compile/allow", () => {
 				["HEAD", ["/a"]],
 			]);
 
-			expect(allow.list("http://localhost/a")).toBe(
-				"DELETE, GET, HEAD, PUT, OPTIONS",
-			);
+			expect(allow.list("http://localhost/a")).toBe("DELETE, GET, HEAD, PUT, OPTIONS");
 			expect(allow.list("http://localhost/b")).toBe("DELETE, OPTIONS");
 		});
 
@@ -146,9 +128,7 @@ describe("core/compile/allow", () => {
 				["POST", ["/users/me"]],
 			]);
 
-			expect(allow.list("http://localhost/users/me")).toBe(
-				"GET, POST, OPTIONS",
-			);
+			expect(allow.list("http://localhost/users/me")).toBe("GET, POST, OPTIONS");
 			expect(allow.list("http://localhost/users/1")).toBe("GET, OPTIONS");
 		});
 
@@ -175,9 +155,7 @@ describe("core/compile/allow", () => {
 
 		it("should answer an unmatched url with a fresh 404 in memory", () => {
 			const allow = allowOf([["GET", ["/a"]]]);
-			const request = new Request("http://localhost/b", {
-				method: "DELETE",
-			});
+			const request = new Request("http://localhost/b", { method: "DELETE" });
 
 			const first = allow.miss(request);
 			const second = allow.miss(request);
@@ -200,35 +178,23 @@ describe("core/compile/allow", () => {
 
 		it("should answer a matched url of another method with a 405 and its allow header", async () => {
 			const allow = allowOf([["GET", ["/a"]]]);
-			const request = new Request("http://localhost/a", {
-				method: "DELETE",
-			});
+			const request = new Request("http://localhost/a", { method: "DELETE" });
 
-			for (const result of [
-				allow.miss(request),
-				allow.sharedMiss(request),
-			]) {
+			for (const result of [allow.miss(request), allow.sharedMiss(request)]) {
 				expect(result.status).toBe(405);
 				expect(result.headers.get("allow")).toBe("GET, OPTIONS");
 				expect(await result.text()).toBe("");
 			}
 
 			expect(allow.miss(request)).not.toBe(allow.miss(request));
-			expect(allow.sharedMiss(request)).not.toBe(
-				allow.sharedMiss(request),
-			);
+			expect(allow.sharedMiss(request)).not.toBe(allow.sharedMiss(request));
 		});
 
 		it("should answer a matched OPTIONS request with a 204 and its allow header", () => {
 			const allow = allowOf([["GET", ["/a"]]]);
-			const request = new Request("http://localhost/a", {
-				method: "OPTIONS",
-			});
+			const request = new Request("http://localhost/a", { method: "OPTIONS" });
 
-			for (const result of [
-				allow.miss(request),
-				allow.sharedMiss(request),
-			]) {
+			for (const result of [allow.miss(request), allow.sharedMiss(request)]) {
 				expect(result.status).toBe(204);
 				expect(result.headers.get("allow")).toBe("GET, OPTIONS");
 			}
@@ -245,16 +211,10 @@ describe("core/compile/allow", () => {
 			);
 
 			expect(appState(server.app).routes["/native"]?.GET).toBeDefined();
-			expect(
-				appState(server.app).routes["/fallback/:id?"],
-			).toBeUndefined();
+			expect(appState(server.app).routes["/fallback/:id?"]).toBeUndefined();
 
 			for (const method of ["DELETE", "POST"]) {
-				for (const path of [
-					"/native",
-					"/fallback",
-					"/fallback/1",
-				] as const) {
+				for (const path of ["/native", "/fallback", "/fallback/1"] as const) {
 					const live = await server.fetch(path, { method });
 					const direct = await server.app.fetch(
 						new Request(server.url(path), { method }),
@@ -262,9 +222,7 @@ describe("core/compile/allow", () => {
 
 					for (const result of [live, direct]) {
 						expect(result.status).toBe(405);
-						expect(result.headers.get("allow")).toBe(
-							"GET, HEAD, OPTIONS",
-						);
+						expect(result.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
 						expect(await result.text()).toBe("");
 					}
 				}
@@ -273,9 +231,7 @@ describe("core/compile/allow", () => {
 
 		it("should keep the allow header on two consecutive 405 over the network", async () => {
 			await using server = serveApp(
-				new Module()
-					.route("GET", "/a", () => ok("a"))
-					.route("DELETE", "/b", () => ok("b")),
+				new Module().route("GET", "/a", () => ok("a")).route("DELETE", "/b", () => ok("b")),
 			);
 
 			const first = await server.fetch("/a", { method: "DELETE" });
@@ -290,9 +246,7 @@ describe("core/compile/allow", () => {
 		});
 
 		it("should answer a method without any table with 405 or 404", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("a")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("a")));
 
 			for (const [path, status, allow] of [
 				["/a", 405, "GET, HEAD, OPTIONS"],
@@ -311,13 +265,9 @@ describe("core/compile/allow", () => {
 		});
 
 		it("should answer 405 for a method without any table before the first compile", async () => {
-			const app = new Cudenix(
-				new Module().route("GET", "/a", () => ok("a")),
-			);
+			const app = new Cudenix(new Module().route("GET", "/a", () => ok("a")));
 
-			const result = await app.fetch(
-				new Request("http://localhost/a", { method: "QUERY" }),
-			);
+			const result = await app.fetch(new Request("http://localhost/a", { method: "QUERY" }));
 
 			expect(result.status).toBe(405);
 			expect(result.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
@@ -327,10 +277,7 @@ describe("core/compile/allow", () => {
 			await using server = serveApp(
 				new Module()
 					.middleware(async (context, next) => {
-						context.response.headers.set(
-							"access-control-allow-origin",
-							"*",
-						);
+						context.response.headers.set("access-control-allow-origin", "*");
 
 						return next();
 					})
@@ -339,21 +286,16 @@ describe("core/compile/allow", () => {
 
 			for (const send of [
 				(method: string) => server.fetch("/a", { method }),
-				(method: string) =>
-					server.app.fetch(new Request(server.url("/a"), { method })),
+				(method: string) => server.app.fetch(new Request(server.url("/a"), { method })),
 			]) {
 				const hit = await send("GET");
 				const miss = await send("DELETE");
 
 				expect(hit.status).toBe(200);
-				expect(hit.headers.get("access-control-allow-origin")).toBe(
-					"*",
-				);
+				expect(hit.headers.get("access-control-allow-origin")).toBe("*");
 				expect(miss.status).toBe(405);
 				expect(miss.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
-				expect(miss.headers.get("access-control-allow-origin")).toBe(
-					"*",
-				);
+				expect(miss.headers.get("access-control-allow-origin")).toBe("*");
 			}
 		});
 
@@ -370,9 +312,7 @@ describe("core/compile/allow", () => {
 
 				for (const result of [live, direct]) {
 					expect(result.status).toBe(405);
-					expect(result.headers.get("allow")).toBe(
-						"GET, HEAD, OPTIONS",
-					);
+					expect(result.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
 				}
 			}
 		});
@@ -392,18 +332,10 @@ describe("core/compile/allow", () => {
 				["PUT", "/params/1"],
 			] as const) {
 				const live = await server.fetch(path, { method });
-				const direct = await server.app.fetch(
-					new Request(server.url(path), { method }),
-				);
+				const direct = await server.app.fetch(new Request(server.url(path), { method }));
 
-				expect([live.status, live.headers.get("allow")]).toEqual([
-					405,
-					"OPTIONS",
-				]);
-				expect([direct.status, direct.headers.get("allow")]).toEqual([
-					405,
-					"OPTIONS",
-				]);
+				expect([live.status, live.headers.get("allow")]).toEqual([405, "OPTIONS"]);
+				expect([direct.status, direct.headers.get("allow")]).toEqual([405, "OPTIONS"]);
 			}
 
 			const declared = await server.fetch("/only", { method: "OPTIONS" });
@@ -415,15 +347,11 @@ describe("core/compile/allow", () => {
 	describe("event stream routes", () => {
 		it("should answer OPTIONS and 405 on an SSE path without calling the generator", async () => {
 			let calls = 0;
-			const module = new Module().sse(
-				"GET",
-				"/events",
-				async function* () {
-					calls++;
+			const module = new Module().sse("GET", "/events", async function* () {
+				calls++;
 
-					yield { data: 1 };
-				},
-			);
+				yield { data: 1 };
+			});
 
 			await using server = serveApp(module);
 
@@ -431,8 +359,7 @@ describe("core/compile/allow", () => {
 
 			for (const fetch of [
 				(init: RequestInit) => server.fetch("/events", init),
-				(init: RequestInit) =>
-					app.fetch(new Request("http://localhost/events", init)),
+				(init: RequestInit) => app.fetch(new Request("http://localhost/events", init)),
 			]) {
 				const options = await fetch({ method: "OPTIONS" });
 				const post = await fetch({ method: "POST" });
@@ -466,22 +393,15 @@ describe("core/compile/allow", () => {
 			const app = new Cudenix(module);
 
 			for (const fetch of [
+				(path: `/${string}`) => server.fetch(path, { method: "OPTIONS" }),
 				(path: `/${string}`) =>
-					server.fetch(path, { method: "OPTIONS" }),
-				(path: `/${string}`) =>
-					app.fetch(
-						new Request(`http://localhost${path}`, {
-							method: "OPTIONS",
-						}),
-					),
+					app.fetch(new Request(`http://localhost${path}`, { method: "OPTIONS" })),
 			]) {
 				const chat = await fetch("/chat");
 				const alone = await fetch("/alone");
 
 				expect(chat.status).toBe(204);
-				expect(chat.headers.get("allow")).toBe(
-					"GET, HEAD, POST, OPTIONS",
-				);
+				expect(chat.headers.get("allow")).toBe("GET, HEAD, POST, OPTIONS");
 				expect(chat.headers.get("x-shared")).toBe("1");
 				expect(alone.status).toBe(204);
 				expect(alone.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
@@ -498,9 +418,7 @@ describe("core/compile/allow", () => {
 
 	describe("not found", () => {
 		it("should answer every in-memory 404 with a distinct response", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("a")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("a")));
 
 			for (const method of ["GET", "QUERY"]) {
 				const first = await server.app.fetch(
@@ -530,12 +448,8 @@ describe("core/compile/allow", () => {
 			);
 
 			for (const path of ["/files/a%2Fb", "/static/a%2Fb"]) {
-				const first = await app.fetch(
-					new Request(`http://localhost${path}`),
-				);
-				const second = await app.fetch(
-					new Request(`http://localhost${path}`),
-				);
+				const first = await app.fetch(new Request(`http://localhost${path}`));
+				const second = await app.fetch(new Request(`http://localhost${path}`));
 
 				first.headers.set("x-mutated", "v1");
 
@@ -549,18 +463,12 @@ describe("core/compile/allow", () => {
 		it("should answer a distinct in-memory 404 beside a module whose routes run a middleware", async () => {
 			const app = new Cudenix(
 				new Module().use(
-					new Module()
-						.middleware((_context, next) => next())
-						.route("GET", "/a", ok("a")),
+					new Module().middleware((_context, next) => next()).route("GET", "/a", ok("a")),
 				),
 			);
 
-			const first = await app.fetch(
-				new Request("http://localhost/missing"),
-			);
-			const second = await app.fetch(
-				new Request("http://localhost/missing"),
-			);
+			const first = await app.fetch(new Request("http://localhost/missing"));
+			const second = await app.fetch(new Request("http://localhost/missing"));
 
 			first.headers.set("x-mutated", "v1");
 
@@ -570,9 +478,7 @@ describe("core/compile/allow", () => {
 		});
 
 		it("should answer a network 404 from the shared response", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", () => ok("a")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", () => ok("a")));
 			const request = new Request(server.url("/missing"));
 
 			const live = await server.fetch("/missing");
@@ -595,17 +501,13 @@ describe("core/compile/allow", () => {
 			const { miss } = appState(app);
 			const allowList = async (url: string): Promise<null | string> => {
 				const answered = await miss(
-					new Request(new URL(url, "http://localhost").href, {
-						method: "PURGE",
-					}),
+					new Request(new URL(url, "http://localhost").href, { method: "PURGE" }),
 				);
 
 				return answered.headers.get("allow");
 			};
 
-			expect(await allowList("http://localhost/a")).toBe(
-				"GET, HEAD, OPTIONS",
-			);
+			expect(await allowList("http://localhost/a")).toBe("GET, HEAD, OPTIONS");
 			expect(await allowList("/a/1")).toBe("POST, OPTIONS");
 			expect(await allowList("/only")).toBe("OPTIONS");
 			expect(await allowList("/files/a/")).toBe("GET, HEAD, OPTIONS");
@@ -646,30 +548,19 @@ describe("core/compile/allow", () => {
 					);
 
 					if (paths[i]!.includes(":")) {
-						urls.push(
-							`http://localhost${paths[i]!.replaceAll(/:\w+\??/gu, "r5")}`,
-						);
+						urls.push(`http://localhost${paths[i]!.replaceAll(/:\w+\??/gu, "r5")}`);
 					}
 				}
 			}
 
 			for (const url of urls) {
-				expect({ list: allow.list(url), url }).toEqual({
-					list: expected(url),
-					url,
-				});
+				expect({ list: allow.list(url), url }).toEqual({ list: expected(url), url });
 			}
 		});
 
 		it("should list a key in the place of a param like the unsplit RegExps", () => {
 			const table = new Map<HttpMethod, `/${string}`[]>([
-				[
-					"GET",
-					Array.from(
-						{ length: 6000 },
-						(_, i): `/${string}` => `/api/r${i}`,
-					),
-				],
+				["GET", Array.from({ length: 6000 }, (_, i): `/${string}` => `/api/r${i}`)],
 				["POST", ["/api/:tenant/items"]],
 			]);
 			const allow = allowOf([...table]);
@@ -681,23 +572,14 @@ describe("core/compile/allow", () => {
 				"http://localhost/api/r7",
 				"/api/r5999/items",
 			]) {
-				expect({ list: allow.list(url), url }).toEqual({
-					list: expected(url),
-					url,
-				});
+				expect({ list: allow.list(url), url }).toEqual({ list: expected(url), url });
 			}
 		});
 
 		it("should list a table of few routes too long for one RegExp", () => {
 			const long = "segment".repeat(60);
 			const allow = allowOf([
-				[
-					"GET",
-					Array.from(
-						{ length: 1000 },
-						(_, i): `/${string}` => `/${long}/${i}`,
-					),
-				],
+				["GET", Array.from({ length: 1000 }, (_, i): `/${string}` => `/${long}/${i}`)],
 				["POST", [`/${long}/7`]],
 			]);
 
@@ -722,16 +604,7 @@ describe("core/compile/allow", () => {
 					.route("OPTIONS", "/files/...path", () => ok("options")),
 			).compile();
 			const next = random(7);
-			const pieces = [
-				"a",
-				"%2F",
-				"%2f",
-				"%5C",
-				"%5c",
-				"%00",
-				"%41",
-				"b%2Fc",
-			];
+			const pieces = ["a", "%2F", "%2f", "%5C", "%5c", "%00", "%41", "b%2Fc"];
 			const urls = ["/files/a", "/files/a%2Fb", "/files/a/b%5cc"];
 
 			for (let i = 0; i < 60; i++) {
@@ -766,9 +639,7 @@ describe("core/compile/allow", () => {
 					new Request(`http://localhost${url}`, { method: "PATCH" }),
 				);
 				const options = await app.fetch(
-					new Request(`http://localhost${url}`, {
-						method: "OPTIONS",
-					}),
+					new Request(`http://localhost${url}`, { method: "OPTIONS" }),
 				);
 
 				expect({
@@ -777,15 +648,8 @@ describe("core/compile/allow", () => {
 					status: probe.status,
 					url,
 				}).toEqual({
-					allow:
-						dispatched.length === 0
-							? null
-							: [...allow, "OPTIONS"].join(", "),
-					options: UNSAFE_ESCAPE.test(url)
-						? dispatched.length === 0
-							? 404
-							: 204
-						: 200,
+					allow: dispatched.length === 0 ? null : [...allow, "OPTIONS"].join(", "),
+					options: UNSAFE_ESCAPE.test(url) ? (dispatched.length === 0 ? 404 : 204) : 200,
 					status: dispatched.length === 0 ? 404 : 405,
 					url,
 				});
@@ -802,9 +666,7 @@ describe("core/compile/allow", () => {
 					.ws("/socket/...path", {})
 					.route("OPTIONS", "/docs/...path?", () => ok("options"))
 					.route("GET", "/:dir/:name", (context) =>
-						ok(
-							`${context.request.params.dir} ${context.request.params.name}`,
-						),
+						ok(`${context.request.params.dir} ${context.request.params.name}`),
 					),
 			);
 
@@ -820,9 +682,7 @@ describe("core/compile/allow", () => {
 						["PATCH", 405, "GET, HEAD, OPTIONS", ""],
 					] as const) {
 						for (const response of [
-							await server.app.fetch(
-								new Request(server.url(path), { method }),
-							),
+							await server.app.fetch(new Request(server.url(path), { method })),
 							await server.fetch(path, { method }),
 						]) {
 							expect([
@@ -880,9 +740,7 @@ describe("core/compile/allow", () => {
 					.route("GET", "/:dir/:name", () => ok("pair")),
 			);
 			const response = await app.fetch(
-				new Request("http://localhost/docs/a%2Fb", {
-					method: "DELETE",
-				}),
+				new Request("http://localhost/docs/a%2Fb", { method: "DELETE" }),
 			);
 
 			expect(response.status).toBe(405);
@@ -895,9 +753,7 @@ describe("core/compile/allow", () => {
 					.route("GET", "/static/...path", ok("static"))
 					.route("GET", "/:dir/:name", () => ok("pair")),
 			);
-			const response = await server.fetch("/static/a%2Fb", {
-				method: "HEAD",
-			});
+			const response = await server.fetch("/static/a%2Fb", { method: "HEAD" });
 
 			expect(response.status).toBe(200);
 			expect(response.headers.get("date")).toMatch(/ GMT$/u);
@@ -930,9 +786,11 @@ describe("core/compile/allow", () => {
 						);
 						const live = await server.fetch(path, { method });
 
-						expect({ method, path, status: direct.status }).toEqual(
-							{ method, path, status: 404 },
-						);
+						expect({ method, path, status: direct.status }).toEqual({
+							method,
+							path,
+							status: 404,
+						});
 						expect({ method, path, status: live.status }).toEqual({
 							method,
 							path,
@@ -942,9 +800,7 @@ describe("core/compile/allow", () => {
 				}
 
 				const allowed = await server.app.fetch(
-					new Request(server.url(`${prefix}/a/b`), {
-						method: "PATCH",
-					}),
+					new Request(server.url(`${prefix}/a/b`), { method: "PATCH" }),
 				);
 
 				expect(allowed.status).toBe(405);
@@ -968,19 +824,11 @@ describe("core/compile/allow", () => {
 				["/nope", "GET", 404, null, ""],
 				["/nope", "OPTIONS", 404, null, ""],
 				["/native", "DELETE", 405, "GET, HEAD, OPTIONS", "/native"],
-				[
-					"/fallback/1",
-					"PATCH",
-					405,
-					"GET, HEAD, OPTIONS",
-					"/fallback/:id?",
-				],
+				["/fallback/1", "PATCH", 405, "GET, HEAD, OPTIONS", "/fallback/:id?"],
 				["/only", "GET", 405, "POST, OPTIONS", "/only"],
 			] as const) {
 				for (const response of [
-					await server.app.fetch(
-						new Request(server.url(path), { method }),
-					),
+					await server.app.fetch(new Request(server.url(path), { method })),
 					await server.fetch(path, { method }),
 				]) {
 					expect([
@@ -1030,10 +878,7 @@ describe("core/compile/allow", () => {
 					]).toEqual([path, status, "root", true, ""]);
 				}
 
-				expect([memory.status, memory.headers.get("x-tag")]).toEqual([
-					status,
-					"root",
-				]);
+				expect([memory.status, memory.headers.get("x-tag")]).toEqual([status, "root"]);
 			}
 		});
 
@@ -1058,11 +903,11 @@ describe("core/compile/allow", () => {
 				response.headers.get("x-tag"),
 				response.headers.has("date"),
 			]).toEqual([405, "POST, OPTIONS", null, true]);
-			expect([
-				missing.status,
-				missing.headers.has("date"),
-				absent.status,
-			]).toEqual([404, true, 404]);
+			expect([missing.status, missing.headers.has("date"), absent.status]).toEqual([
+				404,
+				true,
+				404,
+			]);
 		});
 
 		it("should run on a 404 only the links every route runs first", async () => {
@@ -1091,25 +936,15 @@ describe("core/compile/allow", () => {
 					.use(
 						new Module()
 							.middleware(tagged("scoped", seen) as never)
-							.use(
-								new Module().route("GET", "/u", () => ok("u")),
-							),
+							.use(new Module().route("GET", "/u", () => ok("u"))),
 					)
 					.route("GET", "/late", () => ok("late")),
 			);
 
 			for (const [path, method, links] of [
 				["/nope", "GET", ["root", "store", "plain", "nested"]],
-				[
-					"/g/a",
-					"DELETE",
-					["root", "store", "plain", "nested", "group"],
-				],
-				[
-					"/u",
-					"DELETE",
-					["root", "store", "plain", "nested", "after", "scoped"],
-				],
+				["/g/a", "DELETE", ["root", "store", "plain", "nested", "group"]],
+				["/u", "DELETE", ["root", "store", "plain", "nested", "after", "scoped"]],
 			] as const) {
 				const response = await app.fetch(
 					new Request(`http://localhost${path}`, { method }),
@@ -1137,9 +972,7 @@ describe("core/compile/allow", () => {
 				new Module()
 					.use(
 						new Module().use(
-							new Module().group((group) =>
-								group.route("GET", "/b", () => ok("b")),
-							),
+							new Module().group((group) => group.route("GET", "/b", () => ok("b"))),
 						),
 					)
 					.middleware(tagged("late", seen) as never)
@@ -1157,14 +990,9 @@ describe("core/compile/allow", () => {
 					.route("GET", "/a", () => ok("a")),
 			]) {
 				const app = new Cudenix(module as AnyModule);
-				const missing = await app.fetch(
-					new Request("http://localhost/nope"),
-				);
+				const missing = await app.fetch(new Request("http://localhost/nope"));
 
-				expect([missing.status, missing.headers.get("x-tag")]).toEqual([
-					404,
-					null,
-				]);
+				expect([missing.status, missing.headers.get("x-tag")]).toEqual([404, null]);
 			}
 
 			expect(seen).toEqual([]);
@@ -1176,22 +1004,14 @@ describe("core/compile/allow", () => {
 			for (const [module, links] of [
 				[
 					new Module()
-						.use(
-							new Module().middleware(
-								tagged("inner", seen) as never,
-							),
-						)
+						.use(new Module().middleware(tagged("inner", seen) as never))
 						.middleware(tagged("after", seen) as never)
 						.route("GET", "/a", () => ok("a")),
 					["inner", "after"],
 				],
 				[
 					new Module()
-						.use(
-							new Module().validator({
-								request: { query: schema() },
-							}),
-						)
+						.use(new Module().validator({ request: { query: schema() } }))
 						.middleware(tagged("after", seen) as never)
 						.route("GET", "/a", () => ok("a")),
 					[],
@@ -1222,22 +1042,14 @@ describe("core/compile/allow", () => {
 			[
 				"a middleware one use deeper",
 				(module: AnyModule): AnyModule =>
-					new Module().use(
-						module.middleware(() =>
-							fail("denied", { status: 401 }),
-						),
-					),
+					new Module().use(module.middleware(() => fail("denied", { status: 401 }))),
 			],
 		] as const)(
 			"should not run on a 404 the links of a used module that declares routes, with %s",
 			async (_, guarded) => {
 				await using server = serveApp(
 					new Module()
-						.use(
-							guarded(new Module()).route("GET", "/a", () =>
-								ok("a"),
-							),
-						)
+						.use(guarded(new Module()).route("GET", "/a", () => ok("a")))
 						.route("GET", "/b", () => ok("b")),
 				);
 
@@ -1248,16 +1060,10 @@ describe("core/compile/allow", () => {
 					["/b", "GET", 200],
 				] as const) {
 					for (const response of [
-						await server.app.fetch(
-							new Request(server.url(path), { method }),
-						),
+						await server.app.fetch(new Request(server.url(path), { method })),
 						await server.fetch(path, { method }),
 					]) {
-						expect([path, method, response.status]).toEqual([
-							path,
-							method,
-							status,
-						]);
+						expect([path, method, response.status]).toEqual([path, method, status]);
 					}
 				}
 			},
@@ -1289,14 +1095,9 @@ describe("core/compile/allow", () => {
 					.group(
 						(module) =>
 							module
-								.store((context) => ({
-									user: context.request.params.id,
-								}))
+								.store((context) => ({ user: context.request.params.id }))
 								.middleware((context, next) => {
-									context.response.headers.set(
-										"x-user",
-										context.store.user,
-									);
+									context.response.headers.set("x-user", context.store.user);
 
 									return next();
 								})
@@ -1324,15 +1125,12 @@ describe("core/compile/allow", () => {
 				new Request("http://localhost/scoped/1", { method: "DELETE" }),
 			);
 
-			expect([
-				user.status,
-				user.headers.get("x-user"),
-				user.headers.get("allow"),
-			]).toEqual([405, "7", "GET, HEAD, OPTIONS"]);
-			expect([declared.status, declared.headers.get("allow")]).toEqual([
+			expect([user.status, user.headers.get("x-user"), user.headers.get("allow")]).toEqual([
 				405,
-				"OPTIONS",
+				"7",
+				"GET, HEAD, OPTIONS",
 			]);
+			expect([declared.status, declared.headers.get("allow")]).toEqual([405, "OPTIONS"]);
 			expect([
 				declaredScope.status,
 				declaredScope.headers.get("x-tag"),
@@ -1367,29 +1165,19 @@ describe("core/compile/allow", () => {
 
 			try {
 				const thrown = await app.fetch(
-					new Request("http://localhost/nope", {
-						headers: { "x-throw": "1" },
-					}),
+					new Request("http://localhost/nope", { headers: { "x-throw": "1" } }),
 				);
-				const missing = await app.fetch(
-					new Request("http://localhost/nope"),
-				);
+				const missing = await app.fetch(new Request("http://localhost/nope"));
 				const notAllowed = await app.fetch(
 					new Request("http://localhost/a", { method: "DELETE" }),
 				);
 
-				expect([thrown.status, await thrown.text()]).toEqual([
-					500,
-					"internal",
-				]);
+				expect([thrown.status, await thrown.text()]).toEqual([500, "internal"]);
 				expect([missing.status, await missing.json()]).toEqual([
 					404,
 					{ error: "not_found" },
 				]);
-				expect([notAllowed.status, await notAllowed.text()]).toEqual([
-					405,
-					"",
-				]);
+				expect([notAllowed.status, await notAllowed.text()]).toEqual([405, ""]);
 				expect(errors).not.toHaveBeenCalled();
 			} finally {
 				errors.mockRestore();
@@ -1455,19 +1243,13 @@ describe("core/compile/allow", () => {
 
 		it("should resolve the misses once for the tables a later listen builds and the served HEAD table", async () => {
 			const app = new Cudenix(
-				new Module()
-					.middleware(tagged("root") as never)
-					.route("GET", "/a", () => ok("a")),
+				new Module().middleware(tagged("root") as never).route("GET", "/a", () => ok("a")),
 			);
-			const memory = await app.fetch(
-				new Request("http://localhost/nope"),
-			);
+			const memory = await app.fetch(new Request("http://localhost/nope"));
 			const state = appState(app);
 
 			await using server = serveApp(
-				new Module()
-					.middleware(tagged("root") as never)
-					.route("GET", "/a", () => ok("a")),
+				new Module().middleware(tagged("root") as never).route("GET", "/a", () => ok("a")),
 			);
 			const explicit = await server.app.fetch(
 				new Request(server.url("/nope"), { method: "HEAD" }),
@@ -1485,9 +1267,7 @@ describe("core/compile/allow", () => {
 			]).toEqual(["root", "root", "root"]);
 			expect(state.serverMethods.GET!.miss).toBe(state.serverMiss);
 			expect(state.miss).toBe(listened);
-			expect(appState(server.app).servedHead()!.miss).toBe(
-				appState(server.app).serverMiss,
-			);
+			expect(appState(server.app).servedHead()!.miss).toBe(appState(server.app).serverMiss);
 		});
 
 		it("should tell a prefixed path from an unprefixed one that it overlaps", async () => {
@@ -1589,16 +1369,10 @@ describe("core/compile/allow", () => {
 					.ws("/live/...path", {}),
 			);
 
-			for (const path of [
-				"/files/%2e%2e/x",
-				"/assets/%2e%2e/x",
-				"/live/%2e%2e/x",
-			] as const) {
+			for (const path of ["/files/%2e%2e/x", "/assets/%2e%2e/x", "/live/%2e%2e/x"] as const) {
 				for (const method of ["GET", "HEAD"]) {
 					for (const response of [
-						await server.app.fetch(
-							new Request(server.url(path), { method }),
-						),
+						await server.app.fetch(new Request(server.url(path), { method })),
 						await server.fetch(path, { method }),
 					]) {
 						expect([
@@ -1642,20 +1416,17 @@ describe("core/compile/allow", () => {
 				["/", "GET", 404, []],
 			] as const) {
 				for (const send of [
-					() =>
-						server.app.fetch(
-							new Request(server.url(path), { method }),
-						),
+					() => server.app.fetch(new Request(server.url(path), { method })),
 					() => server.fetch(path, { method }),
 				]) {
 					const response = await send();
 
-					expect([
+					expect([path, method, response.status, seen.splice(0)]).toEqual([
 						path,
 						method,
-						response.status,
-						seen.splice(0),
-					]).toEqual([path, method, status, [...links]]);
+						status,
+						[...links],
+					]);
 				}
 			}
 		});
@@ -1666,11 +1437,9 @@ describe("core/compile/allow", () => {
 				new Module({ prefix: "/orgs/...org" })
 					.store(({ request }) => {
 						seen.push(
-							(
-								request as unknown as {
-									params: { org: string[] };
-								}
-							).params.org.join("|"),
+							(request as unknown as { params: { org: string[] } }).params.org.join(
+								"|",
+							),
 						);
 
 						return { seen: true };
@@ -1682,15 +1451,9 @@ describe("core/compile/allow", () => {
 				["/orgs/acme/nope", ["acme|nope"]],
 				["/nope", []],
 			] as const) {
-				const response = await app.fetch(
-					new Request(`http://localhost${path}`),
-				);
+				const response = await app.fetch(new Request(`http://localhost${path}`));
 
-				expect([path, response.status, seen.splice(0)]).toEqual([
-					path,
-					404,
-					[...links],
-				]);
+				expect([path, response.status, seen.splice(0)]).toEqual([path, 404, [...links]]);
 			}
 		});
 	});

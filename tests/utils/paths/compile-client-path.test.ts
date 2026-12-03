@@ -2,24 +2,16 @@ import { describe, expect, it } from "bun:test";
 
 import { percentDecode } from "@/utils/encodings/percent-decode";
 import { compileClientPath } from "@/utils/paths/compile-client-path";
-import {
-	compilePathPattern,
-	PARAM_FLAG_REST,
-} from "@/utils/paths/compile-path-pattern";
+import { compilePathPattern, PARAM_FLAG_REST } from "@/utils/paths/compile-path-pattern";
 import { decodeRestParam } from "@/utils/urls/decode-rest-param";
 
 import { random } from "../../helpers/random";
 
 const VALUES = ["a/b?c#d", "% %25 %zz", "a b+c&d=e", "é ñ 中", "𝄞😀", "~!*'()"];
 
-const matchServer = (
-	path: string,
-	built: string,
-): Record<string, unknown> | undefined => {
+const matchServer = (path: string, built: string): Record<string, unknown> | undefined => {
 	const { paramFlags, paramKeys, pattern } = compilePathPattern(path);
-	const match = new RegExp(`^(?:${pattern})$`, "u").exec(
-		new URL(built, "http://x").pathname,
-	);
+	const match = new RegExp(`^(?:${pattern})$`, "u").exec(new URL(built, "http://x").pathname);
 
 	if (match === null) {
 		return undefined;
@@ -32,9 +24,7 @@ const matchServer = (
 
 		if (value !== undefined) {
 			params[paramKeys[i]!] =
-				paramFlags[i] === PARAM_FLAG_REST
-					? decodeRestParam(value)
-					: percentDecode(value);
+				paramFlags[i] === PARAM_FLAG_REST ? decodeRestParam(value) : percentDecode(value);
 		}
 	}
 
@@ -44,11 +34,7 @@ const matchServer = (
 describe("compileClientPath", () => {
 	describe("output", () => {
 		it.each<
-			[
-				path: string,
-				params: Readonly<Record<string, unknown>> | undefined,
-				built: string,
-			]
+			[path: string, params: Readonly<Record<string, unknown>> | undefined, built: string]
 		>([
 			["/", undefined, "/"],
 			["", undefined, "/"],
@@ -81,11 +67,7 @@ describe("compileClientPath", () => {
 			["/:a?", {}, "/"],
 			["/...r?", { r: [] }, "/"],
 			["/:a", { a: "é" }, "/%C3%A9"],
-			[
-				"/:userId/:file_ext",
-				{ file_ext: "b c", userId: "a" },
-				"/a/b%20c",
-			],
+			["/:userId/:file_ext", { file_ext: "b c", userId: "a" }, "/a/b%20c"],
 			["/:a/:b/...c", { a: 1, b: 2, c: ["x", "y"] }, "/1/2/x/y"],
 			["/café/:a", { a: "v1" }, "/caf%C3%A9/v1"],
 			["/a b/c", undefined, "/a%20b/c"],
@@ -146,12 +128,8 @@ describe("compileClientPath", () => {
 			["%2e%2e", "%252e%252e"],
 			[". ", ".%20"],
 		])("should encode %p as %p", (value, encoded) => {
-			expect(compileClientPath("/a/:b")({ b: value })).toBe(
-				`/a/${encoded}`,
-			);
-			expect(compileClientPath("/a/...b")({ b: [value] })).toBe(
-				`/a/${encoded}`,
-			);
+			expect(compileClientPath("/a/:b")({ b: value })).toBe(`/a/${encoded}`);
+			expect(compileClientPath("/a/...b")({ b: [value] })).toBe(`/a/${encoded}`);
 		});
 	});
 
@@ -167,38 +145,27 @@ describe("compileClientPath", () => {
 		it.each(["constructor", "toString", "hasOwnProperty"])(
 			"should use the param %p when it is an own key",
 			(name) => {
-				expect(
-					compileClientPath(`/a/:${name}?`)({ [name]: "v1" }),
-				).toBe("/a/v1");
+				expect(compileClientPath(`/a/:${name}?`)({ [name]: "v1" })).toBe("/a/v1");
 			},
 		);
 
 		it("should use an own __proto__ key", () => {
-			const params = JSON.parse('{"__proto__":"v1"}') as Record<
-				string,
-				unknown
-			>;
+			const params = JSON.parse('{"__proto__":"v1"}') as Record<string, unknown>;
 
 			expect(compileClientPath("/a/:__proto__")(params)).toBe("/a/v1");
 		});
 
 		it("should read a dictionary without a prototype", () => {
-			const params = Object.assign(
-				Object.create(null) as Record<string, unknown>,
-				{ constructor: "v1" },
-			);
+			const params = Object.assign(Object.create(null) as Record<string, unknown>, {
+				constructor: "v1",
+			});
 
 			expect(compileClientPath("/a/:constructor")(params)).toBe("/a/v1");
 		});
 	});
 
 	describe("empty values", () => {
-		it.each<
-			[
-				path: string,
-				params: Readonly<Record<string, unknown>> | undefined,
-			]
-		>([
+		it.each<[path: string, params: Readonly<Record<string, unknown>> | undefined]>([
 			["/a/:b", undefined],
 			["/a/:b", {}],
 			["/a/:b", { b: undefined }],
@@ -220,14 +187,11 @@ describe("compileClientPath", () => {
 			["/a/...b", [null]],
 			["/a/...b", [undefined, "v1"]],
 			["/a/...b?", [""]],
-		])(
-			"should reject an empty segment in the rest of %p: %p",
-			(path, segments) => {
-				expect(() => compileClientPath(path)({ b: segments })).toThrow(
-					new Error('rest param "b" cannot contain an empty segment'),
-				);
-			},
-		);
+		])("should reject an empty segment in the rest of %p: %p", (path, segments) => {
+			expect(() => compileClientPath(path)({ b: segments })).toThrow(
+				new Error('rest param "b" cannot contain an empty segment'),
+			);
+		});
 	});
 
 	describe("grammar parity with the server", () => {
@@ -257,21 +221,13 @@ describe("compileClientPath", () => {
 
 		it("should name the second rest like the server", () => {
 			expect(() => compileClientPath("/...a/...b")).toThrow(
-				new Error(
-					'route path "/...a/...b" has more than one rest param',
-				),
+				new Error('route path "/...a/...b" has more than one rest param'),
 			);
 		});
 	});
 
 	describe("round trip of ambiguous paths", () => {
-		it.each<
-			[
-				path: string,
-				params: Readonly<Record<string, unknown>>,
-				misrouted: string,
-			]
-		>([
+		it.each<[path: string, params: Readonly<Record<string, unknown>>, misrouted: string]>([
 			["/:a?/:b?", { b: "v1" }, "b"],
 			["/x/:a?/:b?", { b: "v1" }, "b"],
 			["/:a?/...r", { r: ["v1", "v2"] }, "r"],
@@ -280,9 +236,7 @@ describe("compileClientPath", () => {
 			["/:a?/:b?/:c?", { b: "v1", c: "v2" }, "c"],
 		])("should reject %p with %p", (path, params, misrouted) => {
 			expect(() => compileClientPath(path)(params)).toThrow(
-				new Error(
-					`path param "${misrouted}" would reach the server as another param`,
-				),
+				new Error(`path param "${misrouted}" would reach the server as another param`),
 			);
 		});
 
@@ -298,9 +252,7 @@ describe("compileClientPath", () => {
 			["/café/:a?/:b?", { a: "é", b: "v1" }],
 			["/lit/a#b?c/:a?/:b?", { a: "v1" }],
 		])("should build %p with %p as the server reads it", (path, params) => {
-			expect(matchServer(path, compileClientPath(path)(params))).toEqual(
-				params,
-			);
+			expect(matchServer(path, compileClientPath(path)(params))).toEqual(params);
 		});
 
 		it("should never build a path the server reads as other params", () => {
@@ -325,16 +277,11 @@ describe("compileClientPath", () => {
 					const rest = next() < 0.3;
 					const optional = next() < 0.5;
 
-					parts.push(
-						`${rest ? "..." : ":"}p${i}${optional ? "?" : ""}`,
-					);
+					parts.push(`${rest ? "..." : ":"}p${i}${optional ? "?" : ""}`);
 
 					if (!optional || next() < 0.5) {
 						params[`p${i}`] = rest
-							? Array.from(
-									{ length: 1 + Math.floor(next() * 3) },
-									() => pick(words),
-								)
+							? Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(words))
 							: pick(words);
 					}
 				}
@@ -370,27 +317,21 @@ describe("compileClientPath", () => {
 	});
 
 	describe("errors", () => {
-		it.each<[value: unknown]>([
-			[["a/b"]],
-			[["ok", String.raw`a\b`]],
-			[["a\u0000"]],
-			["a/b"],
-		])("should reject a rest param holding %p", (value) => {
-			expect(() =>
-				compileClientPath("/f/...path")({ path: value }),
-			).toThrow(
-				String.raw`rest param "path" cannot contain "/", "\" or NUL`,
-			);
-		});
+		it.each<[value: unknown]>([[["a/b"]], [["ok", String.raw`a\b`]], [["a\u0000"]], ["a/b"]])(
+			"should reject a rest param holding %p",
+			(value) => {
+				expect(() => compileClientPath("/f/...path")({ path: value })).toThrow(
+					String.raw`rest param "path" cannot contain "/", "\" or NUL`,
+				);
+			},
+		);
 
 		it.each(["/a/:b", "/a/...b"])(
 			"should throw a URIError on a lone surrogate in %p",
 			(path) => {
-				expect(() =>
-					compileClientPath(path)({
-						b: String.fromCharCode(0xd8_00),
-					}),
-				).toThrow(URIError);
+				expect(() => compileClientPath(path)({ b: String.fromCharCode(0xd8_00) })).toThrow(
+					URIError,
+				);
 			},
 		);
 	});
@@ -399,22 +340,19 @@ describe("compileClientPath", () => {
 		it.each(VALUES)("should round-trip the param %p", (value) => {
 			const path = "/a/:b/c";
 
-			expect(
-				matchServer(path, compileClientPath(path)({ b: value })),
-			).toEqual({ b: value });
+			expect(matchServer(path, compileClientPath(path)({ b: value }))).toEqual({ b: value });
 		});
 
-		it.each<string[]>([
-			[],
-			["v1"],
-			VALUES.filter((value) => !value.includes("/")),
-		])("should round-trip the rest segments %p", (...segments) => {
-			const path = "/a/...b?";
+		it.each<string[]>([[], ["v1"], VALUES.filter((value) => !value.includes("/"))])(
+			"should round-trip the rest segments %p",
+			(...segments) => {
+				const path = "/a/...b?";
 
-			expect(
-				matchServer(path, compileClientPath(path)({ b: segments })),
-			).toEqual(segments.length === 0 ? {} : { b: segments });
-		});
+				expect(matchServer(path, compileClientPath(path)({ b: segments }))).toEqual(
+					segments.length === 0 ? {} : { b: segments },
+				);
+			},
+		);
 
 		it.each<[path: string, params: Record<string, unknown>]>([
 			["/", {}],
@@ -425,9 +363,7 @@ describe("compileClientPath", () => {
 			["/o/:a?/:b?", {}],
 			["/:a/x/...rest", { a: "𝄞", rest: ["é", "a b"] }],
 		])("should match the server pattern of %p with %p", (path, params) => {
-			expect(matchServer(path, compileClientPath(path)(params))).toEqual(
-				params,
-			);
+			expect(matchServer(path, compileClientPath(path)(params))).toEqual(params);
 		});
 	});
 });

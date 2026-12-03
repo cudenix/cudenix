@@ -15,9 +15,7 @@ const okEither = () => ok("x", { status: flag ? 201 : 202 });
 describe("core/reply types", () => {
 	describe("ok", () => {
 		it("should default to 200 and keep the content literal", () => {
-			expectTypeOf(ok({ id: 1 })).toEqualTypeOf<
-				Reply<{ readonly id: 1 }>
-			>();
+			expectTypeOf(ok({ id: 1 })).toEqualTypeOf<Reply<{ readonly id: 1 }>>();
 		});
 
 		it("should default an empty reply to 204", () => {
@@ -26,49 +24,29 @@ describe("core/reply types", () => {
 		});
 
 		it("should type content that may be empty with both default statuses", () => {
-			expectTypeOf(okMaybe).returns.toEqualTypeOf<
-				Reply<null | string, 200 | 204>
-			>();
+			expectTypeOf(okMaybe).returns.toEqualTypeOf<Reply<null | string, 200 | 204>>();
 		});
 
 		it("should keep an explicit success status", () => {
-			expectTypeOf(ok("x", { status: 201 })).toEqualTypeOf<
-				Reply<"x", 201>
-			>();
-			expectTypeOf(ok(null, { status: 303 })).toEqualTypeOf<
-				Reply<null, 303>
-			>();
-			expectTypeOf(ok(null, { status: 304 })).toEqualTypeOf<
-				Reply<null, 304>
-			>();
+			expectTypeOf(ok("x", { status: 201 })).toEqualTypeOf<Reply<"x", 201>>();
+			expectTypeOf(ok(null, { status: 303 })).toEqualTypeOf<Reply<null, 303>>();
+			expectTypeOf(ok(null, { status: 304 })).toEqualTypeOf<Reply<null, 304>>();
 		});
 
 		it("should take the status and success of a Response reply from the Response", () => {
-			expectTypeOf(ok(new Response())).toEqualTypeOf<
-				Reply<Response, number, boolean>
-			>();
+			expectTypeOf(ok(new Response())).toEqualTypeOf<Reply<Response, number, boolean>>();
 			expectTypeOf(ok(() => new Response()).status).toBeNumber();
-			expectTypeOf(
-				ok(async () => new Response()).success,
-			).toEqualTypeOf<boolean>();
+			expectTypeOf(ok(async () => new Response()).success).toEqualTypeOf<boolean>();
 		});
 
 		it("should resolve deferred content to what the factory returns", () => {
-			expectTypeOf(ok(() => ({ id: 1 })).content).toEqualTypeOf<{
-				id: number;
-			}>();
-			expectTypeOf(ok(async () => ({ id: 1 })).content).toEqualTypeOf<{
-				id: number;
-			}>();
+			expectTypeOf(ok(() => ({ id: 1 })).content).toEqualTypeOf<{ id: number }>();
+			expectTypeOf(ok(async () => ({ id: 1 })).content).toEqualTypeOf<{ id: number }>();
 		});
 
 		it("should check the options of deferred content against what it produces", () => {
-			expectTypeOf(
-				ok(() => null, { status: 204 }).status,
-			).toEqualTypeOf<204>();
-			expectTypeOf(
-				ok(async () => undefined, { status: 205 }).status,
-			).toEqualTypeOf<205>();
+			expectTypeOf(ok(() => null, { status: 204 }).status).toEqualTypeOf<204>();
+			expectTypeOf(ok(async () => undefined, { status: 205 }).status).toEqualTypeOf<205>();
 			// @ts-expect-error - a deferred Response keeps the status of the Response
 			ok(() => new Response("x", { status: 418 }), { status: 201 });
 			// @ts-expect-error - deferred content on a 204 reply
@@ -120,9 +98,7 @@ describe("core/reply types", () => {
 					throw new Error("x");
 				}),
 			).toEqualTypeOf<Reply<() => never, 400, false>>();
-			expectTypeOf(
-				fail(JSON.parse("1") as unknown).status,
-			).toEqualTypeOf<400>();
+			expectTypeOf(fail(JSON.parse("1") as unknown).status).toEqualTypeOf<400>();
 		});
 
 		it("should default to 400 and keep the content literal", () => {
@@ -148,22 +124,12 @@ describe("core/reply types", () => {
 
 	describe("conditional status", () => {
 		it("should keep a conditional status narrow in a reply, a route and a store", () => {
-			expectTypeOf(failEither).returns.toEqualTypeOf<
-				Reply<"missing", 404 | 409, false>
-			>();
-			expectTypeOf(okEither).returns.toEqualTypeOf<
-				Reply<"x", 201 | 202>
-			>();
+			expectTypeOf(failEither).returns.toEqualTypeOf<Reply<"missing", 404 | 409, false>>();
+			expectTypeOf(okEither).returns.toEqualTypeOf<Reply<"x", 201 | 202>>();
 
 			const module = new Module()
-				.store(() =>
-					flag
-						? { user: "u" }
-						: fail("denied", { status: flag ? 401 : 403 }),
-				)
-				.route("GET", "/names/:name", () =>
-					fail("missing", { status: flag ? 409 : 404 }),
-				)
+				.store(() => (flag ? { user: "u" } : fail("denied", { status: flag ? 401 : 403 })))
+				.route("GET", "/names/:name", () => fail("missing", { status: flag ? 409 : 404 }))
 				.route("GET", "/user", ({ store }) =>
 					flag
 						? ok(store.user, { status: flag ? 200 : 203 })
@@ -172,11 +138,8 @@ describe("core/reply types", () => {
 
 			type Routes = NonNullable<(typeof module)["~routes"]>;
 
-			expectTypeOf<
-				Routes["names"][":name"]["get"]["response"]
-			>().toEqualTypeOf<
-				| Reply<"denied", 401 | 403, false>
-				| Reply<"missing", 404 | 409, false>
+			expectTypeOf<Routes["names"][":name"]["get"]["response"]>().toEqualTypeOf<
+				Reply<"denied", 401 | 403, false> | Reply<"missing", 404 | 409, false>
 			>();
 			expectTypeOf<Routes["user"]["get"]["response"]>().toEqualTypeOf<
 				| Reply<"denied", 401 | 403, false>
@@ -188,9 +151,7 @@ describe("core/reply types", () => {
 
 	describe("Reply", () => {
 		it("should not be constructible, so success always follows status", () => {
-			expectTypeOf<typeof Reply>().not.toExtend<
-				new (...args: never[]) => unknown
-			>();
+			expectTypeOf<typeof Reply>().not.toExtend<new (...args: never[]) => unknown>();
 			// @ts-expect-error - new Reply(...) does not compile; replies come from ok() and fail()
 			expectTypeOf<InstanceType<typeof Reply>>();
 		});
@@ -199,9 +160,7 @@ describe("core/reply types", () => {
 			const value: unknown = ok("x");
 
 			if (value instanceof Reply) {
-				expectTypeOf(value).toEqualTypeOf<
-					Reply<unknown, number, boolean>
-				>();
+				expectTypeOf(value).toEqualTypeOf<Reply<unknown, number, boolean>>();
 			}
 
 			expect(value).toBeInstanceOf(Reply);
@@ -216,9 +175,7 @@ describe("core/reply types", () => {
 				expectTypeOf(staged).toEqualTypeOf<ReadableStream>();
 			}
 
-			expectTypeOf(Reply.prototype).toEqualTypeOf<
-				Reply<unknown, number, boolean>
-			>();
+			expectTypeOf(Reply.prototype).toEqualTypeOf<Reply<unknown, number, boolean>>();
 		});
 
 		it("should keep every field read-only", () => {
@@ -342,9 +299,7 @@ describe("core/reply types", () => {
 			expectTypeOf(ok(new Uint8Array(1)).status).toEqualTypeOf<200>();
 			expectTypeOf(ok({ id: String(1n) }).status).toEqualTypeOf<200>();
 			expectTypeOf(ok(new BigInt64Array(2)).status).toEqualTypeOf<200>();
-			expectTypeOf(
-				ok({ n: 1n, toJSON: (): string => "1" }).status,
-			).toEqualTypeOf<200>();
+			expectTypeOf(ok({ n: 1n, toJSON: (): string => "1" }).status).toEqualTypeOf<200>();
 		});
 
 		it("should accept any nested in the content, as rows from Bun.sql or JSON.parse", () => {

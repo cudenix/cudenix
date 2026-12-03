@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-	encodePathLiteral,
-	needsPathEncoding,
-} from "@/utils/paths/encode-path-literal";
+import { encodePathLiteral, needsPathEncoding } from "@/utils/paths/encode-path-literal";
 
 describe("utils/paths/encode-path-literal", () => {
 	it.each([
@@ -29,10 +26,7 @@ describe("utils/paths/encode-path-literal", () => {
 		for (let charCode = 0; charCode <= 0xff_ff; charCode++) {
 			const character = String.fromCharCode(charCode);
 
-			if (
-				needsPathEncoding(character) !==
-				(encodePathLiteral(character) !== character)
-			) {
+			if (needsPathEncoding(character) !== (encodePathLiteral(character) !== character)) {
 				mismatches.push(charCode);
 			}
 		}

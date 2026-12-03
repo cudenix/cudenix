@@ -105,9 +105,7 @@ const MEMORY_STATUS: Readonly<Partial<Record<Kind, number>>> = {
 	"memory plain": 200,
 };
 
-const TEXT = Array.from({ length: BATCH }, (_, id) =>
-	JSON.stringify({ id, text: "hello" }),
-);
+const TEXT = Array.from({ length: BATCH }, (_, id) => JSON.stringify({ id, text: "hello" }));
 
 const BYTES = Array.from({ length: BATCH }, (_, id) =>
 	Uint8Array.from({ length: 1024 }, (_value, i) => (id + i) & 255),
@@ -127,8 +125,7 @@ const MESSAGE: StandardSchemaV1<unknown, Message> = {
 	"~standard": { validate: validateMessage, vendor: "bench", version: 1 },
 };
 
-const indices = (length: number): readonly number[] =>
-	Array.from({ length }, (_, i) => i);
+const indices = (length: number): readonly number[] => Array.from({ length }, (_, i) => i);
 
 const requests = (
 	pathname: string,
@@ -139,9 +136,7 @@ const requests = (
 		() => new Request(`http://localhost${pathname}`, { headers }),
 	);
 
-const MEMORY_REQUESTS_BY_KIND: Readonly<
-	Partial<Record<Kind, () => readonly Request[]>>
-> = {
+const MEMORY_REQUESTS_BY_KIND: Readonly<Partial<Record<Kind, () => readonly Request[]>>> = {
 	"memory fallback": () => requests(BOTH),
 	"memory handshake": () =>
 		requests(SOCKET_PATH, {
@@ -155,12 +150,7 @@ const MEMORY_REQUESTS_BY_KIND: Readonly<
 
 const freshRequests: Partial<Record<Kind, readonly Request[]>> = {};
 
-const defineScenario = (
-	name: string,
-	kind: Kind,
-	mode: string,
-	length: number,
-): Scenario => {
+const defineScenario = (name: string, kind: Kind, mode: string, length: number): Scenario => {
 	const inputs = indices(length);
 
 	if (mode !== "memory") {
@@ -184,27 +174,12 @@ const SCENARIOS: readonly Scenario[] = [
 	defineScenario("bytes", "bytes", "echo", 1),
 	defineScenario("validated", "validated", "echo", 1),
 	defineScenario("fan-out 16", "fan-out", "pubsub", 1),
-	defineScenario(
-		"upgrade through chain",
-		"handshake",
-		"handshake",
-		HANDSHAKES,
-	),
+	defineScenario("upgrade through chain", "handshake", "handshake", HANDSHAKES),
 	defineScenario("GET served", "served", "http", REQUESTS),
 	defineScenario("GET native", "native", "http", REQUESTS),
 	defineScenario("plain GET", "memory plain", "memory", MEMORY_REQUESTS),
-	defineScenario(
-		"fallback GET at a ws path",
-		"memory fallback",
-		"memory",
-		MEMORY_REQUESTS,
-	),
-	defineScenario(
-		"handshake in memory",
-		"memory handshake",
-		"memory",
-		MEMORY_REQUESTS,
-	),
+	defineScenario("fallback GET at a ws path", "memory fallback", "memory", MEMORY_REQUESTS),
+	defineScenario("handshake in memory", "memory handshake", "memory", MEMORY_REQUESTS),
 ];
 
 const clients: WebSocket[] = [];
@@ -252,10 +227,7 @@ const lazy = (open: () => Promise<Target>): Target => {
 	return (input) => (ready === undefined ? start(input) : ready(input));
 };
 
-const createEcho = async (
-	url: string,
-	payloads: readonly Payload[],
-): Promise<Target> => {
+const createEcho = async (url: string, payloads: readonly Payload[]): Promise<Target> => {
 	const client = await connect(url);
 	const received: unknown[] = Array.from({ length: payloads.length });
 
@@ -311,11 +283,7 @@ const createEcho = async (
 	};
 };
 
-const listenAsSubscriber = (
-	subscriber: WebSocket,
-	index: number,
-	state: FanOut,
-): void => {
+const listenAsSubscriber = (subscriber: WebSocket, index: number, state: FanOut): void => {
 	const list = state.received[index]!;
 
 	subscriber.addEventListener("message", (event: MessageEvent) => {
@@ -342,9 +310,7 @@ const createFanOut = async (url: string): Promise<Target> => {
 		abort: undefined,
 		counts: subscribers.map(() => 0),
 		finish: undefined,
-		received: subscribers.map(() =>
-			Array.from<unknown>({ length: PUBLICATIONS }),
-		),
+		received: subscribers.map(() => Array.from<unknown>({ length: PUBLICATIONS })),
 		total: 0,
 	};
 
@@ -353,8 +319,7 @@ const createFanOut = async (url: string): Promise<Target> => {
 	}
 
 	return () => {
-		const { promise, reject, resolve } =
-			Promise.withResolvers<unknown[][]>();
+		const { promise, reject, resolve } = Promise.withResolvers<unknown[][]>();
 
 		state.total = 0;
 		state.counts.fill(0);
@@ -415,26 +380,15 @@ const clientTarget = (server: Bun.Server<unknown>, kind: Kind): Target => {
 		return createHandshake(server);
 	}
 
-	return createGet(
-		server,
-		kind === "served" ? `/users/${ID}` : `/items/${ID}`,
-	);
+	return createGet(server, kind === "served" ? `/users/${ID}` : `/items/${ID}`);
 };
 
 const httpModule = ({ Module, ok }: Api) =>
 	new Module()
-		.route("GET", SERVED, (context) =>
-			ok({ id: context.request.params.id }),
-		)
-		.route("GET", NATIVE, (context) =>
-			ok({ id: context.request.params.id }),
-		);
+		.route("GET", SERVED, (context) => ok({ id: context.request.params.id }))
+		.route("GET", NATIVE, (context) => ok({ id: context.request.params.id }));
 
-const memoryModule = (
-	{ Module, ok }: Api,
-	kind: Kind,
-	hasSocket: boolean,
-): AnyModule => {
+const memoryModule = ({ Module, ok }: Api, kind: Kind, hasSocket: boolean): AnyModule => {
 	const module = hasSocket
 		? new Module().ws(kind === "memory fallback" ? BOTH : SOCKET_PATH, {})
 		: new Module();
@@ -445,9 +399,7 @@ const memoryModule = (
 };
 
 const memoryTarget = (module: AnyModule, kind: Kind, api: Api): Target => {
-	const fetch = new api.Cudenix(module).compile().fetch as (
-		request: Request,
-	) => unknown;
+	const fetch = new api.Cudenix(module).compile().fetch as (request: Request) => unknown;
 	return (input) => fetch(freshRequests[kind]![input]!);
 };
 
@@ -544,9 +496,7 @@ const serveRaw = <Data>(
 	track(
 		Bun.serve<Data>({
 			fetch: (request, server) =>
-				(server as Bun.Server<unknown>).upgrade(request, {
-					data: upgrade(),
-				})
+				(server as Bun.Server<unknown>).upgrade(request, { data: upgrade() })
 					? undefined
 					: new Response(undefined, BAD_REQUEST),
 			...listenAddress(),
@@ -560,9 +510,7 @@ const rawTarget = (kind: Kind): Target | undefined => {
 			serveRaw(ignore, {
 				message: (socket, message) => {
 					socket.send(
-						typeof message === "string"
-							? JSON.stringify(JSON.parse(message))
-							: message,
+						typeof message === "string" ? JSON.stringify(JSON.parse(message)) : message,
 					);
 				},
 			}),
@@ -574,9 +522,7 @@ const rawTarget = (kind: Kind): Target | undefined => {
 		return clientTarget(
 			serveRaw(ignore, {
 				message: (socket, message) => {
-					const incoming = validateMessage(
-						JSON.parse(message as string),
-					);
+					const incoming = validateMessage(JSON.parse(message as string));
 
 					if (incoming.issues !== undefined) {
 						socket.close(INVALID_MESSAGE_CODE, "invalid message");
@@ -601,10 +547,7 @@ const rawTarget = (kind: Kind): Target | undefined => {
 		return clientTarget(
 			serveRaw(ignore, {
 				message: (socket, message) => {
-					socket.publish(
-						TOPIC,
-						JSON.stringify(JSON.parse(message as string)),
-					);
+					socket.publish(TOPIC, JSON.stringify(JSON.parse(message as string)));
 				},
 				open: (socket) => {
 					socket.subscribe(TOPIC);
@@ -641,10 +584,7 @@ const loadPlain = async (root: string, copy: string): Promise<Subject> => ({
 	targets: new Map(),
 });
 
-const variant = (
-	name: string,
-	replacements: readonly Replacement[],
-): BenchVariant<Subject> => ({
+const variant = (name: string, replacements: readonly Replacement[]): BenchVariant<Subject> => ({
 	decided: true,
 	load: loadSubject,
 	name,
@@ -691,19 +631,13 @@ const BINARY_PASSTHROUGH = [
 
 const VARIANTS: BenchVariant<Subject>[] = [
 	{ load: loadSubject, name: "current" },
-	{
-		load: (): Subject => ({ kind: "raw", targets: new Map() }),
-		name: "bun raw",
-	},
+	{ load: (): Subject => ({ kind: "raw", targets: new Map() }), name: "bun raw" },
 	{ load: loadPlain, name: "no websocket" },
 	variant("definition hop", DEFINITION_HOP),
 	variant("binary passthrough", BINARY_PASSTHROUGH),
 ];
 
-const handshakeStatus = async (
-	server: Bun.Server<unknown>,
-	pathname: string,
-): Promise<number> => {
+const handshakeStatus = async (server: Bun.Server<unknown>, pathname: string): Promise<number> => {
 	const { promise, reject, resolve } = Promise.withResolvers<number>();
 
 	await connectRaw(server, {
@@ -758,9 +692,7 @@ if (base !== undefined && !existsSync(path.resolve(base, SOCKET))) {
 				}
 
 				if (kind === "fan-out") {
-					return (output as unknown[][]).every((list) =>
-						Bun.deepEquals(list, PUBLISHED),
-					)
+					return (output as unknown[][]).every((list) => Bun.deepEquals(list, PUBLISHED))
 						? undefined
 						: "a subscriber missed a publication";
 				}
@@ -782,17 +714,12 @@ if (base !== undefined && !existsSync(path.resolve(base, SOCKET))) {
 						status: number;
 					};
 
-					return status === 101 &&
-						code === NORMAL_CLOSURE &&
-						reason === USER
+					return status === 101 && code === NORMAL_CLOSURE && reason === USER
 						? undefined
 						: `handshake answered ${status}, closed ${code} ${reason}`;
 				}
 
-				const { body, status } = output as {
-					body: string;
-					status: number;
-				};
+				const { body, status } = output as { body: string; status: number };
 
 				return status === 200 && body.includes(`"${ID}"`)
 					? undefined
@@ -805,9 +732,7 @@ if (base !== undefined && !existsSync(path.resolve(base, SOCKET))) {
 				const { kind } = target as Scenario;
 
 				if (kind === "bytes") {
-					return (output as ArrayBuffer[]).map(
-						(data) => new Uint8Array(data),
-					);
+					return (output as ArrayBuffer[]).map((data) => new Uint8Array(data));
 				}
 
 				if (kind === "text" || kind === "validated") {
@@ -827,20 +752,13 @@ if (base !== undefined && !existsSync(path.resolve(base, SOCKET))) {
 				if (isMemory(kind)) {
 					const response = output as Response;
 
-					return {
-						body: await response.text(),
-						status: response.status,
-					};
+					return { body: await response.text(), status: response.status };
 				}
 
 				if (kind === "handshake") {
 					const { code, reason, server } = output as Closed;
 
-					return {
-						code,
-						reason,
-						status: await handshakeStatus(server, HANDSHAKE),
-					};
+					return { code, reason, status: await handshakeStatus(server, HANDSHAKE) };
 				}
 
 				return output;
@@ -874,9 +792,7 @@ if (base !== undefined && !existsSync(path.resolve(base, SOCKET))) {
 			time: isHandshake ? 0 : TIME,
 			title: "cudenix sockets",
 			variants: VARIANTS,
-			warmupIterations: isHandshake
-				? HANDSHAKE_WARMUP_ITERATIONS
-				: undefined,
+			warmupIterations: isHandshake ? HANDSHAKE_WARMUP_ITERATIONS : undefined,
 			warmupTime: isHandshake ? 0 : WARMUP,
 		});
 	} finally {

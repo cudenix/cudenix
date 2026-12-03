@@ -3,8 +3,7 @@ const COMMA = 44;
 const QUOTE = 34;
 const WEAK_PREFIX = "W/";
 
-const isWhitespace = (charCode: number): boolean =>
-	charCode === 32 || charCode === 9;
+const isWhitespace = (charCode: number): boolean => charCode === 32 || charCode === 9;
 
 const skipLeading = (value: string, start: number, end: number): number => {
 	while (start < end && isWhitespace(value.charCodeAt(start))) {
@@ -85,11 +84,7 @@ export const matchesEntityTag = (
 	isWeak: boolean,
 ): boolean => {
 	// a client sends back the tag it got; a comma or a leading space would make it parse otherwise
-	if (
-		field === etag &&
-		!isWhitespace(etag.charCodeAt(0)) &&
-		!etag.includes(",")
-	) {
+	if (field === etag && !isWhitespace(etag.charCodeAt(0)) && !etag.includes(",")) {
 		return isWeak || !etag.startsWith(WEAK_PREFIX);
 	}
 
@@ -107,11 +102,7 @@ export const matchesEntityTag = (
 		return false;
 	}
 
-	const opaque = opaqueOf(
-		etag,
-		isWeakTag ? WEAK_PREFIX.length : 0,
-		etag.length,
-	);
+	const opaque = opaqueOf(etag, isWeakTag ? WEAK_PREFIX.length : 0, etag.length);
 
 	let start = 0;
 	let isQuoted = false;

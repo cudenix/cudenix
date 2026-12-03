@@ -4,9 +4,7 @@ import { percentDecode } from "@/utils/encodings/percent-decode";
 
 const CJK = "%E6%97%A5%E6%9C%AC%E8%AA%9E";
 
-const countNativeCalls = (
-	value: string,
-): { calls: number; decoded: string } => {
+const countNativeCalls = (value: string): { calls: number; decoded: string } => {
 	const spy = spyOn(globalThis, "decodeURIComponent");
 
 	try {
@@ -56,12 +54,9 @@ describe("percentDecode", () => {
 			["%ED%A0%80", "�"],
 			["%ED%BF%BF", "�"],
 			["%F4%90%80%80", "�"],
-		] as const)(
-			"should replace the invalid UTF-8 %j with %j",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
-			},
-		);
+		] as const)("should replace the invalid UTF-8 %j with %j", (encoded, expected) => {
+			expect(percentDecode(encoded)).toBe(expected);
+		});
 
 		it.each([
 			["%C2", "�"],
@@ -76,12 +71,9 @@ describe("percentDecode", () => {
 			["%C3%AĀ", "���"],
 			["%C3%éa", "��a"],
 			["%E2%82%€", "���"],
-		] as const)(
-			"should replace the truncated sequence %j with %j",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
-			},
-		);
+		] as const)("should replace the truncated sequence %j with %j", (encoded, expected) => {
+			expect(percentDecode(encoded)).toBe(expected);
+		});
 
 		it.each([
 			["%", "�"],
@@ -90,12 +82,9 @@ describe("percentDecode", () => {
 			["%G1", "�"],
 			["%1G", "�"],
 			["%%20", "�0"],
-		] as const)(
-			"should replace the broken escape %j with %j",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
-			},
-		);
+		] as const)("should replace the broken escape %j with %j", (encoded, expected) => {
+			expect(percentDecode(encoded)).toBe(expected);
+		});
 
 		it.each([
 			["%éa", "�a"],
@@ -164,21 +153,9 @@ describe("percentDecode", () => {
 	describe("native decoder path", () => {
 		it.each([
 			["a dense non-ASCII run", CJK, "日本語"],
-			[
-				"a dense run behind a literal prefix",
-				`user/${CJK}`,
-				"user/日本語",
-			],
-			[
-				"18 characters opening on a three byte sequence",
-				"%E6%97%A5abc%C3%A9",
-				"日abcé",
-			],
-			[
-				"18 characters opening on a two byte sequence",
-				"%D0%B0%D0%B1%D0%B2",
-				"абв",
-			],
+			["a dense run behind a literal prefix", `user/${CJK}`, "user/日本語"],
+			["18 characters opening on a three byte sequence", "%E6%97%A5abc%C3%A9", "日abcé"],
+			["18 characters opening on a two byte sequence", "%D0%B0%D0%B1%D0%B2", "абв"],
 			[
 				"28 characters opening on a two byte sequence",
 				`${"%C3%A9".repeat(4)}abcd`,
@@ -194,16 +171,8 @@ describe("percentDecode", () => {
 				"Fran%C3%A7ois%20M%C3%BCller",
 				"François Müller",
 			],
-			[
-				"ASCII escapes between short words",
-				"%2Fapi%2Fv1%2Fusers%2F42",
-				"/api/v1/users/42",
-			],
-			[
-				"32 characters opening on six ASCII escapes",
-				"%20a".repeat(8),
-				" a".repeat(8),
-			],
+			["ASCII escapes between short words", "%2Fapi%2Fv1%2Fusers%2F42", "/api/v1/users/42"],
+			["32 characters opening on six ASCII escapes", "%20a".repeat(8), " a".repeat(8)],
 			[
 				"a dense opening behind a 15 character prefix",
 				`${"p".repeat(15)}${"%20a".repeat(12)}`,
@@ -224,16 +193,8 @@ describe("percentDecode", () => {
 		});
 
 		it.each([
-			[
-				"17 characters opening on a three byte sequence",
-				"%E6%97%A5ab%C3%A9",
-				"日abé",
-			],
-			[
-				"27 characters opening on a two byte sequence",
-				`${"%C3%A9".repeat(4)}abc`,
-				"ééééabc",
-			],
+			["17 characters opening on a three byte sequence", "%E6%97%A5ab%C3%A9", "日abé"],
+			["27 characters opening on a two byte sequence", `${"%C3%A9".repeat(4)}abc`, "ééééabc"],
 			["a run opening on an ASCII escape", `%7E${CJK}`, "~日本語"],
 			[
 				"a dense opening with a last escape 8 characters before the end",
@@ -281,17 +242,9 @@ describe("percentDecode", () => {
 				`v/${"segment-".repeat(10)}`,
 			],
 			["two byte sequences around a literal", "%C3%A9t%C3%A9", "été"],
-			[
-				"short words around two escapes",
-				"hello%20big%20world",
-				"hello big world",
-			],
+			["short words around two escapes", "hello%20big%20world", "hello big world"],
 			["a list of single characters", "1%2C2%2C3%2C4%2C5", "1,2,3,4,5"],
-			[
-				"a two byte sequence followed by an escape",
-				"S%C3%A3o%20Paulo",
-				"São Paulo",
-			],
+			["a two byte sequence followed by an escape", "S%C3%A3o%20Paulo", "São Paulo"],
 			["a single escape", "hello%20world", "hello world"],
 			["a lone two byte sequence", "caf%C3%A9", "café"],
 			[
@@ -304,18 +257,12 @@ describe("percentDecode", () => {
 				"2026-11-20T10%3A30%3A00Z",
 				"2026-11-20T10:30:00Z",
 			],
-		] as const)(
-			"should keep %s on the tolerant decoder",
-			(_, value, decoded) => {
-				expect(countNativeCalls(value)).toEqual({ calls: 0, decoded });
-			},
-		);
+		] as const)("should keep %s on the tolerant decoder", (_, value, decoded) => {
+			expect(countNativeCalls(value)).toEqual({ calls: 0, decoded });
+		});
 
 		it("should fall back to the tolerant decoder when the native one throws", () => {
-			expect(countNativeCalls(`%80${CJK}`)).toEqual({
-				calls: 1,
-				decoded: "�日本語",
-			});
+			expect(countNativeCalls(`%80${CJK}`)).toEqual({ calls: 1, decoded: "�日本語" });
 		});
 	});
 });

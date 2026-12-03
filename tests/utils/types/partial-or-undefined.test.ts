@@ -16,15 +16,11 @@ describe("PartialOrUndefined", () => {
 		expectTypeOf<{ port: undefined; reusePort: undefined }>().toExtend<
 			PartialOrUndefined<Options>
 		>();
-		expectTypeOf<NonNullable<unknown>>().toExtend<
-			PartialOrUndefined<Options>
-		>();
+		expectTypeOf<NonNullable<unknown>>().toExtend<PartialOrUndefined<Options>>();
 	});
 
 	it("should map each member of a union", () => {
-		expectTypeOf<
-			PartialOrUndefined<{ port: number } | { unix: string }>
-		>().toEqualTypeOf<
+		expectTypeOf<PartialOrUndefined<{ port: number } | { unix: string }>>().toEqualTypeOf<
 			{ port?: number | undefined } | { unix?: string | undefined }
 		>();
 	});

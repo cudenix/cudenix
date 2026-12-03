@@ -8,22 +8,20 @@ describe("normalizeIssues", () => {
 		expect(normalizeIssues([{ message: "required" }])).toEqual([
 			{ message: "required", path: [] },
 		]);
-		expect(
-			normalizeIssues([{ message: "required", path: undefined }]),
-		).toEqual([{ message: "required", path: [] }]);
+		expect(normalizeIssues([{ message: "required", path: undefined }])).toEqual([
+			{ message: "required", path: [] },
+		]);
 	});
 
 	it("should keep string and number keys as they are", () => {
-		expect(
-			normalizeIssues([{ message: "bad", path: ["items", 0, "name"] }]),
-		).toStrictEqual([{ message: "bad", path: ["items", 0, "name"] }]);
+		expect(normalizeIssues([{ message: "bad", path: ["items", 0, "name"] }])).toStrictEqual([
+			{ message: "bad", path: ["items", 0, "name"] },
+		]);
 	});
 
 	it("should flatten path segments to their key", () => {
 		expect(
-			normalizeIssues([
-				{ message: "bad", path: [{ key: "items" }, { key: 1 }, "id"] },
-			]),
+			normalizeIssues([{ message: "bad", path: [{ key: "items" }, { key: 1 }, "id"] }]),
 		).toEqual([{ message: "bad", path: ["items", 1, "id"] }]);
 	});
 
@@ -31,15 +29,8 @@ describe("normalizeIssues", () => {
 		const loose = Symbol("loose");
 
 		expect(
-			normalizeIssues([
-				{ message: "bad", path: [loose, { key: Symbol.iterator }] },
-			]),
-		).toEqual([
-			{
-				message: "bad",
-				path: ["Symbol(loose)", "Symbol(Symbol.iterator)"],
-			},
-		]);
+			normalizeIssues([{ message: "bad", path: [loose, { key: Symbol.iterator }] }]),
+		).toEqual([{ message: "bad", path: ["Symbol(loose)", "Symbol(Symbol.iterator)"] }]);
 	});
 
 	it("should copy only message and path", () => {
@@ -48,23 +39,14 @@ describe("normalizeIssues", () => {
 			expected: 10n,
 			input,
 			message: "too short",
-			path: [
-				{
-					input,
-					key: "password",
-					type: "object",
-				} as StandardSchemaV1.PathSegment,
-			],
+			path: [{ input, key: "password", type: "object" } as StandardSchemaV1.PathSegment],
 			requirement: /^.{8,}$/u,
 		} as StandardSchemaV1.Issue;
 
 		const [normalized] = normalizeIssues([issue]);
 
 		expect(Object.keys(normalized!)).toEqual(["message", "path"]);
-		expect(normalized).toEqual({
-			message: "too short",
-			path: ["password"],
-		});
+		expect(normalized).toEqual({ message: "too short", path: ["password"] });
 		expect(JSON.stringify(normalized)).not.toContain("secret");
 	});
 
@@ -94,16 +76,11 @@ describe("normalizeIssues", () => {
 		})) as StandardSchemaV1.Issue[];
 
 		expect(JSON.stringify(input).length).toBeGreaterThan(12_000);
-		expect(JSON.stringify(normalizeIssues(issues)).length).toBeLessThan(
-			2_000_000,
-		);
+		expect(JSON.stringify(normalizeIssues(issues)).length).toBeLessThan(2_000_000);
 	});
 
 	it("should keep at most 64 issues", () => {
-		const issues = Array.from({ length: 65 }, (_, i) => ({
-			message: `m${i}`,
-			path: [i],
-		}));
+		const issues = Array.from({ length: 65 }, (_, i) => ({ message: `m${i}`, path: [i] }));
 		const normalized = normalizeIssues(issues);
 
 		expect(normalized).toHaveLength(64);
@@ -125,18 +102,12 @@ describe("normalizeIssues", () => {
 	});
 
 	it("should stop at exactly 64 KiB of messages and string keys", () => {
-		expect(
-			normalizeIssues([
-				{ message: "m".repeat(65_535) },
-				{ message: "n" },
-			]),
-		).toHaveLength(2);
-		expect(
-			normalizeIssues([
-				{ message: "m".repeat(65_536) },
-				{ message: "n" },
-			]),
-		).toHaveLength(1);
+		expect(normalizeIssues([{ message: "m".repeat(65_535) }, { message: "n" }])).toHaveLength(
+			2,
+		);
+		expect(normalizeIssues([{ message: "m".repeat(65_536) }, { message: "n" }])).toHaveLength(
+			1,
+		);
 	});
 
 	it("should keep the first issue however long it is", () => {

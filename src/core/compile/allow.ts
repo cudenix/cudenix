@@ -1,11 +1,7 @@
 import { compose, type Run } from "@/core/chain";
 import type { AppState, CompiledRoute } from "@/core/compile/compile";
 import type { EndpointChain } from "@/core/compile/flatten";
-import {
-	createPrefixRuns,
-	optionsRoute,
-	prefixLength,
-} from "@/core/compile/options";
+import { createPrefixRuns, optionsRoute, prefixLength } from "@/core/compile/options";
 import {
 	createAnchoredRegExp,
 	type Endpoint,
@@ -22,10 +18,7 @@ import type { ModuleState } from "@/core/module";
 import { fail } from "@/core/reply";
 import { NOT_FOUND } from "@/core/response";
 import { stampDate } from "@/utils/headers/stamp-date";
-import {
-	compilePathPattern,
-	PARAM_FLAG_REST,
-} from "@/utils/paths/compile-path-pattern";
+import { compilePathPattern, PARAM_FLAG_REST } from "@/utils/paths/compile-path-pattern";
 import { joinPath } from "@/utils/paths/join-path";
 import { isKeyableSegment } from "@/utils/paths/segment-kind";
 import type { HttpMethod } from "@/utils/types/http-method";
@@ -80,9 +73,7 @@ const createMethodRegExps = (
 	const regexps: RegExp[] = [];
 
 	for (let i = 0; i < names.length; i++) {
-		regexps.push(
-			createAnchoredRegExp(bareByMethod.get(names[i]!)!.join("|")),
-		);
+		regexps.push(createAnchoredRegExp(bareByMethod.get(names[i]!)!.join("|")));
 	}
 
 	return regexps;
@@ -117,8 +108,7 @@ const createList = (
 		return undefined;
 	}
 
-	const any =
-		every.size === 0 ? undefined : createAnchoredRegExp(alternatives);
+	const any = every.size === 0 ? undefined : createAnchoredRegExp(alternatives);
 
 	let regexps: RegExp[] | undefined;
 
@@ -169,9 +159,7 @@ const partitionList = (
 		const paths = pathsByMethod.get(methods[i]!)!;
 
 		for (let j = 0; j < paths.length; j++) {
-			segmented.push(
-				paths[j]!.split("/").filter((segment) => segment !== ""),
-			);
+			segmented.push(paths[j]!.split("/").filter((segment) => segment !== ""));
 		}
 	}
 
@@ -218,10 +206,7 @@ const partitionList = (
 		lists.set(key, createList(methods, group, true)!);
 	}
 
-	const fallback =
-		everywhere.size === 0
-			? undefined
-			: createList(methods, everywhere, true);
+	const fallback = everywhere.size === 0 ? undefined : createList(methods, everywhere, true);
 
 	return (url) => {
 		const list = lists.get(keyOf(url, pathStart(url), depth)) ?? fallback;
@@ -236,8 +221,7 @@ export const createAllow = (
 ): Allow => {
 	const methods = [...bareByMethod.keys()].toSorted();
 	const list =
-		createList(methods, bareByMethod) ??
-		partitionList(methods, bareByMethod, pathsByMethod);
+		createList(methods, bareByMethod) ?? partitionList(methods, bareByMethod, pathsByMethod);
 
 	return {
 		list,
@@ -250,9 +234,7 @@ export const createAllow = (
 			const allow = list(request.url);
 
 			if (request.method === "HEAD") {
-				return stampDate(
-					allow === "" ? NOT_FOUND.clone() : answer(request, allow),
-				);
+				return stampDate(allow === "" ? NOT_FOUND.clone() : answer(request, allow));
 			}
 
 			return allow === "" ? NOT_FOUND : answer(request, allow);
@@ -274,11 +256,7 @@ const notFoundShared: NotFound = (request, _server, served) => {
 	return request.method === "HEAD" ? stampDate(NOT_FOUND.clone()) : NOT_FOUND;
 };
 
-const answerMiss = (
-	request: Request,
-	allow: string,
-	served: boolean,
-): Response =>
+const answerMiss = (request: Request, allow: string, served: boolean): Response =>
 	served && request.method === "HEAD"
 		? stampDate(answer(request, allow))
 		: answer(request, allow);
@@ -360,8 +338,7 @@ const resolveMisses = (
 	const source = [`(?:${[...prefixed].join("|")})()`, ...others].join("|");
 	// one RegExp tells a path no route declares from one whose 405 may run a prefix, unless a partitioned allow list needs its own
 	const marker =
-		prefixed.size === 0 ||
-		isPartitioned(prefixed.size + others.size, source.length)
+		prefixed.size === 0 || isPartitioned(prefixed.size + others.size, source.length)
 			? undefined
 			: createAnchoredRegExp(source);
 	const table = prefixed.size === 0 ? undefined : options;
@@ -370,13 +347,8 @@ const resolveMisses = (
 	let scope: RegExp | undefined;
 
 	// the root links run on a 404 under a param prefix with its params, and on none outside it
-	if (
-		prefix.length > 0 &&
-		(root.prefix.includes("/:") || root.prefix.includes("/..."))
-	) {
-		const { paramFlags, paramKeys, pattern } = compilePathPattern(
-			joinPath(root.prefix, "/"),
-		);
+	if (prefix.length > 0 && (root.prefix.includes("/:") || root.prefix.includes("/..."))) {
+		const { paramFlags, paramKeys, pattern } = compilePathPattern(joinPath(root.prefix, "/"));
 
 		scope = createAnchoredRegExp(`${pattern}(?:\\/[^?#]*)?`);
 		missing = {
@@ -388,10 +360,7 @@ const resolveMisses = (
 		} as unknown as Endpoint;
 	}
 	const notAllowedOf = createPrefixRuns((context) => {
-		context.response.headers.set(
-			"allow",
-			list((context.request as ContextRequest).raw.url),
-		);
+		context.response.headers.set("allow", list((context.request as ContextRequest).raw.url));
 
 		return fail(undefined, NOT_ALLOWED_INIT);
 	});
@@ -410,10 +379,7 @@ const resolveMisses = (
 								missing,
 								(notFoundRun ??= compose({
 									chain: prefix,
-									route: optionsRoute(
-										() => fail(undefined, NOT_FOUND_INIT),
-										"",
-									),
+									route: optionsRoute(() => fail(undefined, NOT_FOUND_INIT), ""),
 								})),
 								request,
 								server,
@@ -451,9 +417,7 @@ const resolveMisses = (
 					return NOT_FOUND.clone();
 				}
 
-				return request.method === "HEAD"
-					? stampDate(NOT_FOUND.clone())
-					: NOT_FOUND;
+				return request.method === "HEAD" ? stampDate(NOT_FOUND.clone()) : NOT_FOUND;
 			}
 
 			if (table !== undefined) {
@@ -467,10 +431,7 @@ const resolveMisses = (
 					endpoint = find(strictOptions(), url, matched);
 				}
 
-				if (
-					endpoint !== undefined &&
-					prefixLength(endpoint.chain) > 0
-				) {
+				if (endpoint !== undefined && prefixLength(endpoint.chain) > 0) {
 					return runMiss(
 						endpoint,
 						notAllowedOf(endpoint.chain),
@@ -501,13 +462,7 @@ export const deferMisses = (
 
 	const resolve = (): Misses => {
 		if (misses === undefined) {
-			misses = resolveMisses(
-				allow,
-				compiled,
-				root,
-				app.methods.OPTIONS,
-				strictOptions,
-			);
+			misses = resolveMisses(allow, compiled, root, app.methods.OPTIONS, strictOptions);
 			app.miss = misses.miss;
 			app.serverMiss = misses.sharedMiss;
 
@@ -525,8 +480,7 @@ export const deferMisses = (
 
 	return {
 		miss: (request, server) => resolve().miss(request, server),
-		notFound: (request, server, isServed) =>
-			resolve().notFound(request, server, isServed),
+		notFound: (request, server, isServed) => resolve().notFound(request, server, isServed),
 		sharedMiss: (request, server) => resolve().sharedMiss(request, server),
 	};
 };

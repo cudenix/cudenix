@@ -17,14 +17,10 @@ describe("ecosystem/client/index", () => {
 			splitting: true,
 			target: "bun",
 		});
-		const entry = build.outputs.find(
-			(output) => output.kind === "entry-point",
-		)!;
+		const entry = build.outputs.find((output) => output.kind === "entry-point")!;
 		const source = await entry.text();
 		const lazy = build.outputs.filter((output) => output !== entry);
-		const imports = new Bun.Transpiler({ loader: "js" }).scanImports(
-			source,
-		);
+		const imports = new Bun.Transpiler({ loader: "js" }).scanImports(source);
 
 		expect(imports.map(({ kind }) => kind)).toEqual([
 			"dynamic-import",
@@ -33,9 +29,7 @@ describe("ecosystem/client/index", () => {
 		]);
 		expect(lazy.length).toBe(3);
 		expect(source).not.toContain("node:fs");
-		expect(source).not.toContain(
-			"the event stream ended without a return frame",
-		);
+		expect(source).not.toContain("the event stream ended without a return frame");
 		expect(source).not.toContain("TooManyRedirects");
 	});
 });

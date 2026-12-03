@@ -18,19 +18,12 @@ const URLENCODED = "application/x-www-form-urlencoded";
 
 const BYTES = [137, 80, 78, 71, 0, 255];
 
-const bodyRequest = (
-	body: Bun.BodyInit | null,
-	contentType?: string,
-): Request =>
+const bodyRequest = (body: Bun.BodyInit | null, contentType?: string): Request =>
 	new Request(
 		"http://localhost/a",
 		contentType === undefined
 			? { body, method: "POST" }
-			: {
-					body,
-					headers: { "content-type": contentType },
-					method: "POST",
-				},
+			: { body, headers: { "content-type": contentType }, method: "POST" },
 	);
 
 // Bun joins duplicate request headers with ", "
@@ -50,9 +43,7 @@ describe("parseBody", () => {
 			"application/json\t,",
 			"application/json;",
 		])("should parse %p as JSON", async (contentType) => {
-			expect(
-				await parseBody(bodyRequest('{"a":"v1"}', contentType)),
-			).toEqual({ a: "v1" });
+			expect(await parseBody(bodyRequest('{"a":"v1"}', contentType))).toEqual({ a: "v1" });
 		});
 
 		it.each([
@@ -60,34 +51,22 @@ describe("parseBody", () => {
 			"application/merge-patch+json; charset=utf-8",
 			"APPLICATION/VND.API+JSON",
 			"application/vnd.api+json \t, a/b",
-		])(
-			"should parse the +json suffix of %p as JSON",
-			async (contentType) => {
-				expect(
-					await parseBody(bodyRequest('{"a":"v1"}', contentType)),
-				).toEqual({ a: "v1" });
-			},
-		);
+		])("should parse the +json suffix of %p as JSON", async (contentType) => {
+			expect(await parseBody(bodyRequest('{"a":"v1"}', contentType))).toEqual({ a: "v1" });
+		});
 	});
 
 	describe("known media types", () => {
-		it.each(variants(BINARY))(
-			"should read %p as an ArrayBuffer",
-			async (contentType) => {
-				expect(
-					await parseBody(
-						bodyRequest(new Uint8Array([1, 2, 3]), contentType),
-					),
-				).toEqual(new Uint8Array([1, 2, 3]).buffer);
-			},
-		);
+		it.each(variants(BINARY))("should read %p as an ArrayBuffer", async (contentType) => {
+			expect(await parseBody(bodyRequest(new Uint8Array([1, 2, 3]), contentType))).toEqual(
+				new Uint8Array([1, 2, 3]).buffer,
+			);
+		});
 
 		it.each(variants(URLENCODED))(
 			"should parse %p as a urlencoded form",
 			async (contentType) => {
-				expect(
-					await parseBody(bodyRequest("a=v1", contentType)),
-				).toEqual({ a: "v1" });
+				expect(await parseBody(bodyRequest("a=v1", contentType))).toEqual({ a: "v1" });
 			},
 		);
 
@@ -96,9 +75,7 @@ describe("parseBody", () => {
 			"Multipart/Form-Data; boundary=v2",
 			`${MULTIPART} \t; boundary=v2`,
 		])("should parse %p as a multipart form", async (contentType) => {
-			expect(
-				await parseBody(bodyRequest(MULTIPART_BODY, contentType)),
-			).toEqual({ a: "v1" });
+			expect(await parseBody(bodyRequest(MULTIPART_BODY, contentType))).toEqual({ a: "v1" });
 		});
 
 		it.each([MULTIPART, `${MULTIPART}, a/b`])(
@@ -137,16 +114,11 @@ describe("parseBody", () => {
 			"a/b, application/problem+json",
 			"textual/plain",
 			"Text",
-			...[BINARY, URLENCODED, MULTIPART].flatMap((type) => [
-				`${type}x`,
-				`a/b, ${type}`,
-			]),
+			...[BINARY, URLENCODED, MULTIPART].flatMap((type) => [`${type}x`, `a/b, ${type}`]),
 		])("should read %p as an ArrayBuffer", async (contentType) => {
-			expect(
-				await parseBody(
-					bodyRequest(new Uint8Array(BYTES), contentType),
-				),
-			).toEqual(new Uint8Array(BYTES).buffer);
+			expect(await parseBody(bodyRequest(new Uint8Array(BYTES), contentType))).toEqual(
+				new Uint8Array(BYTES).buffer,
+			);
 		});
 	});
 
@@ -155,27 +127,21 @@ describe("parseBody", () => {
 			const bytes = bodyRequest(new Uint8Array(BYTES));
 
 			expect(bytes.headers.get("content-type")).toBeNull();
-			expect(await parseBody(bytes)).toEqual(
-				new Uint8Array(BYTES).buffer,
-			);
+			expect(await parseBody(bytes)).toEqual(new Uint8Array(BYTES).buffer);
 		});
 
 		it("should read the body as an ArrayBuffer when the content type is empty", async () => {
-			expect(
-				await parseBody(bodyRequest(new Uint8Array(BYTES), "")),
-			).toEqual(new Uint8Array(BYTES).buffer);
+			expect(await parseBody(bodyRequest(new Uint8Array(BYTES), ""))).toEqual(
+				new Uint8Array(BYTES).buffer,
+			);
 		});
 
 		it.each([undefined, ""])(
 			"should return undefined for an empty body when the content type is %p",
 			async (contentType) => {
+				expect(await parseBody(bodyRequest(null, contentType))).toBeUndefined();
 				expect(
-					await parseBody(bodyRequest(null, contentType)),
-				).toBeUndefined();
-				expect(
-					await parseBody(
-						bodyRequest(new Uint8Array(0), contentType),
-					),
+					await parseBody(bodyRequest(new Uint8Array(0), contentType)),
 				).toBeUndefined();
 			},
 		);
@@ -183,9 +149,11 @@ describe("parseBody", () => {
 
 	describe("urlencoded bodies", () => {
 		it("should parse the whole body in form mode", async () => {
-			expect(
-				await parseBody(bodyRequest('=v1&a={"b":1}&c=v2', URLENCODED)),
-			).toEqual({ "": "v1", a: '{"b":1}', c: "v2" });
+			expect(await parseBody(bodyRequest('=v1&a={"b":1}&c=v2', URLENCODED))).toEqual({
+				"": "v1",
+				a: '{"b":1}',
+				c: "v2",
+			});
 		});
 	});
 
@@ -199,19 +167,14 @@ describe("parseBody", () => {
 			formData.append("c", "v4");
 			formData.append("__proto__", "v5");
 
-			const result = (await parseBody(bodyRequest(formData))) as Record<
-				string,
-				unknown
-			>;
+			const result = (await parseBody(bodyRequest(formData))) as Record<string, unknown>;
 
 			expect(Object.getPrototypeOf(result)).toBeNull();
 			expect(Object.keys(result)).toEqual(["a", "b", "c", "__proto__"]);
 			expect(result.a).toBe("v1");
 			expect(result.b).toEqual([expect.any(File)]);
 			expect(result.c).toEqual(["v3", "v4"]);
-			expect(
-				Object.getOwnPropertyDescriptor(result, "__proto__")?.value,
-			).toBe("v5");
+			expect(Object.getOwnPropertyDescriptor(result, "__proto__")?.value).toBe("v5");
 		});
 	});
 });

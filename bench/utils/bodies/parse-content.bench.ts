@@ -154,40 +154,29 @@ const variant = (
 ): BenchVariant<Subject> => ({
 	decided: replacements.length > 0 || body !== undefined,
 	load: (root, copy) => {
-		const patched = patch(
-			sourceOf(root, filesOf(root), "parseContent"),
-			replacements,
-		);
-		const source =
-			body === undefined ? patched : replaceParseContent(patched, body);
+		const patched = patch(sourceOf(root, filesOf(root), "parseContent"), replacements);
+		const source = body === undefined ? patched : replaceParseContent(patched, body);
 
 		return instancesOf(source, copy);
 	},
 	name,
 });
 
-const scenario = (
-	name: string,
-	make: (i: number) => Response,
-): BenchScenario<Response> => ({
+const scenario = (name: string, make: (i: number) => Response): BenchScenario<Response> => ({
 	inputs: () => Array.from({ length: 64 }, (_, i) => make(i)),
 	name,
 });
 
 await runBench<Subject, Response>({
 	async: true,
-	normalize: (output) =>
-		output instanceof Blob ? `blob ${output.size} ${output.type}` : output,
+	normalize: (output) => (output instanceof Blob ? `blob ${output.size} ${output.type}` : output),
 	scenarios: [
 		scenario("json", (i) => Response.json({ id: i, name: "user" })),
 		scenario(
 			"problem+json",
 			(i) =>
 				new Response(`{"status":422,"id":${i}}`, {
-					headers: {
-						"content-type":
-							"application/problem+json; charset=utf-8",
-					},
+					headers: { "content-type": "application/problem+json; charset=utf-8" },
 				}),
 		),
 		scenario(
@@ -205,13 +194,7 @@ await runBench<Subject, Response>({
 					headers: { "content-type": "application/x-ndjson" },
 				}),
 		),
-		scenario(
-			"png",
-			() =>
-				new Response(BYTES, {
-					headers: { "content-type": "image/png" },
-				}),
-		),
+		scenario("png", () => new Response(BYTES, { headers: { "content-type": "image/png" } })),
 		scenario("204", () => new Response(undefined, { status: 204 })),
 	],
 	target: (create, current) => create(current.name),

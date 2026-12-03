@@ -20,14 +20,10 @@ export const isInMemory = (content: unknown): boolean => {
 
 	const kind = classifyContent(content);
 
-	return (
-		kind === CONTENT_JSON || kind === CONTENT_TEXT || kind === CONTENT_BYTES
-	);
+	return kind === CONTENT_JSON || kind === CONTENT_TEXT || kind === CONTENT_BYTES;
 };
 
-export const deriveHeadRoutes = (
-	compiled: Partial<Record<HttpMethod, CompiledRoute[]>>,
-): void => {
+export const deriveHeadRoutes = (compiled: Partial<Record<HttpMethod, CompiledRoute[]>>): void => {
 	const getRoutes = compiled.GET;
 
 	if (getRoutes === undefined) {
@@ -52,11 +48,7 @@ export const deriveHeadRoutes = (
 	compiled.HEAD = headRoutes;
 };
 
-export const toHead = (
-	response: Response,
-	content: unknown,
-	served: boolean,
-): Response => {
+export const toHead = (response: Response, content: unknown, served: boolean): Response => {
 	if (isPathFile(content)) {
 		const failed = unservableFile(content);
 

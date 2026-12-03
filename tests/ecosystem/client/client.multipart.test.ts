@@ -18,8 +18,7 @@ const isUpload = (value: unknown): boolean => {
 
 	return (
 		(files === undefined ||
-			(Array.isArray(files) &&
-				files.every((file) => file instanceof File))) &&
+			(Array.isArray(files) && files.every((file) => file instanceof File))) &&
 		typeof name === "string" &&
 		Array.isArray(tags) &&
 		tags.every((tag) => typeof tag === "string")
@@ -85,29 +84,17 @@ describe.each<ClientMode>(["app", "url"])("client multipart (%s)", (mode) => {
 		["an object", { meta: { a: 1 } }],
 		["a number", { meta: 1 }],
 		["an empty array", { tags: [] }],
-	])(
-		"should reject %s beside a file in the call, before any request",
-		async (_, fields) => {
-			await using served = serveClient(mode, upload);
-			const post = served.api.upload.post as (options: {
-				body: unknown;
-			}) => Promise<unknown>;
+	])("should reject %s beside a file in the call, before any request", async (_, fields) => {
+		await using served = serveClient(mode, upload);
+		const post = served.api.upload.post as (options: { body: unknown }) => Promise<unknown>;
 
-			uploads.inputs.length = 0;
+		uploads.inputs.length = 0;
 
-			expect(
-				await rejection(async () =>
-					post({
-						body: {
-							files: filesOf(1),
-							name: "n",
-							tags: ["t"],
-							...fields,
-						},
-					}),
-				),
-			).toBeInstanceOf(TypeError);
-			expect(uploads.inputs).toEqual([]);
-		},
-	);
+		expect(
+			await rejection(async () =>
+				post({ body: { files: filesOf(1), name: "n", tags: ["t"], ...fields } }),
+			),
+		).toBeInstanceOf(TypeError);
+		expect(uploads.inputs).toEqual([]);
+	});
 });

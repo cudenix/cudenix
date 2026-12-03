@@ -4,26 +4,20 @@ import { coverKeys, isPatternSegment } from "@/utils/paths/cover-keys";
 import type { HttpMethod } from "@/utils/types/http-method";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
 
-export type ServedFetch = (
-	request: Request,
-	server: Bun.Server<unknown>,
-) => MaybePromise<Response>;
+export type ServedFetch = (request: Request, server: Bun.Server<unknown>) => MaybePromise<Response>;
 
 type ListenRoutes = Readonly<Record<string, Bun.Serve.BaseRouteValue>>;
 
 const PARAM_SEGMENT = /\/:[^/]+/gu;
 
-const isPatternKey = (key: string): boolean =>
-	key.includes("*") || key.includes(":");
+const isPatternKey = (key: string): boolean => key.includes("*") || key.includes(":");
 
 const isMethodMap = (value: unknown): boolean =>
 	typeof value === "object" &&
 	value !== null &&
 	!(value instanceof Response) &&
 	!(value instanceof Blob) &&
-	Object.keys(value).every((method) =>
-		BUN_ROUTE_METHODS.has(method as HttpMethod),
-	);
+	Object.keys(value).every((method) => BUN_ROUTE_METHODS.has(method as HttpMethod));
 
 export const joinRoutes = (
 	compiled: AppState["routes"],
@@ -45,9 +39,7 @@ export const joinRoutes = (
 		const keys = coverKeys(path);
 
 		if (hasRootWildcard && keys.includes("/*")) {
-			const segment = path
-				.split("/")
-				.find((piece) => isPatternSegment(piece));
+			const segment = path.split("/").find((piece) => isPatternSegment(piece));
 
 			if (segment !== undefined) {
 				throw new Error(
@@ -109,9 +101,7 @@ export const joinRoutes = (
 		}
 
 		if (shapes.has(path.replaceAll(PARAM_SEGMENT, "/:"))) {
-			throw new Error(
-				`listen route "${path}" collides with a compiled route`,
-			);
+			throw new Error(`listen route "${path}" collides with a compiled route`);
 		}
 
 		joined[path] = value;

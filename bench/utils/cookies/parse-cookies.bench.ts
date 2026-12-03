@@ -198,8 +198,7 @@ const readName = (header, start, end) => {
 	return name;
 };`;
 
-const SLICE_NAME =
-	"const readName = (header, start, end) => header.slice(start, end);";
+const SLICE_NAME = "const readName = (header, start, end) => header.slice(start, end);";
 
 const instances =
 	(source: (root: string) => string) =>
@@ -211,9 +210,7 @@ const instances =
 
 const alternative = (name: string, source: string): BenchVariant<Subject> => ({
 	decided: true,
-	load: instances(
-		(root) => `${source}\n${sourceOf(root, DECODER_FILES, "parse")}`,
-	),
+	load: instances((root) => `${source}\n${sourceOf(root, DECODER_FILES, "parse")}`),
 	name,
 });
 
@@ -233,10 +230,7 @@ const preferences = (i: number): string =>
 		"view=compact",
 	].join("; ");
 
-const headers = (
-	count: number,
-	make: (i: number) => string,
-): BenchScenario<string>["inputs"] => {
+const headers = (count: number, make: (i: number) => string): BenchScenario<string>["inputs"] => {
 	const list = Array.from({ length: count }, (_, i) => make(i));
 
 	return () => list;
@@ -247,15 +241,11 @@ await runBench<Subject, string>({
 		{
 			inputs: headers(
 				128,
-				(i) =>
-					`${session(i)}; lang=es-UY; theme=${i % 2 === 0 ? "light" : "dark"}`,
+				(i) => `${session(i)}; lang=es-UY; theme=${i % 2 === 0 ? "light" : "dark"}`,
 			),
 			name: "3 stable",
 		},
-		{
-			inputs: headers(128, (i) => `${session(i)}; ${preferences(i)}`),
-			name: "10 stable",
-		},
+		{ inputs: headers(128, (i) => `${session(i)}; ${preferences(i)}`), name: "10 stable" },
 		{
 			inputs: headers(
 				2048,
@@ -284,9 +274,6 @@ await runBench<Subject, string>({
 			"const parse = (header) => new Bun.CookieMap(header).toJSON();",
 		),
 		alternative("own fields / slice", `${SLICE_NAME}\n${CURSOR}`),
-		alternative(
-			"own fields / fingerprint",
-			`${FINGERPRINT_NAME}\n${CURSOR}`,
-		),
+		alternative("own fields / fingerprint", `${FINGERPRINT_NAME}\n${CURSOR}`),
 	],
 });

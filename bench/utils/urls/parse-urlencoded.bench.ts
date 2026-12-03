@@ -1,24 +1,12 @@
-import {
-	type BenchVariant,
-	instancesOf,
-	runBench,
-	sourceOf,
-} from "../../harness";
+import { type BenchVariant, instancesOf, runBench, sourceOf } from "../../harness";
 
 type Reader = (request: Request) => Promise<Record<string, unknown>>;
 
 type Subject = (name: string) => Reader;
 
-const FILES = [
-	"src/utils/encodings/hex-values.ts",
-	"src/utils/urls/parse-urlencoded.ts",
-];
+const FILES = ["src/utils/encodings/hex-values.ts", "src/utils/urls/parse-urlencoded.ts"];
 
-const reader = (
-	name: string,
-	source: string,
-	decided = true,
-): BenchVariant<Subject> => ({
+const reader = (name: string, source: string, decided = true): BenchVariant<Subject> => ({
 	decided,
 	load: (root, copy) => {
 		const read = `${source}\n${sourceOf(root, FILES, "read")}`;
@@ -81,18 +69,14 @@ const repeated = (keys: number, times: number, i: number): string => {
 };
 
 const requests = (make: (i: number) => string): (() => Request[]) => {
-	const payloads = Array.from({ length: 32 }, (_, i) =>
-		encoder.encode(make(i)),
-	);
+	const payloads = Array.from({ length: 32 }, (_, i) => encoder.encode(make(i)));
 
 	return () =>
 		payloads.map(
 			(body) =>
 				new Request("http://localhost/form", {
 					body,
-					headers: {
-						"content-type": "application/x-www-form-urlencoded",
-					},
+					headers: { "content-type": "application/x-www-form-urlencoded" },
 					method: "POST",
 				}),
 		);
@@ -103,15 +87,9 @@ await runBench<Subject, Request>({
 	scenarios: [
 		{ inputs: requests(login), name: "login" },
 		{ inputs: requests(order), name: "order" },
-		{
-			inputs: requests((i) => escapes[i % escapes.length]!),
-			name: "escapes",
-		},
+		{ inputs: requests((i) => escapes[i % escapes.length]!), name: "escapes" },
 		{ inputs: requests((i) => repeated(16, 4, i)), name: "repeated keys" },
-		{
-			inputs: requests((i) => repeated(2000, 2, i)),
-			name: "many repeated keys",
-		},
+		{ inputs: requests((i) => repeated(2000, 2, i)), name: "many repeated keys" },
 	],
 	target: (create, scenario) => create(scenario.name),
 	title: "parseUrlencoded (form body)",

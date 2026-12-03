@@ -1,5 +1,4 @@
-const isWhitespace = (charCode: number): boolean =>
-	charCode === 32 || charCode === 9;
+const isWhitespace = (charCode: number): boolean => charCode === 32 || charCode === 9;
 
 const toLowerCase = (charCode: number): number =>
 	charCode >= 65 && charCode <= 90 ? charCode + 32 : charCode;
@@ -71,8 +70,7 @@ const matchCandidate = (
 
 		while (
 			j < length &&
-			toLowerCase(header.charCodeAt(start + j)) ===
-				candidate.charCodeAt(j)
+			toLowerCase(header.charCodeAt(start + j)) === candidate.charCodeAt(j)
 		) {
 			j++;
 		}
@@ -102,8 +100,7 @@ export const selectEncoding = <const Candidate extends string>(
 	while (position < length) {
 		while (
 			position < length &&
-			(isWhitespace(header.charCodeAt(position)) ||
-				header.charCodeAt(position) === 44)
+			(isWhitespace(header.charCodeAt(position)) || header.charCodeAt(position) === 44)
 		) {
 			position++;
 		}
@@ -125,10 +122,7 @@ export const selectEncoding = <const Candidate extends string>(
 		let quality = 1;
 
 		while (position < length && header.charCodeAt(position) !== 44) {
-			if (
-				header.charCodeAt(position) === 59 ||
-				isWhitespace(header.charCodeAt(position))
-			) {
+			if (header.charCodeAt(position) === 59 || isWhitespace(header.charCodeAt(position))) {
 				position++;
 
 				continue;

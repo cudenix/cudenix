@@ -5,10 +5,7 @@ import { Module } from "@/core/module";
 import { ok } from "@/core/reply";
 import { client } from "@/ecosystem/client/client";
 import * as mark from "@/utils/requests/in-memory-requests";
-import {
-	IN_MEMORY_REQUESTS,
-	UNSERVED,
-} from "@/utils/requests/in-memory-requests";
+import { IN_MEMORY_REQUESTS, UNSERVED } from "@/utils/requests/in-memory-requests";
 
 describe("IN_MEMORY_REQUESTS", () => {
 	it("should hold only the requests that were added to it", () => {
@@ -17,9 +14,7 @@ describe("IN_MEMORY_REQUESTS", () => {
 		IN_MEMORY_REQUESTS.add(marked);
 
 		expect(IN_MEMORY_REQUESTS.has(marked)).toBe(true);
-		expect(IN_MEMORY_REQUESTS.has(new Request("http://localhost/a"))).toBe(
-			false,
-		);
+		expect(IN_MEMORY_REQUESTS.has(new Request("http://localhost/a"))).toBe(false);
 	});
 
 	it("should share one set between two instances of the module, as two installed copies of the package do", async () => {
@@ -31,9 +26,7 @@ describe("IN_MEMORY_REQUESTS", () => {
 		expect(second.IN_MEMORY_REQUESTS).toBe(IN_MEMORY_REQUESTS);
 		expect(second.UNSERVED).toBe(UNSERVED);
 		expect(
-			(globalThis as Record<symbol, unknown>)[
-				Symbol.for("cudenix.in-memory-requests")
-			],
+			(globalThis as Record<symbol, unknown>)[Symbol.for("cudenix.in-memory-requests")],
 		).toBe(IN_MEMORY_REQUESTS);
 		expect(Symbol.for("cudenix.unserved-request")).toBe(UNSERVED);
 	});
@@ -52,9 +45,7 @@ describe("IN_MEMORY_REQUESTS", () => {
 		const bare = await app.fetch(new Request("http://localhost/a"));
 
 		expect(seen).toEqual([true, false]);
-		expect(reply.raw.headers.get("content-type")).toBe(
-			"application/octet-stream",
-		);
+		expect(reply.raw.headers.get("content-type")).toBe("application/octet-stream");
 		expect(bare.headers.get("content-type")).toBeNull();
 	});
 });

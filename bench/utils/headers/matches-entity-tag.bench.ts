@@ -1,10 +1,4 @@
-import {
-	patch,
-	type Replacement,
-	runBench,
-	sourceOf,
-	sourceVariant,
-} from "../../harness";
+import { patch, type Replacement, runBench, sourceOf, sourceVariant } from "../../harness";
 
 type Match = (field: string, etag: string, isWeak: boolean) => boolean;
 
@@ -36,9 +30,7 @@ const PARSED_ONLY: readonly Replacement[] = [
 
 const scenario = (name: string, field: string, expected: boolean): Scenario => {
 	// a header value arrives as a new string, never the instance the tag was built from
-	const fields = Array.from({ length: BATCH }, () =>
-		field.split("").join(""),
-	);
+	const fields = Array.from({ length: BATCH }, () => field.split("").join(""));
 
 	return { expected, field, inputs: () => fields, name };
 };
@@ -52,9 +44,7 @@ const SCENARIOS: readonly Scenario[] = [
 
 await runBench<Subject, string>({
 	check: (output, current) =>
-		output === (current as Scenario).expected
-			? undefined
-			: `matched ${String(output)}`,
+		output === (current as Scenario).expected ? undefined : `matched ${String(output)}`,
 	scenarios: SCENARIOS,
 	target: (create, current) => {
 		const match = create(current.name);
@@ -63,20 +53,16 @@ await runBench<Subject, string>({
 	},
 	title: "matchesEntityTag (If-None-Match against a static ETag)",
 	variants: [
-		sourceVariant("current", (root) =>
-			sourceOf(root, FILE, "matchesEntityTag"),
-		),
+		sourceVariant("current", (root) => sourceOf(root, FILE, "matchesEntityTag")),
 		// a member sliced out of the field and no exact-tag shortcut: the form X2-1 landed, 5.3x slower on the tag a client echoes (40 → 7.5 ns)
 		sourceVariant(
 			"parsed members only",
-			(root) =>
-				patch(sourceOf(root, FILE, "matchesEntityTag"), PARSED_ONLY),
+			(root) => patch(sourceOf(root, FILE, "matchesEntityTag"), PARSED_ONLY),
 			{ decided: true },
 		),
 		sourceVariant(
 			"no exact-tag shortcut",
-			(root) =>
-				patch(sourceOf(root, FILE, "matchesEntityTag"), NO_EXACT_FIRST),
+			(root) => patch(sourceOf(root, FILE, "matchesEntityTag"), NO_EXACT_FIRST),
 			{ decided: true },
 		),
 	],

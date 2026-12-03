@@ -1,9 +1,4 @@
-import {
-	type BenchScenario,
-	instancesOf,
-	runBench,
-	sourceOf,
-} from "../../harness";
+import { type BenchScenario, instancesOf, runBench, sourceOf } from "../../harness";
 
 interface Issue {
 	readonly message: string;
@@ -99,10 +94,7 @@ const instances =
 		return instancesOf(code, copy);
 	};
 
-const lists = (
-	count: number,
-	size: number,
-): BenchScenario<readonly Issue[]>["inputs"] => {
+const lists = (count: number, size: number): BenchScenario<readonly Issue[]>["inputs"] => {
 	const list = Array.from({ length: size }, (_list, i) =>
 		Array.from({ length: count }, (_issue, j) => ({
 			message: `Invalid input: expected string, received number ${i}`,
@@ -133,20 +125,9 @@ await runBench<Subject, readonly Issue[]>({
 	target: (create, scenario) => create(scenario.name),
 	title: "normalizeIssues",
 	variants: [
-		{
-			load: instances((root) => sourceOf(root, FILE, "normalizeIssues")),
-			name: "current",
-		},
+		{ load: instances((root) => sourceOf(root, FILE, "normalizeIssues")), name: "current" },
 		{ decided: true, load: instances(() => CAPPED), name: "capped at 64" },
-		{
-			decided: true,
-			load: instances(() => BUDGET),
-			name: "capped at 64 + 64 KiB budget",
-		},
-		{
-			decided: true,
-			load: instances(() => BUDGET_TAIL),
-			name: "budget after",
-		},
+		{ decided: true, load: instances(() => BUDGET), name: "capped at 64 + 64 KiB budget" },
+		{ decided: true, load: instances(() => BUDGET_TAIL), name: "budget after" },
 	],
 });

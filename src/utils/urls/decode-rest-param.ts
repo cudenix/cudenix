@@ -20,8 +20,7 @@ export const decodeRestParam = (value: string): string[] | undefined => {
 
 			if (
 				next === 47 ||
-				(next === 46 &&
-					(i + 2 === length || value.charCodeAt(i + 2) === 47))
+				(next === 46 && (i + 2 === length || value.charCodeAt(i + 2) === 47))
 			) {
 				return undefined;
 			}

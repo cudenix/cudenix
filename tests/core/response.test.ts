@@ -1,12 +1,4 @@
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type Mock,
-	spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
@@ -77,24 +69,16 @@ const read = async (result: Response): Promise<Wire> => {
 	return { body: await result.text(), headers, status };
 };
 
-const exchange = async (
-	module: AnyModule,
-	init?: RequestInit,
-): Promise<Exchange> => {
+const exchange = async (module: AnyModule, init?: RequestInit): Promise<Exchange> => {
 	await using server = serveApp(module);
 
 	return {
-		memory: await read(
-			await server.app.fetch(new Request(server.url("/a"), init)),
-		),
+		memory: await read(await server.app.fetch(new Request(server.url("/a"), init))),
 		network: await read(await server.fetch("/a", init)),
 	};
 };
 
-const binaryExchange = async (
-	module: AnyModule,
-	init?: RequestInit,
-): Promise<BinaryExchange> => {
+const binaryExchange = async (module: AnyModule, init?: RequestInit): Promise<BinaryExchange> => {
 	await using server = serveApp(module);
 
 	const marked = new Request(server.url("/a"), init);
@@ -103,9 +87,7 @@ const binaryExchange = async (
 
 	return {
 		client: await read(await server.app.fetch(marked)),
-		memory: await read(
-			await server.app.fetch(new Request(server.url("/a"), init)),
-		),
+		memory: await read(await server.app.fetch(new Request(server.url("/a"), init))),
 		network: await read(await server.fetch("/a", init)),
 	};
 };
@@ -124,9 +106,7 @@ const ticks = async function* (): AsyncGenerator<string> {
 };
 
 const iterableDictionary = (): AsyncIterable<string> =>
-	Object.assign(Object.create(null) as object, {
-		[Symbol.asyncIterator]: ticks,
-	});
+	Object.assign(Object.create(null) as object, { [Symbol.asyncIterator]: ticks });
 
 const consumed = (staged: boolean): AnyModule =>
 	new Module()
@@ -226,10 +206,7 @@ describe("core/response", () => {
 			["FormData", formData()],
 			["an async generator", ticks()],
 			["an async iterable class instance", new Ticks()],
-			[
-				"a plain object with an async iterator",
-				{ [Symbol.asyncIterator]: ticks },
-			],
+			["a plain object with an async iterator", { [Symbol.asyncIterator]: ticks }],
 			["a null-prototype async iterable", iterableDictionary()],
 		] as const)("should classify %s as a stream", (_, content) => {
 			expect(classifyContent(content)).toBe(CONTENT_STREAM);
@@ -255,11 +232,7 @@ describe("core/response", () => {
 			["a null-prototype dictionary", dictionary, '{"a":"v1"}'],
 			[
 				"an object delegating to a plain object",
-				() =>
-					Object.assign(
-						Object.create({ inherited: "v1" }) as object,
-						{ own: "v2" },
-					),
+				() => Object.assign(Object.create({ inherited: "v1" }) as object, { own: "v2" }),
 				'{"own":"v2"}',
 			],
 			["a number", () => 42, "42"],
@@ -297,9 +270,7 @@ describe("core/response", () => {
 
 		it("should serialize a fail object under its status", async () => {
 			const { network } = await exchange(
-				new Module().route("GET", "/a", () =>
-					fail({ error: "invalid" }, { status: 422 }),
-				),
+				new Module().route("GET", "/a", () => fail({ error: "invalid" }, { status: 422 })),
 			);
 
 			expect(network.status).toBe(422);
@@ -337,11 +308,7 @@ describe("core/response", () => {
 		it.each([
 			["a string", () => "v1", "v1"],
 			["an empty string", () => "", ""],
-			[
-				"an ArrayBuffer",
-				() => new TextEncoder().encode("v1").buffer,
-				"v1",
-			],
+			["an ArrayBuffer", () => new TextEncoder().encode("v1").buffer, "v1"],
 			["a Uint8Array", () => new TextEncoder().encode("v1"), "v1"],
 			["URLSearchParams", () => new URLSearchParams("a=v1"), "a=v1"],
 			["a Blob", () => new Blob(["v1"]), "v1"],
@@ -394,9 +361,7 @@ describe("core/response", () => {
 
 		it("should carry a custom status onto a text body", async () => {
 			const { network } = await exchange(
-				new Module().route("GET", "/a", () =>
-					ok("v1", { status: 201 }),
-				),
+				new Module().route("GET", "/a", () => ok("v1", { status: 201 })),
 			);
 
 			expect(network.status).toBe(201);
@@ -404,9 +369,7 @@ describe("core/response", () => {
 		});
 
 		it("should default a fail text body to 400", async () => {
-			const { network } = await exchange(
-				new Module().route("GET", "/a", () => fail("nope")),
-			);
+			const { network } = await exchange(new Module().route("GET", "/a", () => fail("nope")));
 
 			expect(network.status).toBe(400);
 			expect(network.body).toBe("nope");
@@ -437,12 +400,7 @@ describe("core/response", () => {
 			async (_, create) => {
 				for (const [status, module] of [
 					[200, new Module().route("GET", "/a", () => ok(create()))],
-					[
-						202,
-						new Module().route("GET", "/a", () =>
-							ok(create(), { status: 202 }),
-						),
-					],
+					[202, new Module().route("GET", "/a", () => ok(create(), { status: 202 }))],
 					[
 						201,
 						new Module().route("GET", "/a", (context) => {
@@ -453,30 +411,16 @@ describe("core/response", () => {
 					],
 				] as const) {
 					const answers = await binaryExchange(module);
-					const heads = await binaryExchange(module, {
-						method: "HEAD",
-					});
+					const heads = await binaryExchange(module, { method: "HEAD" });
 
-					for (const wire of [
-						answers.client,
-						answers.memory,
-						answers.network,
-					]) {
+					for (const wire of [answers.client, answers.memory, answers.network]) {
 						expect(wire.status).toBe(status);
-						expect(wire.headers.get("content-type")).toBe(
-							BINARY_TYPE,
-						);
+						expect(wire.headers.get("content-type")).toBe(BINARY_TYPE);
 						expect(wire.body).not.toBe("");
 					}
 
-					for (const wire of [
-						heads.client,
-						heads.memory,
-						heads.network,
-					]) {
-						expect(wire.headers.get("content-type")).toBe(
-							BINARY_TYPE,
-						);
+					for (const wire of [heads.client, heads.memory, heads.network]) {
+						expect(wire.headers.get("content-type")).toBe(BINARY_TYPE);
 						expect(wire.body).toBe("");
 					}
 				}
@@ -488,10 +432,7 @@ describe("core/response", () => {
 			async (_, create) => {
 				const { client, memory, network } = await binaryExchange(
 					new Module().route("GET", "/a", (context) => {
-						context.response.headers.set(
-							"content-type",
-							"text/csv",
-						);
+						context.response.headers.set("content-type", "text/csv");
 
 						return ok(create(), { status: 201 });
 					}),
@@ -508,10 +449,7 @@ describe("core/response", () => {
 		const binaries = [
 			["a Uint8Array", () => new TextEncoder().encode("v1")],
 			["an ArrayBuffer", () => new TextEncoder().encode("v1").buffer],
-			[
-				"a DataView",
-				() => new DataView(new TextEncoder().encode("v1").buffer),
-			],
+			["a DataView", () => new DataView(new TextEncoder().encode("v1").buffer)],
 		] satisfies [string, () => ArrayBuffer | ArrayBufferView][];
 
 		it.each(binaries)(
@@ -536,9 +474,7 @@ describe("core/response", () => {
 			"should send %s as application/octet-stream under a custom status",
 			async (_, create) => {
 				const { client, memory, network } = await binaryExchange(
-					new Module().route("GET", "/a", () =>
-						ok(create(), { status: 201 }),
-					),
+					new Module().route("GET", "/a", () => ok(create(), { status: 201 })),
 				);
 
 				for (const wire of [client, network]) {
@@ -600,10 +536,7 @@ describe("core/response", () => {
 			async (_, create) => {
 				const { client, memory, network } = await binaryExchange(
 					new Module().route("GET", "/a", (context) => {
-						context.response.headers.set(
-							"content-type",
-							"image/png",
-						);
+						context.response.headers.set("content-type", "image/png");
 
 						return ok(create());
 					}),
@@ -622,10 +555,7 @@ describe("core/response", () => {
 				const { client, memory, network } = await binaryExchange(
 					new Module()
 						.middleware(async (context, next) => {
-							context.response.headers.set(
-								"content-type",
-								"application/pdf",
-							);
+							context.response.headers.set("content-type", "application/pdf");
 
 							return next();
 						})
@@ -633,9 +563,7 @@ describe("core/response", () => {
 				);
 
 				for (const wire of [client, memory, network]) {
-					expect(wire.headers.get("content-type")).toBe(
-						"application/pdf",
-					);
+					expect(wire.headers.get("content-type")).toBe("application/pdf");
 				}
 			},
 		);
@@ -680,18 +608,12 @@ describe("core/response", () => {
 
 		it("should serve a static binary envelope from Bun's native table with the content-type", async () => {
 			await using server = serveApp(
-				new Module().route(
-					"GET",
-					"/a",
-					ok(new TextEncoder().encode("v1")),
-				),
+				new Module().route("GET", "/a", ok(new TextEncoder().encode("v1"))),
 			);
 
 			const first = await server.fetch("/a");
 			const second = await server.fetch("/a");
-			const memory = await server.app.fetch(
-				new Request(server.url("/a")),
-			);
+			const memory = await server.app.fetch(new Request(server.url("/a")));
 
 			for (const wire of [first, second, memory]) {
 				expect(wire.headers.get("content-type")).toBe(BINARY_TYPE);
@@ -747,17 +669,13 @@ describe("core/response", () => {
 			async (path) => {
 				await using server = serveApp(missing());
 
-				const marked = new Request(server.url(path), {
-					method: "HEAD",
-				});
+				const marked = new Request(server.url(path), { method: "HEAD" });
 
 				IN_MEMORY_REQUESTS.add(marked);
 
 				for (const wire of [
 					await read(
-						await server.app.fetch(
-							new Request(server.url(path), { method: "HEAD" }),
-						),
+						await server.app.fetch(new Request(server.url(path), { method: "HEAD" })),
 					),
 					await read(await server.app.fetch(marked)),
 					await read(await server.fetch(path, { method: "HEAD" })),
@@ -775,9 +693,7 @@ describe("core/response", () => {
 
 		it("should answer a bare app.fetch GET with an empty 500, as its HEAD", async () => {
 			const result = await read(
-				await new Cudenix(missing()).fetch(
-					new Request("http://localhost/a"),
-				),
+				await new Cudenix(missing()).fetch(new Request("http://localhost/a")),
 			);
 
 			expect(result.status).toBe(500);
@@ -792,9 +708,7 @@ describe("core/response", () => {
 
 		beforeEach(async () => {
 			errors = spyOn(console, "error").mockReturnValue(undefined);
-			root = await mkdtemp(
-				nodePath.join(tmpdir(), "cudenix-unservable-"),
-			);
+			root = await mkdtemp(nodePath.join(tmpdir(), "cudenix-unservable-"));
 
 			await writeFile(nodePath.join(root, "locked.txt"), "v1");
 			await chmod(nodePath.join(root, "locked.txt"), 0o000);
@@ -807,13 +721,9 @@ describe("core/response", () => {
 
 		const files = (): AnyModule =>
 			new Module()
-				.route("GET", "/missing", () =>
-					ok(Bun.file(nodePath.join(root, "missing.txt"))),
-				)
+				.route("GET", "/missing", () => ok(Bun.file(nodePath.join(root, "missing.txt"))))
 				.route("GET", "/directory", () => ok(Bun.file(root)))
-				.route("GET", "/locked", () =>
-					ok(Bun.file(nodePath.join(root, "locked.txt"))),
-				);
+				.route("GET", "/locked", () => ok(Bun.file(nodePath.join(root, "locked.txt"))));
 
 		it.each(["/missing", "/directory", "/locked"] as const)(
 			"should answer GET and HEAD of %s with an empty 500 in memory, to the in-memory client, over the network and from a development Bun.serve",
@@ -821,17 +731,11 @@ describe("core/response", () => {
 				await using server = serveApp(files());
 
 				const unix = socketPath();
-				const foreign = Bun.serve({
-					development: true,
-					fetch: server.app.fetch,
-					unix,
-				});
+				const foreign = Bun.serve({ development: true, fetch: server.app.fetch, unix });
 
 				try {
 					for (const method of ["GET", "HEAD"]) {
-						const marked = new Request(server.url(route), {
-							method,
-						});
+						const marked = new Request(server.url(route), { method });
 
 						IN_MEMORY_REQUESTS.add(marked);
 
@@ -843,12 +747,7 @@ describe("core/response", () => {
 							),
 							await read(await server.app.fetch(marked)),
 							await read(await server.fetch(route, { method })),
-							await read(
-								await fetch(`http://localhost${route}`, {
-									method,
-									unix,
-								}),
-							),
+							await read(await fetch(`http://localhost${route}`, { method, unix })),
 						]) {
 							expect(wire.status).toBe(500);
 							expect(wire.headers.get("content-type")).not.toBe(
@@ -863,10 +762,7 @@ describe("core/response", () => {
 			},
 		);
 
-		const serveBare = (): {
-			server: Bun.Server<undefined>;
-			unix: string;
-		} => {
+		const serveBare = (): { server: Bun.Server<undefined>; unix: string } => {
 			const unix = socketPath();
 
 			return {
@@ -875,12 +771,7 @@ describe("core/response", () => {
 					error: () => new Response(undefined, { status: 500 }),
 					fetch: (request) =>
 						new Response(
-							Bun.file(
-								nodePath.join(
-									root,
-									new URL(request.url).pathname.slice(1),
-								),
-							),
+							Bun.file(nodePath.join(root, new URL(request.url).pathname.slice(1))),
 						),
 					unix,
 				}),
@@ -894,13 +785,8 @@ describe("core/response", () => {
 				const { server, unix } = serveBare();
 
 				try {
-					const head = await fetch(`http://localhost/${name}`, {
-						method: "HEAD",
-						unix,
-					});
-					const get = await fetch(`http://localhost/${name}`, {
-						unix,
-					});
+					const head = await fetch(`http://localhost/${name}`, { method: "HEAD", unix });
+					const get = await fetch(`http://localhost/${name}`, { unix });
 
 					expect(head.status).toBe(200);
 					expect(get.status).toBe(500);
@@ -936,14 +822,10 @@ await server.stop(true);`,
 			const { server, unix } = serveBare();
 
 			try {
-				const result = await fetch("http://localhost/missing.json", {
-					unix,
-				});
+				const result = await fetch("http://localhost/missing.json", { unix });
 
 				expect(result.status).toBe(500);
-				expect(result.headers.get("content-type")).toStartWith(
-					"application/json",
-				);
+				expect(result.headers.get("content-type")).toStartWith("application/json");
 				await result.arrayBuffer();
 			} finally {
 				await server.stop(true);
@@ -954,11 +836,7 @@ await server.stop(true);`,
 	describe("content-type before body", () => {
 		it.each([
 			["FormData", formData, "multipart/form-data; boundary="],
-			[
-				"a typed Blob",
-				() => new Blob(["a,b"], { type: "text/csv" }),
-				"text/csv",
-			],
+			["a typed Blob", () => new Blob(["a,b"], { type: "text/csv" }), "text/csv"],
 			[
 				"URLSearchParams",
 				() => new URLSearchParams("a=v1"),
@@ -971,19 +849,13 @@ await server.stop(true);`,
 					new Module().route("GET", "/a", () => ok(create())),
 				).fetch(new Request("http://localhost/a"));
 
-				expect(result.headers.get("content-type")).toStartWith(
-					expected,
-				);
+				expect(result.headers.get("content-type")).toStartWith(expected);
 			},
 		);
 
 		it.each([
 			["FormData", formData, "multipart/form-data; boundary="],
-			[
-				"a typed Blob",
-				() => new Blob(["a,b"], { type: "text/csv" }),
-				"text/csv",
-			],
+			["a typed Blob", () => new Blob(["a,b"], { type: "text/csv" }), "text/csv"],
 			[
 				"URLSearchParams",
 				() => new URLSearchParams("a=v1"),
@@ -1001,16 +873,12 @@ await server.stop(true);`,
 				).fetch(new Request("http://localhost/a"));
 
 				expect(result.body).not.toBeNull();
-				expect(result.headers.get("content-type")).toStartWith(
-					expected,
-				);
+				expect(result.headers.get("content-type")).toStartWith(expected);
 			},
 		);
 
 		it("should still lose the implicit content-type when Bun reads the body first", () => {
-			const result = new Response(
-				new Blob(["a,b"], { type: "text/csv" }),
-			);
+			const result = new Response(new Blob(["a,b"], { type: "text/csv" }));
 
 			expect(result.body).not.toBeNull();
 			expect(result.headers.get("content-type")).toBeNull();
@@ -1019,39 +887,15 @@ await server.stop(true);`,
 
 	describe("empty content", () => {
 		it.each([
-			[
-				"a fail without content under 401",
-				() => fail(undefined, { status: 401 }),
-				401,
-			],
+			["a fail without content under 401", () => fail(undefined, { status: 401 }), 401],
 			["a fail with null content", () => fail(null), 400],
-			[
-				"a fail with null content under 404",
-				() => fail(null, { status: 404 }),
-				404,
-			],
-			[
-				"an ok with null content under 202",
-				() => ok(null, { status: 202 }),
-				202,
-			],
-			[
-				"an ok with null content under 201",
-				() => ok(null, { status: 201 }),
-				201,
-			],
+			["a fail with null content under 404", () => fail(null, { status: 404 }), 404],
+			["an ok with null content under 202", () => ok(null, { status: 202 }), 202],
+			["an ok with null content under 201", () => ok(null, { status: 201 }), 201],
 			["an ok with null content", () => ok(null), 204],
 			["an ok with undefined content", () => ok(undefined), 204],
-			[
-				"an ok with undefined content under 205",
-				() => ok(undefined, { status: 205 }),
-				205,
-			],
-			[
-				"an ok with null content under 205",
-				() => ok(null, { status: 205 }),
-				205,
-			],
+			["an ok with undefined content under 205", () => ok(undefined, { status: 205 }), 205],
+			["an ok with null content under 205", () => ok(null, { status: 205 }), 205],
 		] satisfies [string, () => Reply, number][])(
 			"should answer %s with its status and no body",
 			async (_, create, status) => {
@@ -1111,9 +955,7 @@ await server.stop(true);`,
 		});
 
 		it("should serve a static null envelope as a prebuilt 204", async () => {
-			const { network } = await exchange(
-				new Module().route("GET", "/a", ok(null)),
-			);
+			const { network } = await exchange(new Module().route("GET", "/a", ok(null)));
 
 			expect(network.status).toBe(204);
 			expect(network.body).toBe("");
@@ -1212,12 +1054,7 @@ await server.stop(true);`,
 		it("should pass a Response through with its own status and headers", async () => {
 			const { memory, network } = await exchange(
 				new Module().route("GET", "/a", () =>
-					ok(
-						new Response("raw", {
-							headers: { "x-custom": "v1" },
-							status: 207,
-						}),
-					),
+					ok(new Response("raw", { headers: { "x-custom": "v1" }, status: 207 })),
 				),
 			);
 
@@ -1230,9 +1067,7 @@ await server.stop(true);`,
 
 		it("should pass a Response subclass through instead of serializing it", async () => {
 			const { network } = await exchange(
-				new Module().route("GET", "/a", () =>
-					ok(new Redirected("v1", { status: 201 })),
-				),
+				new Module().route("GET", "/a", () => ok(new Redirected("v1", { status: 201 }))),
 			);
 
 			expect(network.status).toBe(201);
@@ -1278,11 +1113,7 @@ await server.stop(true);`,
 
 					return ok(
 						new Response("raw", {
-							headers: {
-								vary: "origin",
-								"x-a": "v2",
-								"x-b": "v2",
-							},
+							headers: { vary: "origin", "x-a": "v2", "x-b": "v2" },
 							status: 207,
 						}),
 					);
@@ -1302,20 +1133,12 @@ await server.stop(true);`,
 					context.response.headers.append("set-cookie", "a=v1");
 					context.response.headers.append("set-cookie", "b=v2");
 
-					return ok(
-						new Response("raw", {
-							headers: { "set-cookie": "c=v3" },
-						}),
-					);
+					return ok(new Response("raw", { headers: { "set-cookie": "c=v3" } }));
 				}),
 			);
 
 			for (const wire of [memory, network]) {
-				expect(wire.headers.getSetCookie()).toEqual([
-					"c=v3",
-					"a=v1",
-					"b=v2",
-				]);
+				expect(wire.headers.getSetCookie()).toEqual(["c=v3", "a=v1", "b=v2"]);
 			}
 		});
 	});
@@ -1356,18 +1179,13 @@ await server.stop(true);`,
 		it("should let a staged content-type override the JSON default", async () => {
 			const { network } = await exchange(
 				new Module().route("GET", "/a", (context) => {
-					context.response.headers.set(
-						"content-type",
-						"application/vnd.api+json",
-					);
+					context.response.headers.set("content-type", "application/vnd.api+json");
 
 					return ok({ a: "v1" });
 				}),
 			);
 
-			expect(network.headers.get("content-type")).toBe(
-				"application/vnd.api+json",
-			);
+			expect(network.headers.get("content-type")).toBe("application/vnd.api+json");
 			expect(network.body).toBe('{"a":"v1"}');
 		});
 
@@ -1446,9 +1264,7 @@ await server.stop(true);`,
 			);
 
 			for (const wire of [memory, network]) {
-				expect(wire.headers.get("content-type")).toBe(
-					"text/event-stream",
-				);
+				expect(wire.headers.get("content-type")).toBe("text/event-stream");
 				expect(wire.headers.getSetCookie()).toEqual(["a=v1", "b=v2"]);
 			}
 		});
@@ -1477,18 +1293,14 @@ await server.stop(true);`,
 			);
 
 			expect(network.status).toBe(206);
-			expect(network.headers.get("content-range")).toBe(
-				`bytes 0-5/${FILE.size}`,
-			);
+			expect(network.headers.get("content-range")).toBe(`bytes 0-5/${FILE.size}`);
 			const text = await FILE.text();
 
 			expect(network.body).toBe(text.slice(0, 6));
 		});
 
 		it("should let Bun answer 304 for the etag of a static native route", async () => {
-			await using server = serveApp(
-				new Module().route("GET", "/a", ok("v1")),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", ok("v1")));
 
 			const first = await server.fetch("/a");
 			const etag = first.headers.get("etag");
@@ -1496,17 +1308,13 @@ await server.stop(true);`,
 			expect(etag).toStartWith('"');
 			expect(await first.text()).toBe("v1");
 
-			const second = await server.fetch("/a", {
-				headers: { "if-none-match": etag! },
-			});
+			const second = await server.fetch("/a", { headers: { "if-none-match": etag! } });
 
 			expect(second.status).toBe(304);
 			expect(await second.text()).toBe("");
 			expect(server.fallbackCalls()).toBe(0);
 
-			const memory = await server.app.fetch(
-				new Request(server.url("/a")),
-			);
+			const memory = await server.app.fetch(new Request(server.url("/a")));
 
 			expect(memory.headers.get("etag")).toBeNull();
 		});
@@ -1524,9 +1332,7 @@ await server.stop(true);`,
 
 			const second = await server.fetch("/a", {
 				headers: {
-					"if-modified-since": new Date(
-						FILE.lastModified + 60_000,
-					).toUTCString(),
+					"if-modified-since": new Date(FILE.lastModified + 60_000).toUTCString(),
 				},
 			});
 
@@ -1557,8 +1363,7 @@ await server.stop(true);`,
 				const module = new Module().route("GET", "/a", (context) => {
 					context.response.headers.set("etag", '"v1"');
 
-					const field =
-						context.request.raw.headers.get("if-none-match");
+					const field = context.request.raw.headers.get("if-none-match");
 
 					return field !== null &&
 						field
@@ -1573,9 +1378,7 @@ await server.stop(true);`,
 				});
 
 				const fresh = await exchange(module);
-				const cached = await exchange(module, {
-					headers: { "if-none-match": condition },
-				});
+				const cached = await exchange(module, { headers: { "if-none-match": condition } });
 
 				for (const wire of [fresh.memory, fresh.network]) {
 					expect(wire.status).toBe(200);
@@ -1594,11 +1397,7 @@ await server.stop(true);`,
 	describe("static handlers", () => {
 		it("should serialize a static object envelope as JSON under its status", async () => {
 			const { network } = await exchange(
-				new Module().route(
-					"GET",
-					"/a",
-					ok({ a: "v1" }, { status: 201 }),
-				),
+				new Module().route("GET", "/a", ok({ a: "v1" }, { status: 201 })),
 			);
 
 			expect(network.status).toBe(201);
@@ -1607,22 +1406,16 @@ await server.stop(true);`,
 		});
 
 		it("should keep the inferred content-type on a static string envelope", async () => {
-			const { network } = await exchange(
-				new Module().route("GET", "/a", ok("v1")),
-			);
+			const { network } = await exchange(new Module().route("GET", "/a", ok("v1")));
 
 			expect(network.headers.get("content-type")).toBe(TEXT_TYPE);
 			expect(network.body).toBe("v1");
 		});
 
 		it("should serve a large static envelope identically on every request", async () => {
-			const payload = Array.from({ length: 500 }, (_, index) => ({
-				a: `v${index}`,
-			}));
+			const payload = Array.from({ length: 500 }, (_, index) => ({ a: `v${index}` }));
 
-			await using server = serveApp(
-				new Module().route("GET", "/a", ok(payload)),
-			);
+			await using server = serveApp(new Module().route("GET", "/a", ok(payload)));
 
 			const first = await server.fetch("/a");
 			const second = await server.fetch("/a");
@@ -1633,9 +1426,7 @@ await server.stop(true);`,
 		});
 
 		it("should serve a static empty-string envelope as a prebuilt 200", async () => {
-			const { network } = await exchange(
-				new Module().route("GET", "/a", ok("")),
-			);
+			const { network } = await exchange(new Module().route("GET", "/a", ok("")));
 
 			expect(network.status).toBe(200);
 			expect(network.body).toBe("");
@@ -1643,11 +1434,7 @@ await server.stop(true);`,
 
 		it("should serialize a static fail object envelope under its status", async () => {
 			const { network } = await exchange(
-				new Module().route(
-					"GET",
-					"/a",
-					fail({ error: "invalid" }, { status: 422 }),
-				),
+				new Module().route("GET", "/a", fail({ error: "invalid" }, { status: 422 })),
 			);
 
 			expect(network.status).toBe(422);
@@ -1656,11 +1443,7 @@ await server.stop(true);`,
 
 		it("should serialize a static envelope identically through Bun's table and the regexp fallback", async () => {
 			const { memory, network } = await exchange(
-				new Module().route(
-					"GET",
-					"/a",
-					ok({ a: "v1" }, { status: 201 }),
-				),
+				new Module().route("GET", "/a", ok({ a: "v1" }, { status: 201 })),
 			);
 
 			expect(network.status).toBe(memory.status);
@@ -1669,16 +1452,10 @@ await server.stop(true);`,
 
 		it("should produce identical responses for a static and a function object handler", async () => {
 			const fn = await exchange(
-				new Module().route("GET", "/a", () =>
-					ok({ a: "v1" }, { status: 201 }),
-				),
+				new Module().route("GET", "/a", () => ok({ a: "v1" }, { status: 201 })),
 			);
 			const value = await exchange(
-				new Module().route(
-					"GET",
-					"/a",
-					ok({ a: "v1" }, { status: 201 }),
-				),
+				new Module().route("GET", "/a", ok({ a: "v1" }, { status: 201 })),
 			);
 
 			expect(fn.network.status).toBe(value.network.status);
@@ -1689,9 +1466,7 @@ await server.stop(true);`,
 	describe("content factories", () => {
 		it("should send the value returned by a content factory", async () => {
 			const { network } = await exchange(
-				new Module().route("GET", "/a", () =>
-					ok(() => ({ a: "v1" }), { status: 201 }),
-				),
+				new Module().route("GET", "/a", () => ok(() => ({ a: "v1" }), { status: 201 })),
 			);
 
 			expect(network.status).toBe(201);
@@ -1742,10 +1517,7 @@ await server.stop(true);`,
 
 						const { content } = context.response;
 
-						seen =
-							content instanceof ReadableStream
-								? content
-								: content?.content;
+						seen = content instanceof ReadableStream ? content : content?.content;
 
 						return done;
 					})
@@ -1762,9 +1534,7 @@ await server.stop(true);`,
 		it("should resolve the factory of a reply returned by a middleware", async () => {
 			const { network } = await exchange(
 				new Module()
-					.middleware(() =>
-						fail(async () => "blocked", { status: 403 }),
-					)
+					.middleware(() => fail(async () => "blocked", { status: 403 }))
 					.route("GET", "/a", () => ok("v1")),
 			);
 
@@ -1775,9 +1545,7 @@ await server.stop(true);`,
 		it("should resolve the factory of a fail returned by a store", async () => {
 			const { network } = await exchange(
 				new Module()
-					.store(() =>
-						fail(() => ({ error: "denied" }), { status: 401 }),
-					)
+					.store(() => fail(() => ({ error: "denied" }), { status: 401 }))
 					.route("GET", "/a", () => ok("v1")),
 			);
 
@@ -1790,10 +1558,7 @@ await server.stop(true);`,
 const sharing = (shared: () => Response): AnyModule =>
 	new Module()
 		.middleware((context, next) => {
-			context.response.cookies.set(
-				"seen",
-				context.request.raw.headers.get("x-user") ?? "",
-			);
+			context.response.cookies.set("seen", context.request.raw.headers.get("x-user") ?? "");
 			context.response.headers.append("vary", "origin");
 
 			return next();
@@ -1801,9 +1566,7 @@ const sharing = (shared: () => Response): AnyModule =>
 		.route("GET", "/a", () => ok(shared()));
 
 const expectOwn = (result: Response, user: string): void => {
-	expect(result.headers.getSetCookie()).toEqual([
-		`seen=${user}; Path=/; SameSite=Lax`,
-	]);
+	expect(result.headers.getSetCookie()).toEqual([`seen=${user}; Path=/; SameSite=Lax`]);
 	expect(result.headers.get("vary")).toBe("origin");
 };
 
@@ -1812,9 +1575,7 @@ const expectUntouched = (shared: Response): void => {
 	expect(shared.headers.get("vary")).toBeNull();
 };
 
-const serveRaw = (
-	respond: () => Response,
-): { server: Bun.Server<undefined>; unix: string } => {
+const serveRaw = (respond: () => Response): { server: Bun.Server<undefined>; unix: string } => {
 	const unix = socketPath();
 
 	return {
@@ -1827,11 +1588,7 @@ const serveRaw = (
 	};
 };
 
-const exchangeShared = async (
-	shared: Response,
-	method: string,
-	served: boolean,
-): Promise<void> => {
+const exchangeShared = async (shared: Response, method: string, served: boolean): Promise<void> => {
 	const app = new Cudenix(sharing(() => shared));
 	const unix = socketPath();
 
@@ -1843,11 +1600,7 @@ const exchangeShared = async (
 		for (const user of ["alice", "bob"]) {
 			const init = { headers: { "x-user": user }, method };
 			const result = served
-				? await fetch("http://localhost/a", {
-						...init,
-						redirect: "manual",
-						unix,
-					})
+				? await fetch("http://localhost/a", { ...init, redirect: "manual", unix })
 				: await app.fetch(new Request("http://localhost/a", init));
 
 			await result.arrayBuffer();
@@ -1889,9 +1642,7 @@ describe("core/response shared Response", () => {
 
 	it("should still see Bun serve again only a Response whose body it did not consume", async () => {
 		const reusable: Record<string, string[]> = {};
-		const logged = spyOn(console, "error").mockImplementation(
-			(): void => undefined,
-		);
+		const logged = spyOn(console, "error").mockImplementation((): void => undefined);
 
 		try {
 			for (const [name, create] of KINDS) {
@@ -1927,13 +1678,7 @@ describe("core/response shared Response", () => {
 
 		expect(reusable).toEqual({
 			GET: ["a null body", "an empty string", "a redirect"],
-			HEAD: [
-				"a null body",
-				"an empty string",
-				"a redirect",
-				"a Blob",
-				"a Bun.file",
-			],
+			HEAD: ["a null body", "an empty string", "a redirect", "a Blob", "a Bun.file"],
 		});
 	});
 
@@ -1950,9 +1695,7 @@ describe("core/response shared Response", () => {
 			const result = await fetch("http://localhost/", { unix });
 
 			expect(await result.text()).toBe("hello");
-			expect(result.headers.get("content-type")).toBe(
-				"application/octet-stream",
-			);
+			expect(result.headers.get("content-type")).toBe("application/octet-stream");
 		} finally {
 			await server.stop(true);
 		}
@@ -1974,38 +1717,14 @@ describe("core/response shared Response", () => {
 	});
 
 	const REUSABLE: readonly (readonly [string, () => Response, boolean])[] = [
-		[
-			"a null body under 204",
-			() => new Response(null, { status: 204 }),
-			true,
-		],
-		[
-			"a null body under 304",
-			() => new Response(null, { status: 304 }),
-			true,
-		],
-		[
-			"a null body under 401",
-			() => new Response(null, { status: 401 }),
-			true,
-		],
-		[
-			"a null body under 404",
-			() => new Response(null, { status: 404 }),
-			true,
-		],
-		[
-			"a redirect",
-			() => Response.redirect("http://localhost/b", 302),
-			true,
-		],
+		["a null body under 204", () => new Response(null, { status: 204 }), true],
+		["a null body under 304", () => new Response(null, { status: 304 }), true],
+		["a null body under 401", () => new Response(null, { status: 401 }), true],
+		["a null body under 404", () => new Response(null, { status: 404 }), true],
+		["a redirect", () => Response.redirect("http://localhost/b", 302), true],
 		["an untyped empty string", () => new Response(""), false],
 		["a Blob", () => new Response(new Blob(["blob"])), false],
-		[
-			"a typed Blob",
-			() => new Response(new Blob(["blob"], { type: "text/html" })),
-			false,
-		],
+		["a typed Blob", () => new Response(new Blob(["blob"], { type: "text/html" })), false],
 		["a Bun.file", () => new Response(Bun.file(fileFixture)), false],
 	];
 
@@ -2036,8 +1755,7 @@ describe("core/response shared Response", () => {
 		['new Response("")', () => new Response("")],
 		[
 			'a typed new Response("")',
-			() =>
-				new Response("", { headers: { "content-type": "text/plain" } }),
+			() => new Response("", { headers: { "content-type": "text/plain" } }),
 		],
 	])(
 		"should accumulate staged headers on a shared 200 %s, served or left unread in memory: documented limit",
@@ -2055,16 +1773,11 @@ describe("core/response shared Response", () => {
 					for (const user of ["alice", "bob"]) {
 						const init = { headers: { "x-user": user } };
 						if (served) {
-							const result = await fetch("http://localhost/a", {
-								...init,
-								unix,
-							});
+							const result = await fetch("http://localhost/a", { ...init, unix });
 
 							await result.arrayBuffer();
 						} else {
-							await app.fetch(
-								new Request("http://localhost/a", init),
-							);
+							await app.fetch(new Request("http://localhost/a", init));
 						}
 					}
 
@@ -2085,11 +1798,7 @@ describe("core/response shared Response", () => {
 		const app = new Cudenix(sharing(() => shared));
 
 		for (const user of ["alice", "bob"]) {
-			await app.fetch(
-				new Request("http://localhost/a", {
-					headers: { "x-user": user },
-				}),
-			);
+			await app.fetch(new Request("http://localhost/a", { headers: { "x-user": user } }));
 		}
 
 		expect(shared.headers.getSetCookie()).toEqual([
@@ -2103,9 +1812,7 @@ describe("core/response shared Response", () => {
 
 		const result = await new Cudenix(
 			sharing(() => {
-				created = new Response("raw", {
-					headers: { "content-type": "text/plain" },
-				});
+				created = new Response("raw", { headers: { "content-type": "text/plain" } });
 
 				return created;
 			}),
@@ -2122,22 +1829,8 @@ describe("core/response shared Response", () => {
 
 		headers.set("x-a", "1");
 
-		const own = response(
-			ok(built),
-			undefined,
-			headers,
-			undefined,
-			undefined,
-			built,
-		);
-		const copied = response(
-			ok(user),
-			undefined,
-			headers,
-			undefined,
-			undefined,
-			built,
-		);
+		const own = response(ok(built), undefined, headers, undefined, undefined, built);
+		const copied = response(ok(user), undefined, headers, undefined, undefined, built);
 
 		expect(own).toBe(built);
 		expect(built.headers.get("x-a")).toBe("1");
@@ -2152,9 +1845,7 @@ describe("core/response shared Response", () => {
 
 		for (const user of ["alice", "bob", "carol"]) {
 			const result = await app.fetch(
-				new Request("http://localhost/a", {
-					headers: { "x-user": user },
-				}),
+				new Request("http://localhost/a", { headers: { "x-user": user } }),
 			);
 
 			expect(result.status).toBe(410);
@@ -2172,9 +1863,7 @@ describe("core/response shared Response", () => {
 			const result = await fetch("http://localhost/a", { unix });
 
 			expect(await result.text()).toBe("hello");
-			expect(result.headers.get("content-type")).toBe(
-				"text/plain;charset=utf-8",
-			);
+			expect(result.headers.get("content-type")).toBe("text/plain;charset=utf-8");
 		} finally {
 			await app.server?.stop(true);
 		}

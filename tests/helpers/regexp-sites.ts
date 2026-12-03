@@ -4,17 +4,14 @@ export interface RegExpSite {
 	readonly source: string | undefined;
 }
 
-const DECLARATION =
-	/^(?:export\s+)?(?:const|let|function)\s+(?<name>[\w$]+)/gmu;
+const DECLARATION = /^(?:export\s+)?(?:const|let|function)\s+(?<name>[\w$]+)/gmu;
 const CONSTRUCTED = /\bRegExp\(/gu;
 const FLAGS = /^[dgimsuyv]*/u;
 const KEYWORD_BEFORE = /\b(?:case|return|typeof)$/u;
 const REGEXP_BEFORE = new Set("=(,:!&|?{};[+-*%<>~^".split(""));
 
 // a "/" opens a RegExp only where a value can start, and strings, templates, and comments hide what looks like one
-const scan = (
-	source: string,
-): { constructed: number[]; literals: [number, string, string][] } => {
+const scan = (source: string): { constructed: number[]; literals: [number, string, string][] } => {
 	const literals: [number, string, string][] = [];
 	const code: string[] = [];
 
@@ -72,9 +69,7 @@ const scan = (
 			last = character;
 		} else if (
 			character === "/" &&
-			(last === "" ||
-				REGEXP_BEFORE.has(last) ||
-				KEYWORD_BEFORE.test(code.join("").trimEnd()))
+			(last === "" || REGEXP_BEFORE.has(last) || KEYWORD_BEFORE.test(code.join("").trimEnd()))
 		) {
 			const start = i;
 
@@ -115,10 +110,7 @@ const scan = (
 			.map((match) => match.index)
 			.filter(
 				(index) =>
-					!literals.some(
-						([start, body]) =>
-							index > start && index < start + body.length,
-					),
+					!literals.some(([start, body]) => index > start && index < start + body.length),
 			),
 		literals,
 	};
@@ -131,11 +123,7 @@ export const regExpSites = (file: string, source: string): RegExpSite[] => {
 	const { constructed, literals } = scan(source);
 
 	return [
-		...literals.map(([index, body, flags]) => ({
-			flags,
-			key: ownerOf(index),
-			source: body,
-		})),
+		...literals.map(([index, body, flags]) => ({ flags, key: ownerOf(index), source: body })),
 		...constructed.map((index) => ({
 			flags: undefined,
 			key: ownerOf(index),

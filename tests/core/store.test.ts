@@ -34,9 +34,7 @@ describe("core/store", () => {
 			await using server = serveApp(
 				new Module()
 					.store(() => ({ a: "v1", b: "v2" }))
-					.route("GET", "/a", (context) =>
-						ok(`${context.store.a}:${context.store.b}`),
-					),
+					.route("GET", "/a", (context) => ok(`${context.store.a}:${context.store.b}`)),
 			);
 
 			const result = await server.fetch("/a");
@@ -69,9 +67,7 @@ describe("core/store", () => {
 				new Module()
 					.store(() => ({ a: "v1" }))
 					.store(() => ({ b: "v2" }))
-					.route("GET", "/a", (context) =>
-						ok(`${context.store.a}:${context.store.b}`),
-					),
+					.route("GET", "/a", (context) => ok(`${context.store.a}:${context.store.b}`)),
 			);
 
 			const result = await server.fetch("/a");
@@ -97,14 +93,10 @@ describe("core/store", () => {
 		it("should replace a nested object wholesale instead of deep-merging it", async () => {
 			await using server = serveApp(
 				new Module()
-					.store((): { a: { b: string; c: string } } => ({
-						a: { b: "v1", c: "v2" },
-					}))
+					.store((): { a: { b: string; c: string } } => ({ a: { b: "v1", c: "v2" } }))
 					.store((): { a: { b: string } } => ({ a: { b: "v3" } }))
 					.route("GET", "/a", (context) => {
-						expectTypeOf(context.store.a).branded.toEqualTypeOf<{
-							b: string;
-						}>();
+						expectTypeOf(context.store.a).branded.toEqualTypeOf<{ b: string }>();
 
 						return ok(context.store.a);
 					}),
@@ -148,11 +140,7 @@ describe("core/store", () => {
 		it("should merge an ok-shaped store return instead of short-circuiting", async () => {
 			await using server = serveApp(
 				new Module()
-					.store(() => ({
-						content: "v1",
-						status: 200,
-						success: true,
-					}))
+					.store(() => ({ content: "v1", status: 200, success: true }))
 					.route("GET", "/a", (context) => ok(context.store.content)),
 			);
 
@@ -390,20 +378,15 @@ describe("core/store", () => {
 			await using server = serveApp(
 				new Module()
 					.store((context) => {
-						const a =
-							context.request.raw.headers.get("authorization");
+						const a = context.request.raw.headers.get("authorization");
 
-						return a
-							? { a }
-							: fail("unauthorized", { status: 401 });
+						return a ? { a } : fail("unauthorized", { status: 401 });
 					})
 					.route("GET", "/a", (context) => ok(context.store.a)),
 			);
 
 			const denied = await server.fetch("/a");
-			const allowed = await server.fetch("/a", {
-				headers: { authorization: "token" },
-			});
+			const allowed = await server.fetch("/a", { headers: { authorization: "token" } });
 
 			expect(denied.status).toBe(401);
 			expect(await denied.text()).toBe("unauthorized");
@@ -423,9 +406,7 @@ describe("core/store", () => {
 			);
 
 			const denied = await server.fetch("/a");
-			const allowed = await server.fetch("/a", {
-				headers: { authorization: "token" },
-			});
+			const allowed = await server.fetch("/a", { headers: { authorization: "token" } });
 
 			expect(denied.status).toBe(401);
 			expect(allowed.status).toBe(200);
@@ -519,15 +500,11 @@ describe("core/store", () => {
 		it("should compute store values per request", async () => {
 			await using server = serveApp(
 				new Module()
-					.store((context) => ({
-						a: context.request.raw.headers.get("x-a") ?? "v1",
-					}))
+					.store((context) => ({ a: context.request.raw.headers.get("x-a") ?? "v1" }))
 					.route("GET", "/a", (context) => ok(context.store.a)),
 			);
 
-			const first = await server.fetch("/a", {
-				headers: { "x-a": "v2" },
-			});
+			const first = await server.fetch("/a", { headers: { "x-a": "v2" } });
 			const second = await server.fetch("/a");
 
 			expect(await first.text()).toBe("v2");
@@ -582,10 +559,7 @@ describe("core/store", () => {
 			await using server = serveApp(
 				new Module()
 					.store(
-						() =>
-							JSON.parse(
-								'{"__proto__":{"admin":true}}',
-							) as Record<string, unknown>,
+						() => JSON.parse('{"__proto__":{"admin":true}}') as Record<string, unknown>,
 					)
 					.route("GET", "/a", ({ store }) =>
 						ok({
@@ -598,11 +572,7 @@ describe("core/store", () => {
 
 			const result = await server.fetch("/a");
 
-			expect(await result.json()).toEqual({
-				admin: false,
-				own: true,
-				prototype: true,
-			});
+			expect(await result.json()).toEqual({ admin: false, own: true, prototype: true });
 		});
 	});
 
@@ -622,9 +592,7 @@ describe("core/store", () => {
 			const expected = Buffer.from(sign(value));
 			const actual = Buffer.from(cookie.slice(dot + 1));
 
-			return dot > 0 &&
-				expected.length === actual.length &&
-				timingSafeEqual(expected, actual)
+			return dot > 0 && expected.length === actual.length && timingSafeEqual(expected, actual)
 				? value
 				: undefined;
 		};
@@ -632,9 +600,9 @@ describe("core/store", () => {
 		const module = new Module()
 			.store((context) => {
 				const user = verified(
-					new Bun.CookieMap(
-						context.request.raw.headers.get("cookie") ?? undefined,
-					).get("session"),
+					new Bun.CookieMap(context.request.raw.headers.get("cookie") ?? undefined).get(
+						"session",
+					),
 				);
 
 				return user === undefined
@@ -673,9 +641,7 @@ describe("core/store", () => {
 
 			expectTypeOf<
 				NonNullable<(typeof module)["~routes"]>["me"]["get"]["response"]
-			>().toEqualTypeOf<
-				Reply<"unauthorized", 401, false> | Reply<string>
-			>();
+			>().toEqualTypeOf<Reply<"unauthorized", 401, false> | Reply<string>>();
 		});
 	});
 });
