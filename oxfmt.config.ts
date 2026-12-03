@@ -1,17 +1,11 @@
 import { defineConfig } from "oxfmt";
 
 export default defineConfig({
-	arrowParens: "always",
-	bracketSpacing: true,
 	ignorePatterns: ["**/.agents/**", "**/.claude/**"],
+	jsdoc: true,
 	objectWrap: "collapse",
-	printWidth: 80,
-	quoteProps: "as-needed",
-	semi: true,
-	singleQuote: false,
-	sortImports: { newlinesBetween: true },
-	sortPackageJson: true,
+	sortImports: true,
+	sortPackageJson: { sortScripts: true },
 	tabWidth: 4,
-	trailingComma: "all",
 	useTabs: true,
 });
