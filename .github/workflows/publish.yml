@@ -28,8 +28,10 @@ jobs:
 
             - run: bun --bun install --ignore-scripts
 
+            - run: bun --bun run check
+
             - run: bun --bun run test
 
             - run: bun --bun run build
 
-            - run: npm publish --provenance --access=public
+            - run: npm publish --provenance --access=public --ignore-scripts
