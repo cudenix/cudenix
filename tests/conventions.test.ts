@@ -562,19 +562,21 @@ describe("conventions", () => {
 	});
 
 	describe("lint", () => {
-		it("should skip in oxlint the trees that oxfmt skips and nested configs in check, so a worktree under .claude cannot break check", async () => {
+		it("should skip in oxlint the trees that oxfmt skips and nested configs in lint and lint:fix, so a worktree under .claude cannot break check", async () => {
 			const { scripts } = (await Bun.file(`${root}/package.json`).json()) as {
 				scripts: Record<string, string>;
 			};
 
 			expect({
-				check: scripts.check?.split(" ").includes("--disable-nested-config"),
+				lint: [scripts.lint, scripts["lint:fix"]].every(
+					(script) => script?.split(" ").includes("--disable-nested-config") === true,
+				),
 				linter: oxlintConfig.ignorePatterns,
 				worktrees: ["**/.agents/**", "**/.claude/**"].filter((pattern) =>
 					oxfmtConfig.ignorePatterns?.includes(pattern),
 				),
 			}).toEqual({
-				check: true,
+				lint: true,
 				linter: oxfmtConfig.ignorePatterns,
 				worktrees: ["**/.agents/**", "**/.claude/**"],
 			});
