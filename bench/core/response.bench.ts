@@ -87,15 +87,30 @@ const EMPTY_BRANCH =
 	"const inner = content.content, { status } = content;\n  if (inner === null || inner === void 0)\n    return finish(status === 204 ? NOT_CONTENT.clone() : new Response(void 0, { status }), cookies, headers);";
 
 const BINARY_GUARD =
-	"if (kind === CONTENT_BYTES && !(inner instanceof URLSearchParams) && needsBinaryType(raw))";
+	"if (kind === CONTENT_BYTES && !(inner instanceof URLSearchParams) && needsBinaryType(raw, server))";
 
 const NEEDS_BINARY_TYPE =
-	"needsBinaryType = (raw) => raw === void 0 || IN_MEMORY_REQUESTS.has(raw)";
+	"needsBinaryType = (raw, server) => raw === void 0 ? server === void 0 : IN_MEMORY_REQUESTS.has(raw)";
+
+const BINARY_INIT_CHOICE =
+	", binaryInit = (inner, status) => {\n  if (inner.byteLength === 0)\n    return status === 200 ? void 0 : { status };\n  return status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status };\n}";
+
+const BINARY_RETURN = "return new Response(inner, binaryInit(inner, status));";
+
+const STAGED_BINARY_RETURN =
+	"return finish(new Response(inner, binaryInit(inner, status)), cookies, headers);";
+
+const TYPED_INIT = "status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status }";
+
+const TYPED_RETURNS: readonly Replacement[] = [
+	[BINARY_RETURN, `return new Response(inner, ${TYPED_INIT});`],
+	[STAGED_BINARY_RETURN, `return finish(new Response(inner, ${TYPED_INIT}), cookies, headers);`],
+];
 
 const PLAIN_BODY =
 	"return finish(status === 200 ? new Response(inner) : new Response(inner, { status }), cookies, headers);";
 
-const BINARY_BRANCH = `${BINARY_GUARD}\n    return finish(new Response(inner, status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status }), cookies, headers);\n  ${PLAIN_BODY}`;
+const BINARY_BRANCH = `${BINARY_GUARD}\n    ${STAGED_BINARY_RETURN}\n  ${PLAIN_BODY}`;
 
 const subject = (
 	root: string,
@@ -433,8 +448,33 @@ const DECIDED: readonly BenchVariant<Subject>[] = [
 	variant("symbol mark", [
 		[
 			NEEDS_BINARY_TYPE,
-			'IN_MEMORY = Symbol.for("cudenix.in-memory"), needsBinaryType = (raw) => raw === void 0 || raw[IN_MEMORY] === !0',
+			'IN_MEMORY = Symbol.for("cudenix.in-memory"), needsBinaryType = (raw, server) => raw === void 0 ? server === void 0 : raw[IN_MEMORY] === !0',
 		],
+	]),
+	variant("no empty bytes check", [[BINARY_INIT_CHOICE, ""], ...TYPED_RETURNS]),
+	variant("empty bytes check inside needsBinaryType", [
+		[
+			`${NEEDS_BINARY_TYPE}${BINARY_INIT_CHOICE}`,
+			"needsBinaryType = (inner, raw, server) => (raw === void 0 ? server === void 0 : IN_MEMORY_REQUESTS.has(raw)) && inner.byteLength !== 0",
+		],
+		[BINARY_GUARD, BINARY_GUARD.replace("(raw, server)", "(inner, raw, server)")],
+		[BINARY_GUARD, BINARY_GUARD.replace("(raw, server)", "(inner, raw, server)")],
+		...TYPED_RETURNS,
+	]),
+	variant("empty bytes check inline", [
+		[BINARY_INIT_CHOICE, ""],
+		[BINARY_GUARD, BINARY_GUARD.replace("))", ") && inner.byteLength !== 0)")],
+		[BINARY_GUARD, BINARY_GUARD.replace("))", ") && inner.byteLength !== 0)")],
+		...TYPED_RETURNS,
+	]),
+	variant("empty bytes check in a nested function", [
+		[
+			BINARY_INIT_CHOICE,
+			", bytesNeedType = (inner, raw, server) => needsBinaryType(raw, server) && inner.byteLength !== 0",
+		],
+		[BINARY_GUARD, BINARY_GUARD.replace("needsBinaryType(raw", "bytesNeedType(inner, raw")],
+		[BINARY_GUARD, BINARY_GUARD.replace("needsBinaryType(raw", "bytesNeedType(inner, raw")],
+		...TYPED_RETURNS,
 	]),
 ];
 

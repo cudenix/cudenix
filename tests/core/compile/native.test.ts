@@ -48,33 +48,6 @@ const TEXT = "static";
 
 const fallback = (): Response => new Response("fallback");
 
-const staticHead = (
-	body: string,
-	init?: ResponseInit,
-): ((headers?: Record<string, string>) => Response) => {
-	const routes: AppState["routes"] = {};
-	const get = new Response(body, init);
-
-	registerNativeRoute(routes, "GET", endpoint("/a", [], get), fallback, TEXT);
-	registerNativeRoute(
-		routes,
-		"HEAD",
-		endpoint("/a", [], new Response(body, init)),
-		fallback,
-		TEXT,
-	);
-
-	expect(routes["/a"]!.GET).toBe(get);
-
-	const handler = routes["/a"]!.HEAD as unknown as NativeHandler;
-
-	return (headers) =>
-		handler(
-			new Request("http://localhost/a", { headers }),
-			undefined as unknown as Bun.Server<unknown>,
-		);
-};
-
 const nativeRequest = (params: Record<string, string>): Request =>
 	({ params }) as unknown as Request;
 
@@ -134,19 +107,28 @@ describe("core/compile/native", () => {
 				"/a^b",
 				"/a`b",
 				"/a<b>",
+			]) {
+				expect(isNativePath(path)).toBe(false);
+			}
+		});
+
+		it("should accept a colon inside a static segment, which Bun reads literally", () => {
+			for (const path of [
+				"/files:batchGet/:id",
+				"/users:search",
 				"/opens/09:30",
 				"/a:b",
 				"/:id/v:id",
 				"/files/:name/meta:x",
 				"/v1/:shelf/books:batchGet",
 			]) {
-				expect(isNativePath(path)).toBe(false);
+				expect(isNativePath(path)).toBe(true);
 			}
 		});
 	});
 
 	describe("encoded characters", () => {
-		it("should reject exactly the code units a client encodes, and a colon inside a segment", () => {
+		it("should reject exactly the code units a client encodes", () => {
 			const mismatches: number[] = [];
 
 			for (let charCode = 0; charCode <= 0xff_ff; charCode++) {
@@ -154,8 +136,7 @@ describe("core/compile/native", () => {
 
 				if (
 					character !== "/" &&
-					isNativePath(`/a${character}b`) !==
-						!(needsPathEncoding(character) || character === ":")
+					isNativePath(`/a${character}b`) !== !needsPathEncoding(character)
 				) {
 					mismatches.push(charCode);
 				}
@@ -221,17 +202,79 @@ describe("core/compile/native", () => {
 			}
 		});
 
-		it("should register a body-less static response without cloning or reading it", () => {
+		it("should register a body-less static HEAD declared as HEAD as its dispatch, without cloning or reading it", () => {
 			const routes: AppState["routes"] = {};
 			const upgrade = new Response(undefined, { status: 426 });
 			const clone = spyOn(upgrade, "clone");
 			const blob = spyOn(upgrade, "blob");
+			const declared = endpoint("/a", [], upgrade, "HEAD");
 
-			registerNativeRoute(routes, "HEAD", endpoint("/a", [], upgrade), fallback, undefined);
+			registerNativeRoute(routes, "HEAD", declared, fallback, undefined);
 
 			expect(clone).not.toHaveBeenCalled();
 			expect(blob).not.toHaveBeenCalled();
-			expect(routes["/a"]!.HEAD).toBeInstanceOf(Function);
+			expect(routes["/a"]!["HEAD"]).toBe(declared.dispatch);
+		});
+
+		it("should register the static HEAD derived from a GET that Bun does not serve as static as its dispatch, without cloning or reading it", () => {
+			const routes: AppState["routes"] = {};
+			const upgrade = new Response(undefined, { status: 426 });
+			const clone = spyOn(upgrade, "clone");
+			const blob = spyOn(upgrade, "blob");
+			const handler = endpoint("/a", []);
+			const derived = endpoint("/a", [], upgrade);
+			const alone = endpoint("/b", [], upgrade);
+
+			registerNativeRoute(routes, "GET", handler, fallback, undefined);
+			registerNativeRoute(routes, "HEAD", derived, fallback, undefined);
+			registerNativeRoute(routes, "HEAD", alone, fallback, undefined);
+
+			expect(clone).not.toHaveBeenCalled();
+			expect(blob).not.toHaveBeenCalled();
+			expect(routes["/a"]!["GET"]).toBe(handler.dispatch);
+			expect(routes["/a"]!["HEAD"]).toBe(derived.dispatch);
+			expect(routes["/b"]!["HEAD"]).toBe(alone.dispatch);
+		});
+
+		it("should register the HEAD of a socket without a GET as a function and answer the same bodyless 426 served and in memory", async () => {
+			await using server = serveApp(new Module().ws("/chat", {}));
+
+			const served = await server.fetch("/chat", { method: "HEAD" });
+			const memory = await server.app.fetch(
+				new Request(server.url("/chat"), { method: "HEAD" }),
+			);
+
+			expect(appState(server.app).routes["/chat"]!["HEAD"]).toBeInstanceOf(Function);
+			expect(served.headers.get("date")).toMatch(/ GMT$/u);
+			expect(memory.headers.get("date")).toBeNull();
+
+			for (const response of [served, memory]) {
+				expect({
+					body: await response.text(),
+					connection: response.headers.get("connection"),
+					length: response.headers.get("content-length"),
+					status: response.status,
+					tag: response.headers.get("etag"),
+					type: response.headers.get("content-type"),
+					upgrade: response.headers.get("upgrade"),
+				}).toEqual({
+					body: "",
+					connection: "Upgrade",
+					length: null,
+					status: 426,
+					tag: null,
+					type: null,
+					upgrade: "websocket",
+				});
+			}
+
+			const conditional = await server.fetch("/chat", {
+				headers: { "if-none-match": "*" },
+				method: "HEAD",
+			});
+
+			expect(conditional.status).toBe(426);
+			expect(conditional.headers.get("content-length")).toBeNull();
 		});
 
 		it("should read no body to register the routes of a socket", async () => {
@@ -271,62 +314,10 @@ describe("core/compile/native", () => {
 			expect((rejected as Error).message).toBe("late");
 		});
 
-		it("should derive the HEAD of a static GET with its entity tag, its 304, and a date", async () => {
-			const tag = `"${Bun.hash.xxHash64("static").toString(16).padStart(16, "0")}"`;
-			const plain = staticHead("static", { headers: { "x-custom": "1" } });
-
-			for (const condition of [tag, `W/${tag}`, `"other", ${tag}`, "*"]) {
-				const notModified = plain({ "if-none-match": condition });
-
-				expect(notModified.status).toBe(304);
-				expect(notModified.body).toBeNull();
-				expect(notModified.headers.get("etag")).toBe(tag);
-				expect(notModified.headers.get("x-custom")).toBe("1");
-				expect(notModified.headers.get("content-length")).toBeNull();
-				expect(notModified.headers.get("date")).toMatch(/ GMT$/u);
-			}
-
-			for (const headers of [undefined, { "if-none-match": '"other"' }]) {
-				const answered = plain(headers);
-
-				expect(answered.status).toBe(200);
-				expect(answered.headers.get("etag")).toBe(tag);
-				expect(answered.headers.get("date")).toMatch(/ GMT$/u);
-				expect(await answered.text()).toBe("static");
-			}
-
-			const created = staticHead("made", { status: 201 })({ "if-none-match": "*" });
-			const declared = staticHead("x", { headers: { etag: '"mine"' } });
-			const empty = staticHead("")({ "if-none-match": "*" });
-
-			expect(created.status).toBe(201);
-			expect(created.headers.get("etag")).toStartWith('"');
-			expect(declared({ "if-none-match": '"mine"' }).status).toBe(304);
-			expect(declared().headers.get("etag")).toBe('"mine"');
-			expect(empty.status).toBe(200);
-			expect(empty.headers.get("etag")).toBeNull();
-			expect(empty.headers.get("date")).toMatch(/ GMT$/u);
-		});
-
-		it("should answer the 412 and the 304 of a derived HEAD without the length of the body, and ignore an empty condition", () => {
-			const sized = staticHead("static", { headers: { "content-length": "6" } });
-			const failed = sized({ "if-match": '"other"' });
-			const notModified = sized({ "if-none-match": "*" });
-			const bare = staticHead("static")({ "if-match": '"other"' });
-			const emptyTag = staticHead("x", { headers: { etag: '""' } });
-
-			expect(failed.status).toBe(412);
-			expect(failed.headers.get("content-length")).toBe("0");
-			expect(bare.headers.get("content-length")).toBe("0");
-			expect(notModified.status).toBe(304);
-			expect(notModified.headers.get("content-length")).toBeNull();
-			expect(sized({ "if-match": "" }).status).toBe(200);
-			expect(emptyTag({ "if-none-match": "" }).status).toBe(200);
-		});
-
-		it("should leave the body of an in-memory static route unread and hash it only on the first HEAD", () => {
+		it("should leave the HEAD of a static GET to Bun without reading or hashing its body", () => {
 			const routes: AppState["routes"] = {};
 			const get = new Response("x".repeat(16_384));
+			const blob = new Response(new Blob(["typed"], { type: "text/plain" }));
 			const clone = spyOn(Response.prototype, "clone");
 			const hash = spyOn(Bun.hash, "xxHash64");
 
@@ -335,45 +326,212 @@ describe("core/compile/native", () => {
 				registerNativeRoute(routes, "HEAD", endpoint("/a", [], get), fallback, TEXT);
 
 				expect([clone.mock.calls.length, hash.mock.calls.length]).toEqual([0, 0]);
+				expect(routes["/a"]!["GET"]).toBe(get);
+				expect(routes["/a"]!["HEAD"]).toBeUndefined();
 
-				const handler = routes["/a"]!.HEAD as unknown as NativeHandler;
-				const server = undefined as unknown as Bun.Server<unknown>;
-				const tags = [1, 2, 3].map(() =>
-					handler(new Request("http://localhost/a"), server).headers.get("etag"),
-				);
+				registerNativeRoute(routes, "GET", endpoint("/b", [], blob), fallback, new Blob());
+				clone.mockClear();
+				registerNativeRoute(routes, "HEAD", endpoint("/b", [], blob), fallback, new Blob());
 
-				expect(new Set(tags).size).toBe(1);
-				expect(hash).toHaveBeenCalledTimes(1);
+				expect(routes["/b"]!["GET"]).toBe(blob);
+				expect(routes["/b"]!["HEAD"]).toBeUndefined();
+				expect(clone).not.toHaveBeenCalled();
 			} finally {
 				clone.mockRestore();
 				hash.mockRestore();
 			}
 		});
 
-		it("should register a static HEAD as a function that clones it", async () => {
-			const routes: AppState["routes"] = {};
-			const head = new Response("declared");
-			const server = undefined as unknown as Bun.Server<unknown>;
+		it("should see Bun derive the HEAD of a static GET with its ETag, its 304, its 412 and a Date, and answer If-None-Match * with 304 without an ETag", async () => {
+			const tag = `"${Bun.hash.xxHash64("static").toString(16).padStart(16, "0")}"`;
+			const server = Bun.serve({
+				fetch: () => new Response("fetch"),
+				hostname: "127.0.0.1",
+				port: 0,
+				routes: {
+					"/created": new Response("made", { status: 201 }),
+					"/declared": new Response("x", { headers: { etag: '"mine"' } }),
+					"/empty": new Response(""),
+					"/empty-tag": new Response("x", { headers: { etag: '""' } }),
+					"/plain": new Response("static", { headers: { "x-custom": "1" } }),
+					"/sized": new Response("static", { headers: { "content-length": "6" } }),
+				},
+			});
+			const head = async (
+				path: string,
+				headers?: Record<string, string>,
+			): Promise<Response> => {
+				const url = `http://127.0.0.1:${server.port}${path}`;
+				const get = await fetch(url, { headers });
+				const derived = await fetch(url, { headers, method: "HEAD" });
 
-			registerNativeRoute(
-				routes,
-				"GET",
-				endpoint("/a", [], new Response("get")),
-				fallback,
-				TEXT,
-			);
-			registerNativeRoute(routes, "HEAD", endpoint("/a", [], head, "HEAD"), fallback, TEXT);
-			registerNativeRoute(routes, "HEAD", endpoint("/b", [], head), fallback, TEXT);
+				await get.arrayBuffer();
 
-			for (const path of ["/a", "/b"]) {
-				const handler = routes[path]!.HEAD as unknown as NativeHandler;
-				const response = handler(nativeRequest({}), server);
+				expect([
+					path,
+					headers,
+					derived.status,
+					[...derived.headers].filter(([name]) => name !== "date"),
+				]).toEqual([
+					path,
+					headers,
+					get.status,
+					[...get.headers].filter(([name]) => name !== "date"),
+				]);
+				expect(derived.headers.get("date")).toMatch(/ GMT$/u);
+				expect(await derived.text()).toBe("");
 
-				expect(response).not.toBe(head);
-				expect(response.headers.get("date")).toMatch(/ GMT$/u);
-				expect(await response.text()).toBe("declared");
+				return derived;
+			};
+
+			try {
+				for (const condition of [tag, `W/${tag}`, `"other", ${tag}`, "*"]) {
+					const notModified = await head("/plain", { "if-none-match": condition });
+
+					expect(notModified.status).toBe(304);
+					expect(notModified.headers.get("etag")).toBe(tag);
+					expect(notModified.headers.get("x-custom")).toBe("1");
+					expect(notModified.headers.get("content-length")).toBeNull();
+				}
+
+				for (const headers of [undefined, { "if-none-match": '"other"' }]) {
+					const answered = await head("/plain", headers);
+
+					expect(answered.status).toBe(200);
+					expect(answered.headers.get("etag")).toBe(tag);
+				}
+
+				const created = await head("/created", { "if-none-match": "*" });
+				const empty = await head("/empty", { "if-none-match": "*" });
+				const failed = await head("/sized", { "if-match": '"other"' });
+				const bare = await head("/plain", { "if-match": '"other"' });
+				const matched = await head("/declared", { "if-none-match": '"mine"' });
+				const declared = await head("/declared");
+				const unchanged = await head("/sized", { "if-none-match": "*" });
+				const emptyMatch = await head("/sized", { "if-match": "" });
+				const emptyTag = await head("/empty-tag", { "if-none-match": "" });
+
+				expect(created.status).toBe(201);
+				expect(created.headers.get("etag")).toStartWith('"');
+				expect(matched.status).toBe(304);
+				expect(declared.headers.get("etag")).toBe('"mine"');
+				expect(empty.status).toBe(304);
+				expect(empty.headers.get("etag")).toBeNull();
+				expect(failed.status).toBe(412);
+				expect(failed.headers.get("content-length")).toBe("0");
+				expect(bare.headers.get("content-length")).toBe("0");
+				expect(unchanged.status).toBe(304);
+				expect(unchanged.headers.get("content-length")).toBeNull();
+				expect(emptyMatch.status).toBe(200);
+				expect(emptyTag.status).toBe(200);
+			} finally {
+				await server.stop(true);
 			}
+		});
 
+		it("should still see Bun answer a static Response under HEAD with content-length 0 and an ETag that a handler's HEAD does not send", async () => {
+			const tag = `"${Bun.hash.xxHash64("declared").toString(16).padStart(16, "0")}"`;
+			const server = Bun.serve({
+				fetch: () => new Response("fetch"),
+				hostname: "127.0.0.1",
+				port: 0,
+				routes: {
+					"/fn/empty": { HEAD: () => new Response(undefined) },
+					"/fn/text": {
+						GET: () => new Response("get"),
+						HEAD: () => new Response("declared"),
+					},
+					"/static/empty": { HEAD: new Response(undefined) },
+					"/static/text": {
+						GET: () => new Response("get"),
+						HEAD: new Response("declared"),
+					},
+				},
+			});
+
+			try {
+				for (const [path, answers] of [
+					[
+						"/static/empty",
+						[
+							[200, "0", null],
+							[304, null, null],
+							[412, "0", null],
+						],
+					],
+					[
+						"/fn/empty",
+						[
+							[200, null, null],
+							[200, null, null],
+							[200, null, null],
+						],
+					],
+					[
+						"/static/text",
+						[
+							[200, "8", tag],
+							[304, null, tag],
+							[412, "0", tag],
+						],
+					],
+					[
+						"/fn/text",
+						[
+							[200, "8", null],
+							[200, "8", null],
+							[200, "8", null],
+						],
+					],
+				] as const) {
+					const seen: unknown[] = [];
+
+					for (const headers of [
+						{},
+						{ "if-none-match": "*" },
+						{ "if-match": '"other"' },
+					]) {
+						const head = await fetch(`http://127.0.0.1:${server.port}${path}`, {
+							headers,
+							method: "HEAD",
+						});
+
+						seen.push([
+							head.status,
+							head.headers.get("content-length"),
+							head.headers.get("etag"),
+						]);
+					}
+
+					expect([path, seen]).toEqual([path, answers]);
+				}
+			} finally {
+				await server.stop(true);
+			}
+		});
+
+		it("should register only a static GET as the Response itself, and a static HEAD, declared or derived, untyped or a file, as its dispatch", () => {
+			const routes: AppState["routes"] = {};
+			const get = new Response("get");
+			const head = new Response("declared");
+			const untyped = new Response(new Blob(["abc"]));
+			const file = new Response(Bun.file(import.meta.path));
+			const declared = endpoint("/a", [], head, "HEAD");
+			const derived = endpoint("/b", [], head);
+			const blob = endpoint("/c", [], untyped);
+			const read = endpoint("/d", [], file, "HEAD");
+
+			registerNativeRoute(routes, "GET", endpoint("/a", [], get), fallback, TEXT);
+			registerNativeRoute(routes, "HEAD", declared, fallback, TEXT);
+			registerNativeRoute(routes, "HEAD", derived, fallback, TEXT);
+			registerNativeRoute(routes, "HEAD", blob, fallback, new Blob());
+			registerNativeRoute(routes, "HEAD", read, fallback, Bun.file(import.meta.path));
+
+			expect(routes["/a"]!["GET"]).toBe(get);
+			expect(routes["/a"]!["HEAD"]).toBe(declared.dispatch);
+			expect(routes["/b"]!["HEAD"]).toBe(derived.dispatch);
+			expect(routes["/c"]!["HEAD"]).toBe(blob.dispatch);
+			expect(routes["/d"]!["HEAD"]).toBe(read.dispatch);
 			expect(head.headers.get("date")).toBeNull();
 		});
 
@@ -760,12 +918,13 @@ describe("core/compile/native", () => {
 	});
 
 	describe("served static routes", () => {
-		it("should send no ETag from a static route of a method other than GET", async () => {
+		it("should send no ETag from a static route of a method other than GET, a declared HEAD included", async () => {
 			await using server = serveApp(
 				new Module()
 					.route("PUT", "/put", ok({ saved: true }))
 					.route("POST", "/post", ok({ saved: true }, { status: 201 }))
 					.route("DELETE", "/delete", ok("gone"))
+					.route("HEAD", "/head", ok("head"))
 					.route("GET", "/get", ok("got")),
 			);
 
@@ -773,6 +932,7 @@ describe("core/compile/native", () => {
 				["PUT", "/put", false],
 				["POST", "/post", false],
 				["DELETE", "/delete", false],
+				["HEAD", "/head", false],
 				["GET", "/get", true],
 			] as const) {
 				const response = await server.fetch(path, { method });
@@ -780,6 +940,55 @@ describe("core/compile/native", () => {
 				await response.arrayBuffer();
 
 				expect({ etag: response.headers.has("etag"), path }).toEqual({ etag, path });
+			}
+		});
+
+		it("should answer a declared static HEAD the same served and in memory, without a body, with one and from a Bun.file, without the ETag or the conditionals of a static Response", async () => {
+			const file = Bun.file(import.meta.path);
+
+			await using server = serveApp(
+				new Module()
+					.route("HEAD", "/none", ok(null))
+					.route("HEAD", "/text", ok("declared"))
+					.route("HEAD", "/json", ok({ a: 1 }))
+					.route("HEAD", "/file", ok(file)),
+			);
+
+			for (const [path, status, length] of [
+				["/none", 204, null],
+				["/text", 200, "8"],
+				["/json", 200, "7"],
+				["/file", 200, String(file.size)],
+			] as const) {
+				expect([path, typeof appState(server.app).routes[path]!["HEAD"]]).toEqual([
+					path,
+					"function",
+				]);
+
+				for (const headers of [{}, { "if-none-match": "*" }, { "if-match": '"other"' }]) {
+					const served = await server.fetch(path, { headers, method: "HEAD" });
+					const memory = await server.app.fetch(
+						new Request(server.url(path), { headers, method: "HEAD" }),
+					);
+					const answers: unknown[] = [];
+
+					for (const response of [served, memory]) {
+						answers.push({
+							body: await response.text(),
+							etag: response.headers.get("etag"),
+							path,
+							status: response.status,
+							type: response.headers.get("content-type"),
+						});
+					}
+
+					expect(answers[0]).toEqual(answers[1]);
+					expect(answers[0]).toMatchObject({ body: "", etag: null, status });
+					expect([path, served.headers.get("content-length")]).toEqual([path, length]);
+					expect(memory.headers.get("content-length")).toBeNull();
+					expect(served.headers.get("date")).toMatch(/ GMT$/u);
+					expect(memory.headers.get("date")).toBeNull();
+				}
 			}
 		});
 

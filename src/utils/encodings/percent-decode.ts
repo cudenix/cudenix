@@ -46,23 +46,6 @@ const isDenseAtBothEnds = (
 	return false;
 };
 
-// Bun.CookieMap takes the two bytes after "%" from the UTF-8 encoding, so the rest of a cut character decodes as lone bytes
-const utf8ByteLength = (value: string, index: number): number => {
-	const charCode = value.charCodeAt(index);
-
-	if (charCode < 2048) {
-		return 2;
-	}
-
-	if (charCode < 55_296 || charCode > 56_319 || index + 1 === value.length) {
-		return 3;
-	}
-
-	const lowCharCode = value.charCodeAt(index + 1);
-
-	return lowCharCode >= 56_320 && lowCharCode <= 57_343 ? 4 : 3;
-};
-
 export const percentDecode = (value: string): string => {
 	const firstPercentIndex = value.indexOf("%");
 
@@ -178,17 +161,9 @@ export const percentDecode = (value: string): string => {
 		}
 
 		if (i + 2 >= length) {
-			if (i + 1 === length || value.charCodeAt(i + 1) < 128) {
-				decoded += "�";
-				i++;
+			decoded += value.slice(i);
 
-				continue;
-			}
-
-			decoded += "�".repeat(utf8ByteLength(value, i + 1) - 1);
-			i += 2;
-
-			continue;
+			break;
 		}
 
 		// char codes above 255 are never hex digits
@@ -198,18 +173,16 @@ export const percentDecode = (value: string): string => {
 		const lowNibble = lowCharCode < 256 ? HEX_VALUES[lowCharCode]! : -1;
 
 		if (highNibble === -1 || lowNibble === -1) {
-			if (highCharCode < 128 && lowCharCode < 128) {
-				decoded += "�";
-				i += 3;
+			const nextPercentIndex = value.indexOf("%", i + 1);
 
-				continue;
+			if (nextPercentIndex === -1) {
+				decoded += value.slice(i);
+
+				break;
 			}
 
-			const cutOffset = highCharCode > 127 ? 1 : 2;
-			const byteLength = utf8ByteLength(value, i + cutOffset);
-
-			decoded += "�".repeat(byteLength + cutOffset - 2);
-			i += byteLength === 4 ? cutOffset + 2 : cutOffset + 1;
+			decoded += value.slice(i, nextPercentIndex);
+			i = nextPercentIndex;
 
 			continue;
 		}

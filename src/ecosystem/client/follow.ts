@@ -31,9 +31,15 @@ const fetchError = (code: string, path: string, reason?: string): TypeError =>
 		{ code, errno: 0, path },
 	);
 
+const withoutFragment = (url: string): string => {
+	const end = url.indexOf("#");
+
+	return end === -1 ? url : url.slice(0, end);
+};
+
 const settle = (response: Response, url: string, hops: number, tools: FollowTools): Response => {
 	if (hops > 0) {
-		tools.markRedirected(response, url);
+		tools.markRedirected(response, withoutFragment(url));
 	} else if (response.url === "") {
 		Object.defineProperty(response, "url", { value: url });
 	}
@@ -42,7 +48,7 @@ const settle = (response: Response, url: string, hops: number, tools: FollowTool
 };
 
 const hop = async (
-	app: AnyCudenix | undefined,
+	app: AnyCudenix,
 	request: Request,
 	init: BunFetchRequestInit,
 	response: Response,
@@ -124,16 +130,18 @@ const hop = async (
 	let next: Request;
 	let returned: Response;
 
-	if (app !== undefined && url.origin === tools.appOrigin) {
+	if (url.origin === tools.appOrigin) {
 		const owned = new tools.OwnedRequest(url.href, nextInit);
 
 		owned.origin = request;
 		next = owned;
 		returned = tools.decode(await tools.fetchInMemory(app, owned));
 	} else {
+		// like Bun's fetch, a hop to another origin leaves the unix socket for the rest of the chain
+		delete nextInit.unix;
 		next = new Request(url.href, nextInit);
-		// each hop comes back here, so one count, one error and the unix socket hold for the whole chain
-		returned = await fetch(next, { ...options, redirect: "manual" });
+		// each hop comes back here, so one count and one error hold for the whole chain
+		returned = await fetch(next, { ...tools.bunOptionsOf(nextInit), redirect: "manual" });
 	}
 
 	if (tools.isRedirect(returned.status)) {
@@ -141,14 +149,14 @@ const hop = async (
 	}
 
 	if (!returned.redirected) {
-		tools.markRedirected(returned, next.url);
+		tools.markRedirected(returned, withoutFragment(next.url));
 	}
 
 	return returned;
 };
 
 export const follow = (
-	app: AnyCudenix | undefined,
+	app: AnyCudenix,
 	request: Request,
 	init: BunFetchRequestInit,
 	response: Response,

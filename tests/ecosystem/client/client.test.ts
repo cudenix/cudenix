@@ -214,6 +214,64 @@ const encoded = new Module()
 	)
 	.route("POST", "/raw", async ({ request }) => ok(await request.raw.text()));
 
+const gzipUpstream = () => {
+	const unix = socketPath();
+	const server = Bun.serve({
+		fetch: (request) =>
+			request.headers.get("accept-encoding")?.includes("gzip") === true
+				? new Response(Bun.gzipSync(HELLO), {
+						headers: {
+							connection: "keep-alive",
+							"content-encoding": "gzip",
+							"content-type": "text/plain",
+							"keep-alive": "timeout=5",
+							vary: "accept-encoding",
+						},
+					})
+				: new Response(HELLO, {
+						headers: { "content-type": "text/plain", vary: "accept-encoding" },
+					}),
+		unix,
+	});
+
+	return {
+		async [Symbol.asyncDispose]() {
+			await server.stop(true);
+			await rm(unix, { force: true });
+		},
+		unix,
+	};
+};
+
+const TRUNCATED_CUTS = [8, 12];
+
+const truncatedGzip = (cut: number): Uint8Array => {
+	const bytes = Bun.gzipSync(HELLO);
+
+	return bytes.subarray(0, bytes.length - cut);
+};
+
+const proxyModule = (upstream: string) =>
+	new Module()
+		.route("GET", "/proxy", async ({ request }) => {
+			const forwarded = await fetch("http://localhost/", {
+				decompress: false,
+				headers: {
+					"accept-encoding": request.raw.headers.get("accept-encoding") ?? "identity",
+				},
+				unix: upstream,
+			});
+
+			for (const name of HOP_BY_HOP) {
+				forwarded.headers.delete(name);
+			}
+
+			return ok(forwarded);
+		})
+		.route("GET", "/broken", async () =>
+			ok(await fetch("http://localhost/", { unix: upstream })),
+		);
+
 const serveLocal = <const App extends AnyModule>(
 	mode: (typeof LOCAL_MODES)[number],
 	tree: App,
@@ -326,6 +384,45 @@ describe.each(CLIENT_MODES)("client (%s)", (mode) => {
 
 			expect(await contentOf(api.search.query())).toBe("QUERY");
 			expect(await contentOf(api.search.patch())).toBe("PATCH");
+		});
+
+		it("should get the empty 501, or 400, of a method Bun does not know, without running a route", async () => {
+			let calls = 0;
+
+			await using served = serveClient(
+				mode,
+				new Module().route("GET", "/a", () => {
+					calls++;
+
+					return ok("a");
+				}),
+			);
+			const node = (
+				served.api as unknown as {
+					a: Record<
+						string,
+						() => Promise<{ content: unknown; status: number; success: boolean }>
+					>;
+				}
+			).a;
+
+			for (const [key, status] of [
+				["foo", 501],
+				["constructor", 501],
+				["x-custom", 501],
+				["__proto__", 400],
+			] as const) {
+				const reply = await node[key]!();
+
+				expect([key, reply.status, reply.success, reply.content]).toStrictEqual([
+					key,
+					status,
+					false,
+					undefined,
+				]);
+			}
+
+			expect(calls).toBe(0);
 		});
 	});
 
@@ -1185,81 +1282,154 @@ describe("client", () => {
 		);
 
 		it("should serve a proxy whose fetch keeps the coded body and drops hop-by-hop headers in memory, served and through both clients", async () => {
-			const upstreamPath = socketPath();
-			const upstream = Bun.serve({
-				fetch: (request) =>
-					request.headers.get("accept-encoding")?.includes("gzip") === true
-						? new Response(Bun.gzipSync(HELLO), {
-								headers: {
-									connection: "keep-alive",
-									"content-encoding": "gzip",
-									"content-type": "text/plain",
-									"keep-alive": "timeout=5",
-									vary: "accept-encoding",
-								},
-							})
-						: new Response(HELLO, {
-								headers: { "content-type": "text/plain", vary: "accept-encoding" },
-							}),
-				unix: upstreamPath,
-			});
-			const proxy = new Module()
-				.route("GET", "/proxy", async ({ request }) => {
-					const forwarded = await fetch("http://localhost/", {
-						decompress: false,
-						headers: {
-							"accept-encoding":
-								request.raw.headers.get("accept-encoding") ?? "identity",
-						},
-						unix: upstreamPath,
-					});
+			await using upstream = gzipUpstream();
+			const proxy = proxyModule(upstream.unix);
+			const app = new Cudenix(proxy);
+			const memory = await app.fetch(
+				new Request("http://localhost/proxy", { headers: { "accept-encoding": "gzip" } }),
+			);
 
-					for (const name of HOP_BY_HOP) {
-						forwarded.headers.delete(name);
-					}
+			expect(memory.headers.get("content-encoding")).toBe("gzip");
+			expect(memory.headers.get("connection")).toBeNull();
+			expect(memory.headers.get("keep-alive")).toBeNull();
+			expect(Bun.gunzipSync(new Uint8Array(await memory.arrayBuffer()))).toEqual(HELLO);
 
-					return ok(forwarded);
-				})
-				.route("GET", "/broken", async () =>
-					ok(await fetch("http://localhost/", { unix: upstreamPath })),
-				);
+			for (const mode of LOCAL_MODES) {
+				await using served = serveLocal(mode, proxy);
+
+				expect(await contentOf(served.api.proxy.get())).toBe("hello");
+			}
+
+			const unix = socketPath();
+			const server = app.listen({ unix });
 
 			try {
-				const app = new Cudenix(proxy);
-				const memory = await app.fetch(
-					new Request("http://localhost/proxy", {
-						headers: { "accept-encoding": "gzip" },
-					}),
-				);
+				const response = await fetch("http://localhost/proxy", { unix });
 
-				expect(memory.headers.get("content-encoding")).toBe("gzip");
-				expect(memory.headers.get("connection")).toBeNull();
-				expect(memory.headers.get("keep-alive")).toBeNull();
-				expect(Bun.gunzipSync(new Uint8Array(await memory.arrayBuffer()))).toEqual(HELLO);
+				expect(response.headers.get("content-encoding")).toBe("gzip");
+				expect(response.headers.get("keep-alive")).toBeNull();
+				expect(await response.text()).toBe("hello");
+			} finally {
+				await server.stop(true);
+				await rm(unix, { force: true });
+			}
+		});
 
-				for (const mode of LOCAL_MODES) {
-					await using served = serveLocal(mode, proxy);
+		it("should read a served proxy of a body its fetch already decoded as plain, without content-encoding, with unix", async () => {
+			await using upstream = gzipUpstream();
+			await using served = serveLocal("unix", proxyModule(upstream.unix));
+			const broken = await served.api.broken.get();
 
-					expect(await contentOf(served.api.proxy.get())).toBe("hello");
-					expect(await rejection(served.api.broken.get())).toBeInstanceOf(Error);
-				}
+			expect([broken.content, broken.raw.headers.get("content-encoding")]).toEqual([
+				"hello",
+				null,
+			]);
+		});
 
-				const unix = socketPath();
-				const server = app.listen({ unix });
+		it("should still reject an in-memory proxy of a body its fetch already decoded, which keeps content-encoding, with app: documented limit", async () => {
+			await using upstream = gzipUpstream();
+			await using served = serveLocal("app", proxyModule(upstream.unix));
 
-				try {
-					const response = await fetch("http://localhost/proxy", { unix });
+			expect(await rejection(served.api.broken.get())).toBeInstanceOf(Error);
+		});
 
-					expect(response.headers.get("content-encoding")).toBe("gzip");
-					expect(response.headers.get("keep-alive")).toBeNull();
-					expect(await response.text()).toBe("hello");
-				} finally {
-					await server.stop(true);
-					await rm(unix, { force: true });
+		it("should see Bun.serve drop the content-encoding of a body its fetch already decoded", async () => {
+			await using upstream = gzipUpstream();
+			const relayPath = socketPath();
+			const kept = Promise.withResolvers<null | string>();
+			const relay = Bun.serve({
+				fetch: async () => {
+					const fetched = await fetch("http://localhost/", { unix: upstream.unix });
+
+					kept.resolve(fetched.headers.get("content-encoding"));
+
+					return fetched;
+				},
+				unix: relayPath,
+			});
+
+			try {
+				const response = await fetch("http://localhost/", {
+					decompress: false,
+					unix: relayPath,
+				});
+
+				expect([
+					await kept.promise,
+					response.headers.get("content-encoding"),
+					await response.text(),
+				]).toEqual(["gzip", null, "hello"]);
+			} finally {
+				await relay.stop(true);
+				await rm(relayPath, { force: true });
+			}
+		});
+
+		it("should see Bun's fetch resolve a truncated gzip body that DecompressionStream rejects", async () => {
+			const server = Bun.serve({
+				fetch: (request) =>
+					new Response(
+						truncatedGzip(Number(new URL(request.url).searchParams.get("cut"))),
+						{ headers: { "content-encoding": "gzip" } },
+					),
+				hostname: "127.0.0.1",
+				port: 0,
+			});
+
+			try {
+				for (const cut of TRUNCATED_CUTS) {
+					const [fetched] = await Promise.allSettled([
+						fetch(`${server.url.origin}/?cut=${cut}`).then(async (response) =>
+							response.text(),
+						),
+					]);
+					const streamed = await rejection(
+						new Response(
+							new Blob([truncatedGzip(cut)])
+								.stream()
+								.pipeThrough(new DecompressionStream("gzip")),
+						).text(),
+					);
+
+					expect(fetched.status).toBe("fulfilled");
+					expect(streamed).toBeInstanceOf(TypeError);
+					expect((streamed as Error).message).toBe("unexpected end of file");
 				}
 			} finally {
-				await upstream.stop(true);
-				await rm(upstreamPath, { force: true });
+				await server.stop(true);
+			}
+		});
+
+		it("should read a truncated gzip body with url and unix, like Bun's fetch, and reject it with app: documented limit", async () => {
+			const truncated = new Module().route("GET", "/truncated/:cut", ({ request }) =>
+				ok(
+					new Response(truncatedGzip(Number(request.params.cut)), {
+						headers: { "content-encoding": "gzip", "content-type": "text/plain" },
+					}),
+				),
+			);
+			const listened = new Cudenix(truncated);
+			const server = listened.listen({ hostname: "127.0.0.1", port: 0 });
+			await using app = serveLocal("app", truncated);
+			await using unix = serveLocal("unix", truncated);
+
+			try {
+				const url = client<typeof listened>(server.url.origin);
+
+				for (const cut of TRUNCATED_CUTS) {
+					const params = { cut: String(cut) };
+					const settled = await Promise.allSettled([
+						url.truncated[":cut"].get({ params }),
+						unix.api.truncated[":cut"].get({ params }),
+					]);
+					const error = await rejection(app.api.truncated[":cut"].get({ params }));
+
+					expect(settled.map(({ status }) => status)).toEqual(["fulfilled", "fulfilled"]);
+					expect(error).toBeInstanceOf(TypeError);
+					expect((error as Error).message).toBe("unexpected end of file");
+				}
+			} finally {
+				await server.stop(true);
 			}
 		});
 	});

@@ -377,7 +377,7 @@ const listeningServer = (state: ClientState): AppServer | undefined => {
 	return server;
 };
 
-// bun-types omits Server#address, the raw unix path that server.url percent-encodes and cuts at ? or #
+// bun-types omits Server#address, the raw unix path that server.url percent-encodes
 const unixPathOf = (server: AppServer): string | undefined =>
 	server.port === undefined
 		? (server as unknown as { readonly address: string }).address

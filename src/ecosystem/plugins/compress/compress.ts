@@ -57,10 +57,6 @@ const ZSTD_OPTIONS = { level: 1 };
 
 const BROTLI_OPTIONS = { level: 2 };
 
-const GZIP_LIBDEFLATE_FROM = 32_768;
-
-const LIBDEFLATE_OPTIONS = { level: 5, library: "libdeflate" } as const;
-
 const loadBrotli = (): CompressBrotli => {
 	const { brotliCompressSync, constants } = process.getBuiltinModule("node:zlib");
 	const options = { params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_OPTIONS.level } };
@@ -121,10 +117,7 @@ const compressBytes = (encoding: CompressEncoding, body: InMemoryBody): Uint8Arr
 	}
 
 	if (encoding === "gzip") {
-		// libdeflate at level 5 beats zlib's default in time and size from about 32 KiB, and loses below
-		return body.length < GZIP_LIBDEFLATE_FROM
-			? Bun.gzipSync(body)
-			: Bun.gzipSync(body, LIBDEFLATE_OPTIONS);
+		return Bun.gzipSync(body);
 	}
 
 	compressBrotli ??= loadBrotli();

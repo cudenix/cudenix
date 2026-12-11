@@ -1417,7 +1417,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 	});
 
 	describe("thresholds and media types", () => {
-		it("should gzip a body below and above 32 KiB into a stream every gzip reader inflates", async () => {
+		it("should gzip a body of any size into Bun's default gzip, which every gzip reader inflates", async () => {
 			const gzipped = new Cudenix(
 				new Module()
 					.middleware(compress())
@@ -1426,7 +1426,7 @@ describe("ecosystem/plugins/compress/compress", () => {
 					),
 			).compile();
 
-			for (const size of [32_764, 32_768, 65_536]) {
+			for (const size of [1024, 32_764, 32_768, 65_536, 262_144]) {
 				const response = await gzipped.fetch(
 					new Request(`http://localhost/text/${String(size)}`, {
 						headers: { "accept-encoding": "gzip" },
@@ -1437,8 +1437,28 @@ describe("ecosystem/plugins/compress/compress", () => {
 
 				expect(response.headers.get("content-encoding")).toBe("gzip");
 				expect([bytes[0], bytes[1]]).toEqual([0x1f, 0x8b]);
+				expect(bytes).toEqual(Bun.gzipSync(text));
 				expect(new TextDecoder().decode(Bun.gunzipSync(bytes))).toBe(text);
 				expect(gunzipSync(bytes).toString()).toBe(text);
+			}
+		});
+
+		it("should see Bun gzip with libdeflate at level 5 into the same stream as its default zlib, outside the header's OS byte", () => {
+			for (const count of [50, 500, 3000]) {
+				const body = JSON.stringify(
+					Array.from({ length: count }, (_, i) => ({
+						active: i % 3 === 0,
+						id: i,
+						name: `user-${String((i * 7919) % 1000)}`,
+					})),
+				);
+				const zlib = Bun.gzipSync(body);
+				const libdeflate = Bun.gzipSync(body, { level: 5, library: "libdeflate" });
+
+				expect(Bun.gzipSync(body, { library: "zlib" })).toEqual(zlib);
+				expect(libdeflate.byteLength).toBe(zlib.byteLength);
+				expect(libdeflate.subarray(0, 9)).toEqual(zlib.subarray(0, 9));
+				expect(libdeflate.subarray(10)).toEqual(zlib.subarray(10));
 			}
 		});
 

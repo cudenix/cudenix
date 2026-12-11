@@ -8,7 +8,6 @@ import { response } from "@/core/response";
 import { LISTEN_SERVERS } from "@/core/servers";
 import { type SocketRoute, UPGRADE, upgradeSocket } from "@/core/socket";
 import { percentDecode } from "@/utils/encodings/percent-decode";
-import { stampDate } from "@/utils/headers/stamp-date";
 import { PARAM_FLAG_REST } from "@/utils/paths/compile-path-pattern";
 import { isAbort } from "@/utils/requests/is-abort";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
@@ -99,21 +98,20 @@ export const respond = (context: AnyContext): Response => {
 
 const respondHead = (context: AnyContext, served: boolean): Response => {
 	const staged = context.response as OwnedStagedResponse;
-	// a HEAD reply names the binary type itself: Bun omits the implicit one on HEAD
-	const head = toHead(
+
+	// no request, so a Response a route may return again goes on a copy, and the server only when served, where Bun names the binary type
+	return toHead(
 		response(
 			staged.content,
 			staged.stagedCookies,
 			staged.stagedHeaders,
 			undefined,
-			undefined,
+			served ? context.server : undefined,
 			staged.owned,
 		),
 		(staged.content as AnyFail | AnyOk | undefined)?.content,
 		served,
 	);
-
-	return served ? stampDate(head) : head;
 };
 
 export const handle = (

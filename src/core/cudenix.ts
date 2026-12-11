@@ -47,10 +47,80 @@ const MEBIBYTE = 1_048_576;
 
 const NO_TABLE = (): undefined => undefined;
 
-const UNIX_STREAM_IDLE_TIMEOUT = 5;
+const HTTP_METHODS: ReadonlySet<string> = new Set<HttpMethod>([
+	"ACL",
+	"BIND",
+	"CHECKOUT",
+	"CONNECT",
+	"COPY",
+	"DELETE",
+	"GET",
+	"HEAD",
+	"LINK",
+	"LOCK",
+	"M-SEARCH",
+	"MERGE",
+	"MKACTIVITY",
+	"MKCALENDAR",
+	"MKCOL",
+	"MOVE",
+	"NOTIFY",
+	"OPTIONS",
+	"PATCH",
+	"POST",
+	"PROPFIND",
+	"PROPPATCH",
+	"PURGE",
+	"PUT",
+	"QUERY",
+	"REBIND",
+	"REPORT",
+	"SEARCH",
+	"SOURCE",
+	"SUBSCRIBE",
+	"TRACE",
+	"UNBIND",
+	"UNLINK",
+	"UNLOCK",
+	"UNSUBSCRIBE",
+]);
+
+const BAD_REQUEST_INIT = { status: 400 };
+
+const NOT_IMPLEMENTED_INIT = { status: 501 };
+
+const HYPHEN = 45;
+
+const UPPER_A = 65;
+
+const UPPER_Z = 90;
+
+const LOWER_A = 97;
+
+const LOWER_Z = 122;
+
+const isLetterOrHyphen = (method: string): boolean => {
+	for (let i = 0; i < method.length; i++) {
+		const code = method.charCodeAt(i);
+
+		if (
+			code !== HYPHEN &&
+			(code < UPPER_A || code > UPPER_Z) &&
+			(code < LOWER_A || code > LOWER_Z)
+		) {
+			return false;
+		}
+	}
+
+	return true;
+};
+
+const unknownMethod = (method: string): Response =>
+	new Response(undefined, isLetterOrHyphen(method) ? NOT_IMPLEMENTED_INIT : BAD_REQUEST_INIT);
 
 export const Cudenix = function (this: CudenixInstance, module: AnyModule) {
-	const methods: AppState["methods"] = {};
+	// a Request keeps a method Bun does not know, which may name a property of Object.prototype
+	const methods = Object.create(null) as AppState["methods"];
 
 	this.fetch = (request, explicit): MaybePromise<Response> => {
 		const server = explicit ?? this.server;
@@ -60,7 +130,7 @@ export const Cudenix = function (this: CudenixInstance, module: AnyModule) {
 			(request as UnservedRequest)[UNSERVED] = true;
 		}
 
-		// Bun passes the server only when it serves app.fetch itself, which needs the HEAD with its length and Date
+		// Bun passes the server when it serves app.fetch, whose HEAD keeps its body for Bun to measure, and to server.fetch(), which serves nothing
 		const methodData =
 			explicit !== undefined && request.method === "HEAD"
 				? this.servedHead()
@@ -68,6 +138,11 @@ export const Cudenix = function (this: CudenixInstance, module: AnyModule) {
 
 		if (methodData === undefined) {
 			if (this.module === undefined) {
+				// Bun answers a method it does not know before any fetch, with 400 once a character besides a letter or "-" names it
+				if (!HTTP_METHODS.has(request.method)) {
+					return unknownMethod(request.method);
+				}
+
 				return explicit !== undefined && request.method === "HEAD"
 					? this.serverMiss(request, server)
 					: this.miss(request, server);
@@ -96,9 +171,8 @@ export const Cudenix = function (this: CudenixInstance, module: AnyModule) {
 	this.serve = undefined;
 	this.servedHead = NO_TABLE;
 	this.server = undefined;
-	this.serverMethods = {};
+	this.serverMethods = Object.create(null) as AppState["serverMethods"];
 	this.serverMiss = EMPTY_ALLOW.sharedMiss;
-	this.streams = false;
 	this.websocket = undefined;
 } as unknown as CudenixConstructor;
 
@@ -118,20 +192,6 @@ Cudenix.prototype.listen = function (
 ): Bun.Server<unknown> {
 	this.compile();
 
-	const idleTimeout = options?.idleTimeout;
-
-	if (
-		this.streams &&
-		options?.unix &&
-		idleTimeout !== undefined &&
-		idleTimeout > 0 &&
-		idleTimeout < UNIX_STREAM_IDLE_TIMEOUT
-	) {
-		throw new Error(
-			`listen idleTimeout ${idleTimeout} closes event streams on a unix socket, where Bun cuts any response after about 4 seconds: use 0 or at least ${UNIX_STREAM_IDLE_TIMEOUT}`,
-		);
-	}
-
 	this.serve?.(options?.routes === undefined);
 
 	const served = this.serverMethods;
@@ -139,7 +199,10 @@ Cudenix.prototype.listen = function (
 		const methodData = served[request.method as HttpMethod];
 
 		if (methodData === undefined) {
-			return this.serverMiss(request, server);
+			// server.fetch() hands over a method Bun answers 501 or 400 on the wire before any fetch
+			return HTTP_METHODS.has(request.method)
+				? this.serverMiss(request, server)
+				: unknownMethod(request.method);
 		}
 
 		return dispatch(methodData, request, server);

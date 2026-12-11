@@ -91,7 +91,7 @@ const markRedirected = (response: Response, url: string): void => {
 	Object.defineProperty(response, "url", { value: url });
 };
 
-// like Bun's fetch, decode one known coding and keep content-encoding and content-length
+// keeps content-encoding and content-length like Bun's fetch, but rejects a truncated body that fetch resolves with what it decoded
 const decode = (response: Response): Response => {
 	const encoding = response.headers.get("content-encoding");
 
@@ -138,7 +138,7 @@ let loadedFollow: typeof Follow | undefined;
 
 // only a redirect needs the code that follows it, so it loads with the first one
 const follow = (
-	app: AnyCudenix | undefined,
+	app: AnyCudenix,
 	request: Request,
 	init: BunFetchRequestInit,
 	response: Response,
@@ -160,7 +160,6 @@ const followIfRedirect = async (
 	isRedirect(response.status) ? follow(app, request, init, response) : response;
 
 const guardBody = (response: Response, signal: AbortSignal): Response => {
-	// Bun drops the implicit content-type of a FormData, Blob or URLSearchParams body once body is read first
 	const { headers, redirected, status, statusText, url } = response;
 	const { body } = response;
 
@@ -173,6 +172,12 @@ const guardBody = (response: Response, signal: AbortSignal): Response => {
 		status,
 		statusText,
 	});
+	const { type } = response;
+
+	// a rebuilt Response reads "default", and a fetch response a hop or a handler returns keeps its own
+	if (type !== "default") {
+		Object.defineProperty(guarded, "type", { value: type });
+	}
 
 	if (redirected) {
 		markRedirected(guarded, url);
@@ -204,20 +209,7 @@ const abortable = (pending: Promise<Response>, signal: AbortSignal): Promise<Res
 	return Promise.race([settled, promise]);
 };
 
-export const urlTransport: Transport = (request, init) => {
-	const options = bunOptionsOf(init);
-
-	if (options?.unix === undefined || request.redirect !== "follow") {
-		return fetch(request, options);
-	}
-
-	// Bun's fetch follows a redirect over TCP and forgets the unix socket
-	options.redirect = "manual";
-
-	return fetch(request, options).then(async (response) =>
-		isRedirect(response.status) ? follow(undefined, request, init, response) : response,
-	);
-};
+export const urlTransport: Transport = (request, init) => fetch(request, bunOptionsOf(init));
 
 export const appTransport =
 	(app: AnyCudenix): Transport =>

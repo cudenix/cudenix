@@ -17,7 +17,6 @@ import { handle, handleHead } from "@/core/handle";
 import type { ModuleState } from "@/core/module";
 import { fail } from "@/core/reply";
 import { NOT_FOUND } from "@/core/response";
-import { stampDate } from "@/utils/headers/stamp-date";
 import { compilePathPattern, PARAM_FLAG_REST } from "@/utils/paths/compile-path-pattern";
 import { joinPath } from "@/utils/paths/join-path";
 import { isKeyableSegment } from "@/utils/paths/segment-kind";
@@ -233,10 +232,6 @@ export const createAllow = (
 		sharedMiss: (request): Response => {
 			const allow = list(request.url);
 
-			if (request.method === "HEAD") {
-				return stampDate(allow === "" ? NOT_FOUND.clone() : answer(request, allow));
-			}
-
 			return allow === "" ? NOT_FOUND : answer(request, allow);
 		},
 	};
@@ -248,18 +243,8 @@ type Links = ModuleState["chain"];
 
 const NOT_FOUND_INIT = { status: 404 } as const;
 
-const notFoundShared: NotFound = (request, _server, served) => {
-	if (served !== true) {
-		return NOT_FOUND.clone();
-	}
-
-	return request.method === "HEAD" ? stampDate(NOT_FOUND.clone()) : NOT_FOUND;
-};
-
-const answerMiss = (request: Request, allow: string, served: boolean): Response =>
-	served && request.method === "HEAD"
-		? stampDate(answer(request, allow))
-		: answer(request, allow);
+const notFoundShared: NotFound = (_request, _server, served) =>
+	served === true ? NOT_FOUND : NOT_FOUND.clone();
 
 const runMiss = (
 	endpoint: Endpoint,
@@ -404,7 +389,7 @@ const resolveMisses = (
 				isMissing = marked === null;
 
 				if (!isMissing && marked![1] === undefined) {
-					return answerMiss(request, list(url, true), served);
+					return answer(request, list(url, true));
 				}
 			}
 
@@ -413,11 +398,7 @@ const resolveMisses = (
 					return notFound(request, server, served);
 				}
 
-				if (!served) {
-					return NOT_FOUND.clone();
-				}
-
-				return request.method === "HEAD" ? stampDate(NOT_FOUND.clone()) : NOT_FOUND;
+				return served ? NOT_FOUND : NOT_FOUND.clone();
 			}
 
 			if (table !== undefined) {
@@ -443,7 +424,7 @@ const resolveMisses = (
 				}
 			}
 
-			return answerMiss(request, allowed ?? list(url, true), served);
+			return answer(request, allowed ?? list(url, true));
 		};
 
 	return { miss: missOf(false), notFound, sharedMiss: missOf(true) };

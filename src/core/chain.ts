@@ -12,7 +12,7 @@ import {
 	encodeFirst,
 	endedStream,
 	type First,
-	keepAliveFor,
+	keepAlive,
 	type Open,
 	openWindow,
 	type Place,
@@ -390,15 +390,7 @@ const composeStream =
 			throw error;
 		};
 
-		return serveStream(
-			iterator,
-			settle,
-			release,
-			keepAliveFor(server),
-			raw,
-			begin,
-			place,
-		).catch(rethrow);
+		return serveStream(iterator, settle, release, keepAlive, raw, begin, place).catch(rethrow);
 	};
 
 const stageUpgrade: Run = (context): void => {

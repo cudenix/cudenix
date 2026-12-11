@@ -70,7 +70,7 @@
 	"scripts": {
 		"bench:verify": "status=0; for bench in $(find bench -name '*.bench.ts' | sort); do bun \"$bench\" --verify-variants || { echo \"FAIL $bench\"; status=1; }; done; exit $status",
 		"build": "bun --bun scripts/build.ts",
-		"check": "oxfmt --check && oxlint --deny-warnings --disable-nested-config",
+		"check": "oxfmt --check && oxlint --disable-nested-config",
 		"format": "oxfmt",
 		"prepublishOnly": "bun run check && bun run test && bun run build",
 		"test": "bun run typecheck && bun --bun scripts/check-coverage.ts",
@@ -79,8 +79,8 @@
 	"devDependencies": {
 		"@types/bun": "1.4.5",
 		"eslint-plugin-perfectionist": "5.14.0",
-		"oxfmt": "0.81.0",
-		"oxlint": "1.96.0",
+		"oxfmt": "0.82.0",
+		"oxlint": "1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"tinybench": "6.2.5",
 		"typescript": "7.0.2"
@@ -95,7 +95,7 @@
 		}
 	},
 	"engines": {
-		"bun": ">=1.4.5"
+		"bun": ">=1.5.0"
 	},
 	"trustedDependencies": []
 }

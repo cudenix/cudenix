@@ -301,6 +301,42 @@ describe("core/response", () => {
 
 				expect(errors).toHaveBeenCalledTimes(2);
 			});
+
+			it("should see Bun throw on a toJSON that returns undefined, and answer it like a bare bigint, from a handler and from a static route", async () => {
+				const unserializable = { toJSON: (): undefined => undefined };
+
+				expect(() => Response.json(unserializable)).toThrow(
+					new TypeError("Value is not JSON serializable"),
+				);
+
+				const wires: [string, number, string, [string, string][]][] = [];
+
+				for (const content of [1n, unserializable]) {
+					const { memory, network } = await exchange(
+						new Module().route("GET", "/a", () => ok(content as never)),
+					);
+
+					for (const [via, wire] of [
+						["memory", memory],
+						["network", network],
+					] as const) {
+						wires.push([
+							via,
+							wire.status,
+							wire.body,
+							[...wire.headers].filter(([name]) => name !== "date"),
+						]);
+					}
+
+					const app = new Cudenix(new Module().route("GET", "/a", ok(content as never)));
+
+					expect(() => app.fetch(new Request("http://localhost/a"))).toThrow(TypeError);
+				}
+
+				expect(wires.slice(2)).toEqual(wires.slice(0, 2));
+				expect(wires[0]!.slice(1, 3)).toEqual([500, ""]);
+				expect(errors).toHaveBeenCalledTimes(4);
+			});
 		});
 	});
 
@@ -467,6 +503,44 @@ describe("core/response", () => {
 
 				expect(memory.headers.get("content-type")).toBeNull();
 				expect(memory.body).toBe("v1");
+			},
+		);
+
+		it.each([
+			["an empty Uint8Array", () => new Uint8Array(0)],
+			["an empty ArrayBuffer", () => new ArrayBuffer(0)],
+			["an empty DataView", () => new DataView(new ArrayBuffer(0))],
+		] satisfies [string, () => ArrayBuffer | ArrayBufferView][])(
+			"should send %s without a type to the in-memory client, a bare app.fetch and over the network, GET and HEAD, as Bun serves empty bytes",
+			async (_, create) => {
+				for (const [status, module] of [
+					[200, new Module().route("GET", "/a", () => ok(create()))],
+					[201, new Module().route("GET", "/a", () => ok(create(), { status: 201 }))],
+					[
+						201,
+						new Module().route("GET", "/a", (context) => {
+							context.response.headers.set("x-a", "v1");
+
+							return ok(create(), { status: 201 });
+						}),
+					],
+				] as const) {
+					const answers = await binaryExchange(module);
+					const heads = await binaryExchange(module, { method: "HEAD" });
+
+					for (const wire of [
+						answers.client,
+						answers.memory,
+						answers.network,
+						heads.client,
+						heads.memory,
+						heads.network,
+					]) {
+						expect(wire.status).toBe(status);
+						expect(wire.headers.get("content-type")).toBeNull();
+						expect(wire.body).toBe("");
+					}
+				}
 			},
 		);
 
@@ -726,49 +800,147 @@ describe("core/response", () => {
 				.route("GET", "/locked", () => ok(Bun.file(nodePath.join(root, "locked.txt"))));
 
 		it.each(["/missing", "/directory", "/locked"] as const)(
-			"should answer GET and HEAD of %s with an empty 500 in memory, to the in-memory client, over the network and from a development Bun.serve",
+			"should answer GET and HEAD of %s with an empty 500 in memory, to the in-memory client and over the network",
 			async (route) => {
 				await using server = serveApp(files());
 
+				for (const method of ["GET", "HEAD"]) {
+					const marked = new Request(server.url(route), { method });
+
+					IN_MEMORY_REQUESTS.add(marked);
+
+					for (const wire of [
+						await read(
+							await new Cudenix(files()).fetch(
+								new Request(server.url(route), { method }),
+							),
+						),
+						await read(await server.app.fetch(marked)),
+						await read(await server.fetch(route, { method })),
+					]) {
+						expect(wire.status).toBe(500);
+						expect(wire.headers.get("content-type")).toBeNull();
+						expect(wire.body).toBe("");
+					}
+				}
+
+				expect(errors).toHaveBeenCalledTimes(6);
+			},
+		);
+
+		it("should leave GET and HEAD of an unservable file to a Bun.serve({ fetch: app.fetch }) without an error handler, which answers an empty 404, or 403 when unreadable, in development and production", async () => {
+			const child = Bun.spawn(
+				[
+					process.execPath,
+					"-e",
+					`import nodePath from "node:path";
+import { Cudenix } from "@/core/cudenix";
+import { Module } from "@/core/module";
+import { ok } from "@/core/reply";
+const root = ${JSON.stringify(root)};
+const app = new Cudenix(new Module()
+	.route("GET", "/missing", () => ok(Bun.file(nodePath.join(root, "missing.txt"))))
+	.route("GET", "/directory", () => ok(Bun.file(root)))
+	.route("GET", "/locked", () => ok(Bun.file(nodePath.join(root, "locked.txt")))));
+const logged = [];
+console.error = (error) => { logged.push(error); };
+const answers = [];
+for (const development of [true, false]) {
+	const server = Bun.serve({ development, fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+	for (const route of ["/missing", "/directory", "/locked"]) {
+		for (const method of ["GET", "HEAD"]) {
+			const result = await fetch("http://127.0.0.1:" + server.port + route, { method });
+			answers.push([development, route, method, result.status, result.headers.get("content-type"), result.headers.get("content-length"), await result.text()]);
+		}
+	}
+	await server.stop(true);
+}
+process.stdout.write(JSON.stringify([answers, logged.length]));`,
+				],
+				{ cwd: `${import.meta.dir}/../..`, stderr: "ignore", stdout: "pipe" },
+			);
+			const [output, code] = await Promise.all([
+				new Response(child.stdout).text(),
+				child.exited,
+			]);
+
+			expect(code).toBe(0);
+			expect(JSON.parse(output)).toEqual([
+				[true, false].flatMap((development) =>
+					(
+						[
+							["/missing", 404],
+							["/directory", 404],
+							["/locked", 403],
+						] as const
+					).flatMap(([route, status]) =>
+						["GET", "HEAD"].map((method) => [
+							development,
+							route,
+							method,
+							status,
+							null,
+							"0",
+							"",
+						]),
+					),
+				),
+				0,
+			]);
+		});
+
+		it.each([
+			["/missing", "ENOENT"],
+			["/directory", "EISDIR"],
+			["/locked", "EACCES"],
+		] as const)(
+			"should leave GET and HEAD of %s to the error handler of a Bun.serve({ fetch: app.fetch }), which Bun hands %s",
+			async (route, code) => {
 				const unix = socketPath();
-				const foreign = Bun.serve({ development: true, fetch: server.app.fetch, unix });
+				const codes: unknown[] = [];
+				const foreign = Bun.serve({
+					error: (error) => {
+						codes.push((error as NodeJS.ErrnoException).code);
+
+						return new Response("handled", { status: 503 });
+					},
+					fetch: new Cudenix(files()).fetch,
+					unix,
+				});
 
 				try {
-					for (const method of ["GET", "HEAD"]) {
-						const marked = new Request(server.url(route), { method });
+					const get = await read(await fetch(`http://localhost${route}`, { unix }));
+					const head = await read(
+						await fetch(`http://localhost${route}`, { method: "HEAD", unix }),
+					);
 
-						IN_MEMORY_REQUESTS.add(marked);
-
-						for (const wire of [
-							await read(
-								await new Cudenix(files()).fetch(
-									new Request(server.url(route), { method }),
-								),
-							),
-							await read(await server.app.fetch(marked)),
-							await read(await server.fetch(route, { method })),
-							await read(await fetch(`http://localhost${route}`, { method, unix })),
-						]) {
-							expect(wire.status).toBe(500);
-							expect(wire.headers.get("content-type")).not.toBe(
-								"text/html;charset=utf-8",
-							);
-							expect(wire.body).toBe("");
-						}
-					}
+					expect([get.status, get.body, head.status, head.body]).toEqual([
+						503,
+						"handled",
+						503,
+						"",
+					]);
+					expect(codes).toEqual([code, code]);
+					expect(errors).not.toHaveBeenCalled();
 				} finally {
 					await foreign.stop(true);
 				}
 			},
 		);
 
-		const serveBare = (): { server: Bun.Server<undefined>; unix: string } => {
+		const serveBare = (): { codes: unknown[]; server: Bun.Server<undefined>; unix: string } => {
 			const unix = socketPath();
+			const codes: unknown[] = [];
 
 			return {
+				codes,
 				server: Bun.serve({
 					development: false,
-					error: () => new Response(undefined, { status: 500 }),
+					error: (error) => {
+						codes.push((error as NodeJS.ErrnoException).code);
+
+						return new Response(undefined, { status: 500 });
+					},
 					fetch: (request) =>
 						new Response(
 							Bun.file(nodePath.join(root, new URL(request.url).pathname.slice(1))),
@@ -779,54 +951,91 @@ describe("core/response", () => {
 			};
 		};
 
-		it.each(["missing.txt", "", "locked.txt"])(
-			"should still see Bun answer HEAD of an unservable Bun.file %j with 200 and fail only its GET",
-			async (name) => {
-				const { server, unix } = serveBare();
+		it.each([
+			["missing.txt", "ENOENT"],
+			["", "EISDIR"],
+			["locked.txt", "EACCES"],
+		])(
+			"should see Bun hand the HEAD of an unservable Bun.file %j to its error handler, as its GET, with %s",
+			async (name, code) => {
+				const { codes, server, unix } = serveBare();
 
 				try {
 					const head = await fetch(`http://localhost/${name}`, { method: "HEAD", unix });
 					const get = await fetch(`http://localhost/${name}`, { unix });
 
-					expect(head.status).toBe(200);
-					expect(get.status).toBe(500);
+					await head.arrayBuffer();
 					await get.arrayBuffer();
+
+					expect([
+						head.status,
+						head.headers.get("content-type"),
+						head.headers.get("content-length"),
+					]).toEqual([500, null, null]);
+					expect([
+						get.status,
+						get.headers.get("content-type"),
+						get.headers.get("content-length"),
+					]).toEqual([500, null, "0"]);
+					expect(codes).toEqual([code, code]);
 				} finally {
 					await server.stop(true);
 				}
 			},
 		);
 
-		it("should still see a development Bun.serve show its working directory on the 500 page of a missing Bun.file", () => {
+		it("should see a Bun.serve without an error handler answer GET and HEAD of a missing Bun.file with an empty 404, and of an unreadable one with 403, also in development", () => {
 			const unix = socketPath();
 			const probe = Bun.spawnSync(
 				[
 					process.execPath,
 					"-e",
-					`const server = Bun.serve({ development: true, fetch: () => new Response(Bun.file(${JSON.stringify(nodePath.join(root, "missing.txt"))})), unix: ${JSON.stringify(unix)} });
-const result = await fetch("http://localhost/", { unix: ${JSON.stringify(unix)} });
-console.log(JSON.stringify({ status: result.status, type: result.headers.get("content-type"), shows: (await result.text()).includes(process.cwd()) }));
-await server.stop(true);`,
+					`const answers = [];
+for (const development of [true, false]) {
+	for (const name of ["missing.txt", "locked.txt"]) {
+		const server = Bun.serve({ development, fetch: () => new Response(Bun.file(${JSON.stringify(root)} + "/" + name)), unix: ${JSON.stringify(unix)} });
+		for (const method of ["GET", "HEAD"]) {
+			const result = await fetch("http://localhost/", { method, unix: ${JSON.stringify(unix)} });
+			answers.push([development, name, method, result.status, result.headers.get("content-type"), await result.text()]);
+		}
+		await server.stop(true);
+	}
+}
+console.log(JSON.stringify(answers));`,
 				],
 				{ stderr: "ignore" },
 			);
 
-			expect(JSON.parse(probe.stdout.toString())).toEqual({
-				shows: true,
-				status: 500,
-				type: "text/html;charset=utf-8",
-			});
+			expect(JSON.parse(probe.stdout.toString())).toEqual(
+				[true, false].flatMap((development) =>
+					[
+						["missing.txt", 404],
+						["locked.txt", 403],
+					].flatMap(([name, status]) =>
+						["GET", "HEAD"].map((method) => [
+							development,
+							name,
+							method,
+							status,
+							null,
+							"",
+						]),
+					),
+				),
+			);
 		});
 
-		it("should still see Bun keep the type of an unservable Bun.file on the 500 its error handler answers", async () => {
+		it("should see Bun drop the type of an unservable Bun.file from the 500 its error handler answers", async () => {
 			const { server, unix } = serveBare();
 
 			try {
-				const result = await fetch("http://localhost/missing.json", { unix });
+				for (const method of ["GET", "HEAD"]) {
+					const result = await fetch("http://localhost/missing.json", { method, unix });
 
-				expect(result.status).toBe(500);
-				expect(result.headers.get("content-type")).toStartWith("application/json");
-				await result.arrayBuffer();
+					expect(result.status).toBe(500);
+					expect(result.headers.get("content-type")).toBeNull();
+					await result.arrayBuffer();
+				}
 			} finally {
 				await server.stop(true);
 			}
@@ -877,12 +1086,23 @@ await server.stop(true);`,
 			},
 		);
 
-		it("should still lose the implicit content-type when Bun reads the body first", () => {
-			const result = new Response(new Blob(["a,b"], { type: "text/csv" }));
+		it.each([
+			["FormData", formData, "multipart/form-data; boundary="],
+			["a typed Blob", () => new Blob(["a,b"], { type: "text/csv" }), "text/csv"],
+			[
+				"URLSearchParams",
+				() => new URLSearchParams("a=v1"),
+				"application/x-www-form-urlencoded;charset=UTF-8",
+			],
+		] as const)(
+			"should see Bun keep the implicit content-type of %s when the body is read first",
+			(_, create, expected) => {
+				const result = new Response(create());
 
-			expect(result.body).not.toBeNull();
-			expect(result.headers.get("content-type")).toBeNull();
-		});
+				expect(result.body).not.toBeNull();
+				expect(result.headers.get("content-type")).toStartWith(expected);
+			},
+		);
 	});
 
 	describe("empty content", () => {
@@ -1682,7 +1902,7 @@ describe("core/response shared Response", () => {
 		});
 	});
 
-	it("should still see Bun send a string Response whose body was read as application/octet-stream", async () => {
+	it("should see Bun send a string Response whose body was read as text/plain", async () => {
 		const { server, unix } = serveRaw(() => {
 			const streamed = new Response("hello");
 
@@ -1695,7 +1915,7 @@ describe("core/response shared Response", () => {
 			const result = await fetch("http://localhost/", { unix });
 
 			expect(await result.text()).toBe("hello");
-			expect(result.headers.get("content-type")).toBe("application/octet-stream");
+			expect(result.headers.get("content-type")).toBe(TEXT_TYPE);
 		} finally {
 			await server.stop(true);
 		}

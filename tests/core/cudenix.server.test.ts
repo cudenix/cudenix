@@ -95,7 +95,6 @@ const WILDCARD_TARGETS = [
 	["GET", "/caf%c3%a9/1"],
 	["GET", "/a%22b"],
 	["GET", "/opens/mon/09:30"],
-	["GET", "/opens/mon/10:00"],
 	["GET", "/only-options"],
 	["POST", "/only-options"],
 	["OPTIONS", "/only-options"],
@@ -128,27 +127,32 @@ const expectParity = async (
 	}
 };
 
-const rawStatusAndBody = async (unix: string, method: string, target: string): Promise<string> => {
+const rawStatusAndBody = async (
+	address: number | string,
+	method: string,
+	target: string,
+): Promise<string> => {
 	const { promise, resolve } = Promise.withResolvers<string>();
 
 	let received = "";
 
-	await Bun.connect({
-		socket: {
-			close() {
-				resolve(received);
-			},
-			data(_, chunk) {
-				received += chunk.toString();
-			},
-			open(socket) {
-				socket.write(
-					`${method} ${target} HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n`,
-				);
-			},
+	const socket: Bun.SocketHandler = {
+		close() {
+			resolve(received);
 		},
-		unix,
-	});
+		data(_, chunk) {
+			received += chunk.toString();
+		},
+		open(opened) {
+			opened.write(
+				`${method} ${target} HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n`,
+			);
+		},
+	};
+
+	await (typeof address === "number"
+		? Bun.connect({ hostname: "127.0.0.1", port: address, socket })
+		: Bun.connect({ socket, unix: address }));
 
 	const raw = await promise;
 
@@ -216,26 +220,10 @@ describe("core/cudenix server", () => {
 			yield { data: 1 };
 		});
 
-		it.each([1, 4])(
-			"should refuse to listen with idleTimeout %p when the app has an event stream",
-			(idleTimeout) => {
-				const app = new Cudenix(streams);
-				const serve = spyOn(Bun, "serve");
-
-				try {
-					expect(() => app.listen({ idleTimeout, unix: socketPath() })).toThrow(
-						`listen idleTimeout ${idleTimeout} closes event streams on a unix socket, where Bun cuts any response after about 4 seconds: use 0 or at least 5`,
-					);
-					expect(serve).toHaveBeenCalledTimes(0);
-					expect(app.server).toBeUndefined();
-				} finally {
-					serve.mockRestore();
-				}
-			},
-		);
-
 		it.each([
 			["idleTimeout 0 with an event stream", streams, 0, true],
+			["idleTimeout 1 with an event stream", streams, 1, true],
+			["idleTimeout 4 with an event stream", streams, 4, true],
 			["idleTimeout 5 with an event stream", streams, 5, true],
 			["idleTimeout 10 with an event stream", streams, 10, true],
 			["the default idleTimeout with an event stream", streams, undefined, true],
@@ -751,7 +739,13 @@ describe("core/cudenix server", () => {
 
 				await expectParity(server, WILDCARD_TARGETS);
 
-				for (const path of ["/nope", "/u", "/files", "/static/x"] as const) {
+				for (const path of [
+					"/nope",
+					"/u",
+					"/files",
+					"/static/x",
+					"/opens/mon/10:00",
+				] as const) {
 					const live = await server.fetch(path);
 
 					expect({ body: await live.text(), path }).toEqual({ body: "spa", path });
@@ -802,8 +796,34 @@ describe("core/cudenix server", () => {
 		it.each([
 			["/09:30", "09:30"],
 			["/v1/:id/books:batchGet", "books:batchGet"],
-			["/*draft", "*draft"],
 		] as const)(
+			"should serve the compiled route %p, whose colon Bun reads literally, next to listen routes",
+			async (path, segment) => {
+				const target = path.replace(":id", "7");
+
+				await using server = serveApp(
+					new Module()
+						.route("GET", path as "/x", ok("compiled"))
+						.route("GET", "/v1/:id", ok("parent")),
+					{ listen: { routes: { "/x": new Response("x") } } },
+				);
+
+				await expectParity(server, [
+					["PURGE", target as "/x"],
+					["DELETE", target as "/x"],
+				]);
+
+				const compiled = await server.fetch(target as "/x");
+				const other = await server.fetch(target.replace(segment, "other") as "/x");
+				const declared = await server.fetch("/x");
+
+				expect(await compiled.text()).toBe("compiled");
+				expect(other.status).toBe(404);
+				expect(await declared.text()).toBe("x");
+			},
+		);
+
+		it.each([["/*draft", "*draft"]] as const)(
 			"should serve the compiled route %p, whose segment Bun reads as a pattern, next to listen routes",
 			async (path, segment) => {
 				const target = path.replace(":id", "7");
@@ -831,9 +851,35 @@ describe("core/cudenix server", () => {
 		);
 
 		it.each([
-			["/09:30", "09:30"],
-			["/*draft", "*draft"],
+			["/09:30", "/09:30", "/09:31"],
+			["/v1/:id/books:batchGet", "/v1/7/books:batchGet", "/v1/7/books:other"],
 		] as const)(
+			'should serve "/*" next to the compiled route %p, whose literal key covers it',
+			async (path, target, other) => {
+				await using server = serveApp(
+					new Module().route("GET", path as "/x", ok("compiled")),
+					{ listen: { routes: { "/*": new Response("spa") } } },
+				);
+
+				await expectParity(server, [
+					["GET", target],
+					["HEAD", target],
+					["DELETE", target],
+				]);
+
+				for (const [url, body] of [
+					[target, "compiled"],
+					[other, "spa"],
+					["/nope", "spa"],
+				] as const) {
+					const live = await server.fetch(url);
+
+					expect({ body: await live.text(), url }).toEqual({ body, url });
+				}
+			},
+		);
+
+		it.each([["/*draft", "*draft"]] as const)(
 			'should throw when "/*" leaves no key to cover the compiled route %p',
 			(path, segment) => {
 				const app = new Cudenix(new Module().route("GET", path as "/x", ok("compiled")));
@@ -997,18 +1043,21 @@ describe("core/cudenix server", () => {
 			}
 		});
 
-		it('should still close the connection when a method outside its nine reaches a method map under "/*"', async () => {
+		it('should see Bun hand fetch a method outside its nine that reaches a method map under "/*", and answer a method it does not know with 501', async () => {
 			const unix = socketPath();
 			const server = Bun.serve({
 				development: false,
-				fetch: () => new Response("fetch"),
+				fetch: (request) => new Response(`fetch ${request.method}`),
 				routes: { "/*": { GET: () => new Response("spa") } },
 				unix,
 			});
 
 			try {
-				expect(await rawStatusAndBody(unix, "PURGE", "/x")).toBe("closed");
-				expect(await rawStatusAndBody(unix, "POST", "/x")).toBe("200 fetch");
+				expect(await rawStatusAndBody(unix, "PURGE", "/x")).toBe("200 fetch PURGE");
+				expect(await rawStatusAndBody(unix, "PROPFIND", "/x")).toBe("200 fetch PROPFIND");
+				expect(await rawStatusAndBody(unix, "POST", "/x")).toBe("200 fetch POST");
+				expect(await rawStatusAndBody(unix, "GET", "/x")).toBe("200 spa");
+				expect(await rawStatusAndBody(unix, "FOO", "/x")).toBe("501 ");
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
@@ -1611,41 +1660,261 @@ describe("core/cudenix server", () => {
 			}
 		});
 
-		it("should answer a HEAD served through Bun.serve({ fetch: app.fetch }) with the length and Date of listen", async () => {
-			const unix = socketPath();
+		it.each(["listen", "Bun.serve({ fetch: app.fetch })"] as const)(
+			"should answer a HEAD under %s as Bun does: the length of its GET with a body, none without one, and one Date",
+			async (mount) => {
+				const unix = socketPath();
+				const app = new Cudenix(
+					new Module()
+						.route("GET", "/static", ok("hello"))
+						.route("GET", "/dynamic/:id", (context) =>
+							ok(`id ${context.request.params.id}`),
+						)
+						.route("GET", "/empty", () => ok(undefined, { status: 200 })),
+				);
+				const server =
+					mount === "listen"
+						? app.listen({ unix })
+						: Bun.serve({ fetch: app.fetch, unix });
+				const connection = await openRawConnection(unix);
+
+				try {
+					for (const [path, getLength, headLength] of [
+						["/static", "5", "5"],
+						["/dynamic/7", "4", "4"],
+						["/missing", "0", null],
+						["/empty", "0", null],
+					] as const) {
+						const get = await connection.send(
+							`GET ${path} HTTP/1.1\r\nhost: localhost\r\n\r\n`,
+						);
+						const head = await connection.send(
+							`HEAD ${path} HTTP/1.1\r\nhost: localhost\r\n\r\n`,
+							true,
+						);
+
+						expect([
+							path,
+							get.headers.get("content-length"),
+							head.status,
+							head.headers.get("content-length"),
+						]).toEqual([path, getLength, get.status, headLength]);
+						expect(head.headers.get("date")).toMatch(
+							/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/u,
+						);
+					}
+
+					const memory = await app.fetch(
+						new Request("http://localhost/static", { method: "HEAD" }),
+					);
+
+					expect(memory.body).toBeNull();
+				} finally {
+					connection.close();
+					await server.stop(true);
+					await rm(unix, { force: true });
+				}
+			},
+		);
+
+		it("should see Bun hand its server to fetch through server.fetch(), which cudenix then answers as served", async () => {
+			const seen: [number, boolean][] = [];
+			const bun = Bun.serve({
+				fetch(request: Request, ...rest: unknown[]) {
+					seen.push([rest.length + 1, rest[0] === bun]);
+
+					return new Response(new URL(request.url).pathname);
+				},
+				hostname: "127.0.0.1",
+				port: 0,
+			});
 			const app = new Cudenix(
 				new Module()
 					.route("GET", "/static", ok("hello"))
-					.route("GET", "/dynamic/:id", (context) =>
-						ok(`id ${context.request.params.id}`),
-					),
+					.route("GET", "/file", () => ok(Bun.file("/definitely/missing/file.txt"))),
 			);
-			const server = Bun.serve({ fetch: app.fetch, unix });
+			const server = Bun.serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
 
 			try {
-				for (const path of ["/static", "/dynamic/7", "/missing"]) {
-					const get = await fetch(`http://localhost${path}`, { unix });
-					const head = await fetch(`http://localhost${path}`, { method: "HEAD", unix });
+				const plain = await bun.fetch("/x");
 
-					await get.arrayBuffer();
+				expect(await plain.text()).toBe("/x");
+				expect(seen).toEqual([[2, true]]);
 
-					expect({
-						date: head.headers.has("date"),
-						length: head.headers.get("content-length"),
-						path,
-					}).toEqual({ date: true, length: get.headers.get("content-length"), path });
+				const head = await server.fetch(
+					new Request(`http://127.0.0.1:${server.port}/static`, { method: "HEAD" }),
+				);
+				const memory = await app.fetch(
+					new Request(`http://127.0.0.1:${server.port}/static`, { method: "HEAD" }),
+				);
+				const file = await server.fetch("/file");
+
+				expect([head.status, await head.text()]).toEqual([200, "hello"]);
+				expect(memory.body).toBeNull();
+				expect(file.status).toBe(200);
+				expect(
+					await file.text().catch((error: unknown) => (error as Error).message),
+				).toContain("ENOENT");
+			} finally {
+				await bun.stop(true);
+				await server.stop(true);
+			}
+		});
+
+		it("should see Bun keep a method it does not know on a Request and hand it with its server to fetch through server.fetch(), while on the wire it answers 501 or 400 before fetch", async () => {
+			const unix = socketPath();
+			const seen: [string, boolean][] = [];
+			const server = Bun.serve({
+				fetch(request: Request, ...rest: unknown[]) {
+					seen.push([request.method, rest[0] === server]);
+
+					return new Response(`fetch ${request.method}`);
+				},
+				unix,
+			});
+			const methods = [
+				["FOO", "501 "],
+				["x-custom", "501 "],
+				["constructor", "501 "],
+				["toString", "501 "],
+				["valueOf", "501 "],
+				["__proto__", "400 "],
+				["A1", "400 "],
+				["A.B", "400 "],
+			] as const;
+
+			try {
+				for (const [method, wire] of methods) {
+					const request = new Request("http://localhost/x", { method });
+					const handed = await server.fetch(request);
+
+					expect([method, request.method, handed.status, await handed.text()]).toEqual([
+						method,
+						method,
+						200,
+						`fetch ${method}`,
+					]);
+					expect([method, await rawStatusAndBody(unix, method, "/x")]).toEqual([
+						method,
+						wire,
+					]);
 				}
 
-				const memory = await app.fetch(
-					new Request("http://localhost/static", { method: "HEAD" }),
-				);
-
-				expect(memory.body).toBeNull();
+				expect(seen).toEqual(methods.map(([method]) => [method, true]));
 			} finally {
 				await server.stop(true);
 				await rm(unix, { force: true });
 			}
 		});
+
+		it.each([
+			["listen", "a unix socket"],
+			["listen", "TCP"],
+			["Bun.serve({ fetch: app.fetch })", "a unix socket"],
+			["Bun.serve({ fetch: app.fetch })", "TCP"],
+		] as const)(
+			"should answer a method Bun does not know in memory and through server.fetch() as Bun answers it under %s on %s, without running a route, and leave one Bun knows without a route to the miss",
+			async (mount, transport) => {
+				const unix = socketPath();
+
+				let calls = 0;
+
+				const app = new Cudenix(
+					new Module()
+						.route("GET", "/a", () => {
+							calls++;
+
+							return ok("a");
+						})
+						.route("GET", "/b/...rest", () => {
+							calls++;
+
+							return ok("rest");
+						}),
+				);
+				const options = transport === "TCP" ? { hostname: "127.0.0.1", port: 0 } : { unix };
+				const server =
+					mount === "listen"
+						? app.listen(options)
+						: Bun.serve({ fetch: app.fetch, ...options });
+				const address = transport === "TCP" ? server.port! : unix;
+
+				try {
+					for (const method of [
+						"FOO",
+						"X-CUSTOM",
+						"x-custom",
+						"constructor",
+						"toString",
+						"valueOf",
+						"hasOwnProperty",
+						"__proto__",
+						"A1",
+						"A.B",
+					]) {
+						for (const path of ["/a", "/b/c", "/missing"]) {
+							const memory = await app.fetch(
+								new Request(`http://localhost${path}`, { method }),
+							);
+							const handed = await server.fetch(
+								new Request(`http://localhost${path}`, { method }),
+							);
+							const answer = `${memory.status} ${await memory.text()}`;
+
+							expect([
+								method,
+								path,
+								await rawStatusAndBody(address, method, path),
+								`${handed.status} ${await handed.text()}`,
+							]).toEqual([method, path, answer, answer]);
+							expect([method, memory.status]).toEqual([
+								method,
+								method === "__proto__" || method === "A1" || method === "A.B"
+									? 400
+									: 501,
+							]);
+						}
+					}
+
+					for (const method of ["PURGE", "PROPFIND", "M-SEARCH", "SOURCE"]) {
+						for (const [path, status] of [
+							["/a", 405],
+							["/b/c", 405],
+							["/missing", 404],
+						] as const) {
+							const memory = await app.fetch(
+								new Request(`http://localhost${path}`, { method }),
+							);
+							const handed = await server.fetch(
+								new Request(`http://localhost${path}`, { method }),
+							);
+
+							expect([
+								method,
+								path,
+								await rawStatusAndBody(address, method, path),
+								handed.status,
+								handed.headers.get("allow"),
+								await handed.text(),
+							]).toEqual([
+								method,
+								path,
+								`${status} `,
+								memory.status,
+								memory.headers.get("allow"),
+								await memory.text(),
+							]);
+							expect([method, path, memory.status]).toEqual([method, path, status]);
+						}
+					}
+
+					expect(calls).toBe(0);
+				} finally {
+					await server.stop(true);
+					await rm(unix, { force: true });
+				}
+			},
+		);
 
 		it("should answer a HEAD with the Date of listen through Bun.serve({ fetch: app.fetch }) in an app without a GET", async () => {
 			const unix = socketPath();

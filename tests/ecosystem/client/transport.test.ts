@@ -14,6 +14,7 @@ import {
 } from "@/ecosystem/client/transport";
 
 import { rejection } from "../../helpers/rejection";
+import { TLS } from "../../helpers/tls";
 
 const restores: { mockRestore: () => void }[] = [];
 
@@ -470,11 +471,22 @@ describe("appTransport parity with fetch", () => {
 		});
 	});
 
-	it("should send the Bun options of the init to another origin", async () => {
+	it("should send a redirect to another origin, and the rest of its chain, to the network and not to the unix socket of the init", async () => {
 		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
-		const other = Bun.serve({
-			fetch: (request) => new Response(new URL(request.url).pathname),
+		const socket = Bun.serve({
+			fetch: (request) => new Response(`socket ${new URL(request.url).pathname}`),
 			unix,
+		});
+		const tcp = Bun.serve({
+			fetch: (request) => {
+				const { pathname } = new URL(request.url);
+
+				return pathname === "/hop"
+					? Response.redirect("/there", 302)
+					: new Response(`tcp ${pathname}`);
+			},
+			hostname: "127.0.0.1",
+			port: 0,
 		});
 
 		try {
@@ -482,7 +494,7 @@ describe("appTransport parity with fetch", () => {
 				new Module().route("GET", "/away", () =>
 					ok(
 						new Response(undefined, {
-							headers: { location: "http://other.test/there" },
+							headers: { location: `http://127.0.0.1:${tcp.port}/hop` },
 							status: 302,
 						}),
 					),
@@ -494,16 +506,71 @@ describe("appTransport parity with fetch", () => {
 				init,
 			);
 
-			expect(await response.text()).toBe("/there");
-			expect([response.redirected, response.url]).toEqual([true, "http://other.test/there"]);
+			expect(await response.text()).toBe("tcp /there");
+			expect([response.redirected, response.url]).toEqual([
+				true,
+				`http://127.0.0.1:${tcp.port}/there`,
+			]);
 		} finally {
-			await other.stop(true);
+			await Promise.all([socket.stop(true), tcp.stop(true)]);
+			await rm(unix, { force: true });
+		}
+	});
+
+	it("should still send the other Bun options of the init, tls included, to another origin beside a unix socket", async () => {
+		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
+		const socket = Bun.serve({
+			fetch: (request) => new Response(`socket ${new URL(request.url).pathname}`),
+			unix,
+		});
+		const secure = Bun.serve({
+			fetch: (request) => {
+				const { pathname } = new URL(request.url);
+
+				return pathname === "/hop"
+					? Response.redirect("/there", 302)
+					: new Response(`tls ${pathname}`);
+			},
+			hostname: "127.0.0.1",
+			port: 0,
+			tls: TLS,
+		});
+
+		try {
+			const away = new Cudenix(
+				new Module().route("GET", "/away", () =>
+					ok(
+						new Response(undefined, {
+							headers: { location: `https://127.0.0.1:${secure.port}/hop` },
+							status: 302,
+						}),
+					),
+				),
+			);
+			const trusting = { method: "GET", tls: { rejectUnauthorized: false }, unix };
+			const strict = { method: "GET", unix };
+			const response = await appTransport(away)(
+				new Request(`${APP_ORIGIN}/away`, trusting),
+				trusting,
+			);
+
+			expect(await response.text()).toBe("tls /there");
+			expect([response.redirected, response.url]).toEqual([
+				true,
+				`https://127.0.0.1:${secure.port}/there`,
+			]);
+			expect(
+				await rejection(
+					appTransport(away)(new Request(`${APP_ORIGIN}/away`, strict), strict),
+				),
+			).toMatchObject({ code: "DEPTH_ZERO_SELF_SIGNED_CERT" });
+		} finally {
+			await Promise.all([socket.stop(true), secure.stop(true)]);
 			await rm(unix, { force: true });
 		}
 	});
 
 	it("should abort a redirect to another origin with the call signal", async () => {
-		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
 		const started = Promise.withResolvers<void>();
 		const aborted = Promise.withResolvers<boolean>();
 		const other = Bun.serve({
@@ -520,7 +587,8 @@ describe("appTransport parity with fetch", () => {
 
 				return new Response("late");
 			},
-			unix,
+			hostname: "127.0.0.1",
+			port: 0,
 		});
 
 		try {
@@ -528,7 +596,7 @@ describe("appTransport parity with fetch", () => {
 				new Module().route("GET", "/away", () =>
 					ok(
 						new Response(undefined, {
-							headers: { location: "http://other.test/slow" },
+							headers: { location: `http://127.0.0.1:${other.port}/slow` },
 							status: 302,
 						}),
 					),
@@ -536,7 +604,7 @@ describe("appTransport parity with fetch", () => {
 			);
 			const controller = new AbortController();
 			const reason = new Error("stop");
-			const init = { method: "GET", signal: controller.signal, unix };
+			const init = { method: "GET", signal: controller.signal };
 			const pending = appTransport(away)(new Request(`${APP_ORIGIN}/away`, init), init);
 
 			await started.promise;
@@ -546,13 +614,12 @@ describe("appTransport parity with fetch", () => {
 			expect(await aborted.promise).toBe(true);
 		} finally {
 			await other.stop(true);
-			await rm(unix, { force: true });
 		}
 	});
 });
 
 describe("urlTransport", () => {
-	it("should follow every redirect hop over the unix socket of the init, a form included", async () => {
+	it("should let Bun's fetch follow every same-origin hop over the unix socket of the init, a form included", async () => {
 		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
 		const server = Bun.serve({
 			fetch: async (request) => {
@@ -607,10 +674,16 @@ describe("urlTransport", () => {
 		}
 	});
 
-	it("should leave a manual or error redirect over the unix socket to Bun's fetch", async () => {
+	it("should hand a followed, manual or error redirect over the unix socket to Bun's fetch with the redirect of the call", async () => {
 		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
 		const fetchSpy = spyOn(globalThis, "fetch");
-		const server = Bun.serve({ fetch: () => Response.redirect("/b", 302), unix });
+		const server = Bun.serve({
+			fetch: (request) =>
+				new URL(request.url).pathname === "/a"
+					? Response.redirect("/b", 302)
+					: new Response("b"),
+			unix,
+		});
 
 		restores.push(fetchSpy);
 
@@ -623,6 +696,7 @@ describe("urlTransport", () => {
 			const failed = await rejection(
 				urlTransport(new Request("http://localhost/a", { redirect: "error" }), init),
 			);
+			const followed = await urlTransport(new Request("http://localhost/a"), init);
 
 			expect([manual.status, manual.headers.get("location"), manual.redirected]).toEqual([
 				302,
@@ -631,9 +705,20 @@ describe("urlTransport", () => {
 			]);
 			expect(failed).toBeInstanceOf(TypeError);
 			expect((failed as { code?: string }).code).toBe("UnexpectedRedirect");
-			expect(fetchSpy.mock.calls.map(([, options]): unknown => options)).toEqual([
-				init,
-				init,
+			expect([followed.redirected, followed.url, await followed.text()]).toEqual([
+				true,
+				"http://localhost/b",
+				"b",
+			]);
+			expect(
+				fetchSpy.mock.calls.map(([request, options]): unknown => [
+					(request as Request).redirect,
+					options,
+				]),
+			).toEqual([
+				["manual", init],
+				["error", init],
+				["follow", init],
 			]);
 		} finally {
 			await server.stop(true);
@@ -641,7 +726,7 @@ describe("urlTransport", () => {
 		}
 	});
 
-	it("should leave a manual or error redirect of a call over the unix socket to Bun's fetch and follow the rest", async () => {
+	it("should hand back, reject or follow a redirect of a call over the unix socket like Bun's fetch", async () => {
 		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
 		const app = new Cudenix(
 			new Module()
@@ -663,32 +748,101 @@ describe("urlTransport", () => {
 			]).toEqual([302, "/b", false]);
 			expect(failed).toBeInstanceOf(TypeError);
 			expect((failed as { code?: string }).code).toBe("UnexpectedRedirect");
-			expect([followed.content, followed.raw.redirected]).toEqual(["b", true]);
+			expect([followed.content, followed.raw.redirected, followed.raw.url]).toEqual([
+				"b",
+				true,
+				"http://localhost/b",
+			]);
 		} finally {
 			await server.stop(true);
 			await rm(unix, { force: true });
 		}
 	});
 
-	it("should still see Bun follow a redirect of a unix socket over TCP", async () => {
+	it("should see Bun follow a same-origin redirect over the unix socket and send another origin to the network", async () => {
 		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
-		const server = Bun.serve({
-			fetch: (request) =>
-				new URL(request.url).pathname === "/a"
-					? Response.redirect("/b", 302)
-					: new Response("unix"),
-			unix,
-		});
 		const tcp = Bun.serve({
 			fetch: (request) => new Response(`tcp ${new URL(request.url).pathname}`),
 			hostname: "127.0.0.1",
 			port: 0,
 		});
+		const away = `http://127.0.0.1:${tcp.port}/there`;
+		const server = Bun.serve({
+			fetch: (request) => {
+				const { pathname } = new URL(request.url);
+
+				if (pathname === "/a") {
+					return Response.redirect("/b", 302);
+				}
+
+				return pathname === "/away"
+					? Response.redirect(away, 302)
+					: new Response(`unix ${pathname}`);
+			},
+			unix,
+		});
 
 		try {
-			const response = await fetch(`http://127.0.0.1:${tcp.port}/a`, { unix });
+			const same = await fetch(`http://127.0.0.1:${tcp.port}/a`, { unix });
+			const other = await fetch("http://localhost/away", { unix });
 
-			expect([response.redirected, await response.text()]).toEqual([true, "tcp /b"]);
+			expect([same.redirected, same.url, await same.text()]).toEqual([
+				true,
+				`http://127.0.0.1:${tcp.port}/b`,
+				"unix /b",
+			]);
+			expect([other.redirected, other.url, await other.text()]).toEqual([
+				true,
+				away,
+				"tcp /there",
+			]);
+		} finally {
+			await Promise.all([server.stop(true), tcp.stop(true)]);
+			await rm(unix, { force: true });
+		}
+	});
+
+	it("should follow a same-origin redirect over the unix socket and send another origin to the network through client(app) as Bun's fetch does", async () => {
+		const unix = `${tmpdir()}/cudenix-${crypto.randomUUID()}.sock`;
+		const tcp = Bun.serve({
+			fetch: (request) => {
+				const { pathname } = new URL(request.url);
+
+				return pathname === "/hop"
+					? Response.redirect("/there", 302)
+					: new Response(`tcp ${pathname}`);
+			},
+			hostname: "127.0.0.1",
+			port: 0,
+		});
+		const app = new Cudenix(
+			new Module()
+				.route("GET", "/a", () => ok(Response.redirect("/b", 302)))
+				.route("GET", "/away", () =>
+					ok(Response.redirect(`http://127.0.0.1:${tcp.port}/hop`, 302)),
+				)
+				.route("GET", "/b", () => ok("socket /b"))
+				.route("GET", "/hop", () => ok("socket /hop"))
+				.route("GET", "/there", () => ok("socket /there")),
+		);
+		const server = app.listen({ unix });
+		const viaFetch = async (path: string) => {
+			const response = await fetch(`http://localhost${path}`, { unix });
+
+			return [response.status, response.redirected, response.url, await response.text()];
+		};
+
+		try {
+			const api = client(app, { unix });
+			const same = await api.a.get();
+			const other = await api.away.get();
+
+			expect([same.status, same.raw.redirected, same.raw.url, same.content]).toEqual(
+				await viaFetch("/a"),
+			);
+			expect([other.status, other.raw.redirected, other.raw.url, other.content]).toEqual(
+				await viaFetch("/away"),
+			);
 		} finally {
 			await Promise.all([server.stop(true), tcp.stop(true)]);
 			await rm(unix, { force: true });
@@ -709,7 +863,7 @@ describe("urlTransport", () => {
 		expect(spy).toHaveBeenCalledWith(request, undefined);
 	});
 
-	it("should pass the Bun fetch options that a Request does not carry, except decompress", async () => {
+	it("should pass the Bun fetch options that a Request does not carry, except decompress, and no redirect of its own over a unix socket", async () => {
 		const response = new Response("x");
 		const spy = spyOn(globalThis, "fetch").mockImplementation(
 			(async () => response) as unknown as typeof fetch,
@@ -734,7 +888,6 @@ describe("urlTransport", () => {
 		expect(spy).toHaveBeenCalledWith(request, {
 			protocol: "http1.1",
 			proxy: false,
-			redirect: "manual",
 			session,
 			tls: { rejectUnauthorized: false },
 			unix: "/tmp/a.sock",

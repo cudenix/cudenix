@@ -95,9 +95,19 @@ const variant = (
 const VARIANTS: readonly BenchVariant<Engine>[] = [
 	{ load: (root, copy) => load(root, copy), name: "current" },
 	variant("zstd default level", [["ZSTD_OPTIONS = { level: 1 }", "ZSTD_OPTIONS = {}"]]),
-	variant("gzip level 1", [["? Bun.gzipSync(body)", "? Bun.gzipSync(body, { level: 1 })"]]),
-	variant("x zlib at every size", [["body.length < GZIP_LIBDEFLATE_FROM", "true"]]),
-	variant("libdeflate at every size", [["body.length < GZIP_LIBDEFLATE_FROM", "false"]]),
+	variant("gzip level 1", [
+		["return Bun.gzipSync(body);", "return Bun.gzipSync(body, { level: 1 });"],
+	]),
+	variant(
+		"libdeflate at every size",
+		[
+			[
+				"return Bun.gzipSync(body);",
+				'return Bun.gzipSync(body, { level: 5, library: "libdeflate" });',
+			],
+		],
+		true,
+	),
 	variant("br q4", [["BROTLI_OPTIONS = { level: 2 }", "BROTLI_OPTIONS = { level: 4 }"]]),
 	variant(
 		"CompressionStream",

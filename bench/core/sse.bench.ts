@@ -253,9 +253,6 @@ const SERVED_KEEP_ALIVE = `	if (!beat.wrote && beat.controller !== undefined) {
 
 const SELECT = "		if (!served) {";
 
-const KEEP_ALIVE_FOR = `export const keepAliveFor = (server: Bun.Server<unknown>): Ticker => {
-`;
-
 const SHARED_TICKER = "export const keepAlive = createTicker(KEEP_ALIVE_INTERVAL);";
 
 const TWO_ARGUMENT_THEN = [
@@ -354,19 +351,7 @@ const PULLED_WHEN_SERVED = [
 
 const DIRECT = [[SELECT, "		if (false) {"]] as const satisfies readonly Replacement[];
 
-const KEEP_ALIVE_IN_MEMORY = [
-	KEEP_ALIVE_FOR,
-	`${KEEP_ALIVE_FOR}	if (server === undefined) {
-		return keepAlive;
-	}
-
-`,
-] as const satisfies Replacement;
-
-const DIRECT_IN_MEMORY = [KEEP_ALIVE_IN_MEMORY] as const satisfies readonly Replacement[];
-
 const DIRECT_WITH_TIMERS = [
-	KEEP_ALIVE_IN_MEMORY,
 	[
 		SHARED_TICKER,
 		`const timers = new Map<() => void, ReturnType<typeof setInterval>>();
@@ -490,7 +475,7 @@ const VARIANTS: BenchVariant<Subject>[] = [
 	variant("first chunk in pull", FIRST_CHUNK_IN_PULL),
 	variant("no keep-alive", NO_KEEP_ALIVE),
 	variant("pulled when served", [], PULLED_WHEN_SERVED),
-	variant("direct in memory", DIRECT_IN_MEMORY, DIRECT),
+	variant("direct in memory", [], DIRECT),
 	variant("direct with a timer per stream", DIRECT_WITH_TIMERS, DIRECT),
 	variant("window watched on every stream", [], WINDOW_ON_EVERY_STREAM),
 	variant("no memory window", [], NO_MEMORY_WINDOW),

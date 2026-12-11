@@ -77,5 +77,29 @@ await runBench<Subject, string>({
 			load: load((source) => patch(source, [["if (isNative)", "if (false)"]])),
 			name: "tolerant loop only",
 		},
+		{
+			decided: true,
+			load: load((source) =>
+				patch(source, [
+					[
+						"if (i + 2 >= length) {\n      decoded += value.slice(i);\n      break;\n    }\n",
+						"",
+					],
+				]),
+			),
+			name: "no length guard",
+		},
+		{
+			decided: true,
+			load: load((source) =>
+				patch(source, [
+					[
+						'const nextPercentIndex = value.indexOf("%", i + 1);\n      if (nextPercentIndex === -1) {\n        decoded += value.slice(i);\n        break;\n      }\n      decoded += value.slice(i, nextPercentIndex);\n      i = nextPercentIndex;\n      continue;',
+						'decoded += "%";\n      i++;\n      continue;',
+					],
+				]),
+			),
+			name: "one char from a broken escape",
+		},
 	],
 });

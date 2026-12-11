@@ -10,7 +10,7 @@ type ListenRoutes = Readonly<Record<string, Bun.Serve.BaseRouteValue>>;
 
 const PARAM_SEGMENT = /\/:[^/]+/gu;
 
-const isPatternKey = (key: string): boolean => key.includes("*") || key.includes(":");
+const isPatternKey = (key: string): boolean => key.includes("*") || key.includes("/:");
 
 const isMethodMap = (value: unknown): boolean =>
 	typeof value === "object" &&
@@ -57,7 +57,7 @@ export const joinRoutes = (
 				continue;
 			}
 
-			// Bun closes the connection when a method outside its nine reaches a method map under "/*"
+			// a function under "/*" hands every method to fetch like a map of the nine, and is the simpler form
 			if (key === "/*") {
 				joined[key] = fetch;
 
@@ -74,7 +74,7 @@ export const joinRoutes = (
 			}
 
 			for (const method of BUN_ROUTE_METHODS) {
-				// compile() registers the HEAD of every static GET but a file, whose HEAD Bun answers with Date and Last-Modified
+				// Bun answers the HEAD of a static GET like the GET itself
 				if (method !== "HEAD" || !(handlers.GET instanceof Response)) {
 					handlers[method] ??= fetch;
 				}

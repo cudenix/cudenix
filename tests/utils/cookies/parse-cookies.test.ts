@@ -39,12 +39,14 @@ describe("parseCookies", () => {
 				{ "a%20b": "v1", c: "d e", f: "g+h", i: "{" },
 			],
 			["decode a value after an escape in a skipped chunk", "%; a=b%20c", { a: "b c" }],
+			["keep a malformed escape literal", "promo=50%_off", { promo: "50%_off" }],
+			["keep a trailing '%' literal", "pct=100%", { pct: "100%" }],
+			["keep a '%' literal before a valid escape", "a=%%41", { a: "%A" }],
 			[
-				"replace a malformed escape and the two characters after it",
-				"promo=50%_off",
-				{ promo: "50�ff" },
+				"replace a truncated sequence and keep the broken escape after it literal",
+				"a=%E0%A4%A",
+				{ a: "�%A" },
 			],
-			["replace a trailing '%'", "pct=100%", { pct: "100�" }],
 		] as const)("should %s", (_, header, expected) => {
 			expect(parseCookies(header)).toEqual(expected);
 			expect(bunCookies(header)).toEqual(expected);

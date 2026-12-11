@@ -1,9 +1,6 @@
 import type { AppState, CompiledRoute } from "@/core/compile/compile";
 import { isInMemory } from "@/core/compile/head";
 import type { Endpoint } from "@/core/compile/router";
-import { isPathFile } from "@/utils/files/is-path-file";
-import { matchesEntityTag } from "@/utils/headers/matches-entity-tag";
-import { stampDate } from "@/utils/headers/stamp-date";
 import { LITERAL_SYNTAX_SOURCE } from "@/utils/paths/encode-path-literal";
 import { isStaticSegment, PLAIN_SEGMENT } from "@/utils/paths/segment-kind";
 import type { HttpMethod } from "@/utils/types/http-method";
@@ -24,8 +21,8 @@ export const BUN_ROUTE_METHODS: ReadonlySet<HttpMethod> = new Set([
 	"TRACE",
 ]);
 
-// Bun matches the raw target, which a client sends with the characters of needsPathEncoding encoded, and reads any ":" as a param
-const NON_NATIVE = new RegExp(String.raw`${LITERAL_SYNTAX_SOURCE}|/\*|[^/]:|\.\.\.`, "u");
+// Bun matches the raw target, which a client sends with the characters of needsPathEncoding encoded
+const NON_NATIVE = new RegExp(String.raw`${LITERAL_SYNTAX_SOURCE}|/\*|\.\.\.`, "u");
 
 export const isNativePath = (path: string): boolean => !NON_NATIVE.test(path);
 
@@ -130,106 +127,6 @@ export const degradeShadowedNatives = (compiled: CompiledRoute[]): void => {
 	}
 };
 
-const NOT_MODIFIED_STATUS = 304;
-const PRECONDITION_FAILED_STATUS = 412;
-
-const entityTagOf = (response: Response, body: Blob): string | undefined => {
-	const declared = response.headers.get("etag");
-
-	if (declared !== null || body.size === 0) {
-		return declared ?? undefined;
-	}
-
-	const hash = new DataView(new ArrayBuffer(8));
-
-	// Bun tags a static route with the xxHash64 of its body as 16 hex digits
-	hash.setBigUint64(0, Bun.hash.xxHash64(Bun.peek(body.bytes()) as Uint8Array));
-
-	return `"${new Uint8Array(hash.buffer).toHex()}"`;
-};
-
-interface StaticHead {
-	readonly etag: string | undefined;
-	readonly failed: Response | undefined;
-	readonly head: Response;
-	readonly unchanged: Response | undefined;
-}
-
-const preconditionFailedOf = (headers: Headers): Response => {
-	const failed = new Headers(headers);
-
-	failed.set("content-length", "0");
-
-	return new Response(undefined, { headers: failed, status: PRECONDITION_FAILED_STATUS });
-};
-
-const buildStaticHead = (response: Response): StaticHead => {
-	const body = Bun.peek(response.clone().blob()) as Blob;
-	const etag = entityTagOf(response, body);
-	const isOk = response.status === 200;
-
-	if (etag === undefined) {
-		return {
-			etag,
-			failed: isOk ? preconditionFailedOf(response.headers) : undefined,
-			head: response,
-			unchanged: undefined,
-		};
-	}
-
-	const headers = new Headers(response.headers);
-
-	headers.set("etag", etag);
-
-	const head = new Response(body, {
-		headers,
-		status: response.status,
-		statusText: response.statusText,
-	});
-
-	if (!isOk) {
-		return { etag, failed: undefined, head, unchanged: undefined };
-	}
-
-	const notModified = new Headers(headers);
-
-	notModified.delete("content-length");
-
-	return {
-		etag,
-		failed: preconditionFailedOf(headers),
-		head,
-		unchanged: new Response(undefined, { headers: notModified, status: NOT_MODIFIED_STATUS }),
-	};
-};
-
-// Bun derives the HEAD of a static GET with its ETag, its 412 and its 304 but without Date, so cudenix derives it the same way, on the first HEAD that hashing the body waits for, and stamps the date
-const createStaticHead = (response: Response): NativeFallback => {
-	let built: StaticHead | undefined;
-
-	return (request): Response => {
-		const { etag, failed, head, unchanged } = (built ??= buildStaticHead(response));
-
-		if (failed !== undefined) {
-			const { headers } = request;
-			const required = headers.get("if-match");
-
-			// Bun ignores an empty condition, which as a list would match nothing
-			if (required && !matchesEntityTag(required, etag, false)) {
-				return stampDate(failed.clone());
-			}
-
-			const cached = headers.get("if-none-match");
-
-			if (unchanged !== undefined && cached && matchesEntityTag(cached, etag, true)) {
-				return stampDate(unchanged.clone());
-			}
-		}
-
-		return stampDate(head.clone());
-	};
-};
-
 // apart from registerNativeRoute, so an app without static routes never compiles it
 const registerStaticRoute = (
 	pathRoutes: AppState["routes"][string],
@@ -238,7 +135,15 @@ const registerStaticRoute = (
 	response: Response,
 	content: unknown,
 ): boolean => {
-	const { dispatch } = endpoint;
+	// Bun answers the HEAD of a static GET like the GET itself, tags any other method of a static Response with an ETag, and gives a static HEAD a Content-Length 0 and conditionals that memory never sends, after registering it about twice as slowly as a handler
+	if (method !== "GET") {
+		return (
+			method === "HEAD" &&
+			endpoint.route.method === "GET" &&
+			pathRoutes.GET instanceof Response
+		);
+	}
+
 	// an in-memory body names its type and is no file, and no content leaves no body, so only the others are read to choose
 	const isRead = content !== undefined && !isInMemory(content);
 	const settled = isRead ? Bun.peek(response.clone().blob()) : undefined;
@@ -248,26 +153,12 @@ const registerStaticRoute = (
 	}
 
 	const body = settled as Blob | undefined;
-	const isDerived = endpoint.route.method === "GET" && pathRoutes.GET instanceof Response;
 
-	if (method !== "HEAD") {
-		// a static Response route tags every method with an ETag, which a PUT must not send, and names no type for an untyped body, which Bun sniffs only from a handler
-		pathRoutes[method] =
-			method === "GET" &&
-			(body === undefined || body.size === 0 || response.headers.has("content-type"))
-				? response
-				: dispatch;
-	} else if (body !== undefined && isPathFile(body)) {
-		// Bun stats a file route on each request and answers its HEAD with Date and Last-Modified
-		if (!isDerived) {
-			pathRoutes.HEAD = dispatch;
-		}
-	} else if (isDerived) {
-		pathRoutes.HEAD = createStaticHead(response);
-	} else {
-		// Bun hands a method it does not know to fetch as GET when a static Response sits under HEAD
-		pathRoutes.HEAD = (): Response => stampDate(response.clone());
-	}
+	// a static Response names no type for an untyped body, which Bun sniffs only from a handler
+	pathRoutes[method] =
+		body === undefined || body.size === 0 || response.headers.has("content-type")
+			? response
+			: endpoint.dispatch;
 
 	return true;
 };

@@ -747,7 +747,7 @@ describe("core/compile/allow", () => {
 			expect(seen).toEqual([{ dir: "docs", name: "a/b" }]);
 		});
 
-		it("should stamp the date on a served HEAD that a refusing rest hands to the route after it", async () => {
+		it("should let Bun date a served HEAD that a refusing rest hands to the route after it", async () => {
 			await using server = serveApp(
 				new Module()
 					.route("GET", "/static/...path", ok("static"))
@@ -848,7 +848,7 @@ describe("core/compile/allow", () => {
 			}
 		});
 
-		it("should answer a served HEAD 404 and 405 through the chain with a Date and no body", async () => {
+		it("should answer a served HEAD 404 and 405 through the chain with no body, and leave its Date to Bun", async () => {
 			await using server = serveApp(
 				new Module()
 					.middleware(tagged("root") as never)
@@ -868,21 +868,24 @@ describe("core/compile/allow", () => {
 					new Request(server.url(path), { method: "HEAD" }),
 				);
 
-				for (const response of [served, explicit]) {
+				for (const [response, isDated] of [
+					[served, true],
+					[explicit, false],
+				] as const) {
 					expect([
 						path,
 						response.status,
 						response.headers.get("x-tag"),
 						response.headers.has("date"),
 						await response.text(),
-					]).toEqual([path, status, "root", true, ""]);
+					]).toEqual([path, status, "root", isDated, ""]);
 				}
 
 				expect([memory.status, memory.headers.get("x-tag")]).toEqual([status, "root"]);
 			}
 		});
 
-		it("should stamp the Date on a served HEAD 404 and on the 405 of a path without links in an app with links elsewhere", async () => {
+		it("should send Bun's Date on a served HEAD 404 and on the 405 of a path without links in an app with links elsewhere", async () => {
 			await using server = serveApp(
 				new Module()
 					.route("POST", "/plain", () => ok("plain"))

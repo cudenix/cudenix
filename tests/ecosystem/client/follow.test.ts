@@ -67,6 +67,7 @@ const redirects = () =>
 		.route("POST", "/away/:status", ({ request }) =>
 			moved(request.params.status, `${other}/echo`),
 		)
+		.route("GET", "/proxy", async () => ok(await fetch(`${other}/hops/0`)))
 		.route("GET", "/echo", async ({ request }) => echo(request.raw))
 		.route("POST", "/echo", async ({ request }) => echo(request.raw))
 		.route("PUT", "/echo", async ({ request }) => echo(request.raw));
@@ -198,7 +199,11 @@ const SCENARIOS: [string, (api: Api) => Promise<unknown>][] = [
 	],
 ];
 
-const observe = async (pending: Promise<unknown>, base: string): Promise<unknown> => {
+// documented limit: app mode answers its own origin in memory, so those responses read "default" where fetch gives "basic"
+const documentedType = (mode: string, url: string): string =>
+	mode === "app" && !url.startsWith(other) ? "default" : "basic";
+
+const observe = async (pending: Promise<unknown>, base: string, mode: string): Promise<unknown> => {
 	const normalize = (value: unknown): unknown =>
 		typeof value === "string"
 			? value.replaceAll(other, "<other>").replaceAll(base, "<base>")
@@ -206,14 +211,15 @@ const observe = async (pending: Promise<unknown>, base: string): Promise<unknown
 
 	try {
 		const reply = (await pending) as { content: unknown; raw: Response; status: number };
+		const { type, url } = reply.raw;
 
 		return {
 			content: reply.content,
 			location: reply.raw.headers.get("location"),
 			redirected: reply.raw.redirected,
 			status: reply.status,
-			type: reply.raw.type,
-			url: normalize(reply.raw.url),
+			type: type === documentedType(mode, url) ? "<documented type>" : type,
+			url: normalize(url),
 		};
 	} catch (error) {
 		const thrown = error as Error & Record<string, unknown>;
@@ -234,7 +240,7 @@ describe("ecosystem/client/follow", () => {
 		const seen: Record<string, unknown> = {};
 
 		for (const [mode, { api, base }] of Object.entries(MODES)) {
-			seen[mode] = await observe(call(api), base);
+			seen[mode] = await observe(call(api), base, mode);
 		}
 
 		expect(seen.app).toEqual(seen.url);
@@ -254,6 +260,90 @@ describe("ecosystem/client/follow", () => {
 			app: "",
 			unix: "http://localhost/hops/0",
 			url: `${tcp.url.origin}/hops/0`,
+		});
+	});
+
+	it("should give response.type default in app mode and basic in url and unix modes, a clone of a fetch response included: documented limit", async () => {
+		const types: Record<string, string[]> = {};
+
+		for (const [mode, { api }] of Object.entries(MODES)) {
+			const direct = await api.hops[":n"].get({ params: { n: "0" } });
+			const followed = await api.hops[":n"].get({ params: { n: "1" } });
+
+			types[mode] = [direct.raw.type, followed.raw.type];
+		}
+
+		const fetched = await fetch(`${tcp.url.origin}/hops/0`);
+
+		expect(types).toEqual({
+			app: ["default", "default"],
+			unix: ["basic", "basic"],
+			url: ["basic", "basic"],
+		});
+		expect([fetched.type, fetched.clone().type]).toEqual(["basic", "basic"]);
+	});
+
+	it("should give response.type default in app mode and basic in url and unix modes with a signal too: documented limit", async () => {
+		const { signal } = new AbortController();
+		const types: Record<string, string[]> = {};
+
+		for (const [mode, { api }] of Object.entries(MODES)) {
+			const direct = await api.hops[":n"].get({ params: { n: "0" }, signal });
+			const followed = await api.hops[":n"].get({ params: { n: "1" }, signal });
+
+			types[mode] = [direct.raw.type, followed.raw.type];
+		}
+
+		expect(types).toEqual({
+			app: ["default", "default"],
+			unix: ["basic", "basic"],
+			url: ["basic", "basic"],
+		});
+	});
+
+	it("should give response.type basic after a hop to another origin in app, url and unix modes, with a signal and without, like Bun's fetch", async () => {
+		const { signal } = new AbortController();
+		const to = `${other}/hops/0`;
+		const types: Record<string, string[]> = {};
+
+		for (const [mode, { api }] of Object.entries(MODES)) {
+			const plain = await api.r[":status"].get({ params: { status: "302" }, query: { to } });
+			const signalled = await api.r[":status"].get({
+				params: { status: "302" },
+				query: { to },
+				signal,
+			});
+
+			types[mode] = [plain.raw.type, signalled.raw.type];
+		}
+
+		const fetched = await fetch(`${tcp.url.origin}/r/302?to=${encodeURIComponent(to)}`, {
+			signal,
+		});
+
+		expect(types).toEqual({
+			app: ["basic", "basic"],
+			unix: ["basic", "basic"],
+			url: ["basic", "basic"],
+		});
+		expect([fetched.redirected, fetched.type]).toEqual([true, "basic"]);
+	});
+
+	it("should give response.type basic in app, url and unix modes, with a signal and without, when a handler returns a fetch response", async () => {
+		const { signal } = new AbortController();
+		const types: Record<string, unknown[]> = {};
+
+		for (const [mode, { api }] of Object.entries(MODES)) {
+			const plain = await api.proxy.get();
+			const signalled = await api.proxy.get({ signal });
+
+			types[mode] = [plain.raw.type, signalled.raw.type, plain.content, signalled.content];
+		}
+
+		expect(types).toEqual({
+			app: ["basic", "basic", "landed", "landed"],
+			unix: ["basic", "basic", "landed", "landed"],
+			url: ["basic", "basic", "landed", "landed"],
 		});
 	});
 });
@@ -381,6 +471,23 @@ describe("Bun's fetch, which every mode of the client follows", () => {
 				ftp,
 			),
 		);
+	});
+
+	it("should see Bun give a followed fetch response type basic and a Response rebuilt from its body type default", async () => {
+		const fetched = await fetch(`${base}/hops/1`);
+		const rebuilt = new Response(
+			fetched.body!.pipeThrough(new TransformStream(), {
+				signal: new AbortController().signal,
+			}),
+			{ headers: fetched.headers, status: fetched.status, statusText: fetched.statusText },
+		);
+
+		expect([fetched.redirected, fetched.type, rebuilt.type, await rebuilt.text()]).toEqual([
+			true,
+			"basic",
+			"default",
+			"landed",
+		]);
 	});
 
 	it("should still hand back a redirect with an empty location", async () => {

@@ -28,7 +28,6 @@ import type { AnyRoute } from "@/core/route";
 import { bindSocket, SOCKET_HANDLERS, type SocketHandlers, type SocketRoute } from "@/core/socket";
 import { bindChain } from "@/core/validator";
 import { isPathFile } from "@/utils/files/is-path-file";
-import { stampDate } from "@/utils/headers/stamp-date";
 import { compilePathPattern, toStrictPattern } from "@/utils/paths/compile-path-pattern";
 import type { HttpMethod } from "@/utils/types/http-method";
 import type { MaybePromise } from "@/utils/types/maybe-promise";
@@ -43,7 +42,6 @@ export interface AppState {
 	servedHead: () => MethodData | undefined;
 	serverMethods: Methods;
 	serverMiss: MethodData["miss"];
-	streams: boolean;
 	websocket: SocketHandlers | undefined;
 }
 
@@ -394,17 +392,12 @@ const deferStatic =
 		};
 	};
 
-const cloneStaticHead =
-	(endpoint: Endpoint): Endpoint["dispatch"] =>
-	(): Response =>
-		stampDate(endpoint.response!.clone());
-
 const cloneParamStaticHead =
 	(endpoint: Endpoint): Endpoint["dispatch"] =>
 	(request, server, match): MaybePromise<Response> =>
 		parseParams(endpoint, request, match) === undefined
 			? endpoint.notFound(request, server, true)
-			: stampDate(endpoint.response!.clone());
+			: endpoint.response!.clone();
 
 const createEntry = (route: CompiledRoute, kind: EntryKind, notFound: NotFound): RouterEntry => {
 	const { run, socket } = route;
@@ -424,7 +417,7 @@ const createEntry = (route: CompiledRoute, kind: EntryKind, notFound: NotFound):
 		} else if (route.paramKeys.length > 0) {
 			createDispatch = served ? cloneParamStaticHead : cloneParamStatic;
 		} else {
-			createDispatch = served ? cloneStaticHead : cloneStatic;
+			createDispatch = cloneStatic;
 		}
 	} else if (kind === "memory") {
 		createDispatch =
@@ -639,12 +632,9 @@ export const compile = (app: AppState, module: AnyModule): void => {
 	const modules: ModuleState[] = [];
 	const declared = flatten(module, modules);
 
-	let streams = false;
-
 	for (let i = 0; i < declared.length; i++) {
 		const route = compileRoute(declared[i]!);
 
-		streams ||= route.route.sse;
 		(compiled[route.route.method] ??= []).push(route);
 	}
 
@@ -761,7 +751,6 @@ export const compile = (app: AppState, module: AnyModule): void => {
 		};
 	}
 
-	app.streams = streams;
 	app.websocket = hasSockets ? SOCKET_HANDLERS : undefined;
 
 	for (let i = 0; i < modules.length; i++) {

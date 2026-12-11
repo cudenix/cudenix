@@ -175,14 +175,13 @@ const assertUnread = (inner: Response): Response => {
 	return inner;
 };
 
-// Bun fails a missing, unreadable or directory file only once it reads the body, so HEAD, the in-memory client and a development server answer it here
+// a Response of a missing, unreadable or directory file fails only once its body is read, so a request Bun does not serve answers it here
 export const unservableFile = (content: unknown): Response | undefined => {
 	const error = unservableFileError(content);
 
 	return error === undefined ? undefined : internalServerError(error);
 };
 
-// listen() never serves in development, where Bun would answer with an error page that shows the path
 const servesFileItself = (
 	raw: Request | undefined,
 	server: Bun.Server<unknown> | undefined,
@@ -190,11 +189,24 @@ const servesFileItself = (
 	raw === undefined ||
 	(!IN_MEMORY_REQUESTS.has(raw) &&
 		server !== undefined &&
-		!server.development &&
 		(raw as UnservedRequest)[UNSERVED] !== true);
 
-const needsBinaryType = (raw: Request | undefined): boolean =>
-	raw === undefined || IN_MEMORY_REQUESTS.has(raw);
+const needsBinaryType = (
+	raw: Request | undefined,
+	server: Bun.Server<unknown> | undefined,
+): boolean => (raw === undefined ? server === undefined : IN_MEMORY_REQUESTS.has(raw));
+
+// Bun serves empty bytes with no type, so in memory they get none either
+const binaryInit = (
+	inner: ArrayBuffer | ArrayBufferView,
+	status: number,
+): ResponseInit | undefined => {
+	if (inner.byteLength === 0) {
+		return status === 200 ? undefined : { status };
+	}
+
+	return status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status };
+};
 
 const materialize = (
 	content: ContextResponse["content"],
@@ -244,10 +256,14 @@ const materialize = (
 		}
 	}
 
-	if (kind === CONTENT_BYTES && !(inner instanceof URLSearchParams) && needsBinaryType(raw)) {
+	if (
+		kind === CONTENT_BYTES &&
+		!(inner instanceof URLSearchParams) &&
+		needsBinaryType(raw, server)
+	) {
 		return new Response(
 			inner as Bun.BodyInit,
-			status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
+			binaryInit(inner as ArrayBuffer | ArrayBufferView, status),
 		);
 	}
 
@@ -319,11 +335,15 @@ const materializeStaged = (
 		}
 	}
 
-	if (kind === CONTENT_BYTES && !(inner instanceof URLSearchParams) && needsBinaryType(raw)) {
+	if (
+		kind === CONTENT_BYTES &&
+		!(inner instanceof URLSearchParams) &&
+		needsBinaryType(raw, server)
+	) {
 		return finish(
 			new Response(
 				inner as Bun.BodyInit,
-				status === 200 ? BINARY_INIT : { headers: BINARY_HEADERS, status },
+				binaryInit(inner as ArrayBuffer | ArrayBufferView, status),
 			),
 			cookies,
 			headers,

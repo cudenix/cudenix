@@ -630,6 +630,53 @@ describe("core/socket", () => {
 			expect(response.body.byteLength).toBe(0);
 		});
 
+		it("should see Bun hand its server to fetch through server.fetch() and refuse to upgrade a handshake that did not come over the wire, while it upgrades one that did", async () => {
+			const seen: [string, boolean, boolean][] = [];
+			const bun = Bun.serve({
+				fetch(request: Request, server: Bun.Server<undefined>) {
+					const upgraded = server.upgrade(request);
+
+					seen.push([new URL(request.url).pathname, server === bun, upgraded]);
+
+					return upgraded ? undefined : new Response(undefined, { status: 418 });
+				},
+				hostname: "127.0.0.1",
+				port: 0,
+				websocket: {
+					message(socket, message) {
+						socket.send(message);
+					},
+				},
+			});
+
+			try {
+				const handed = await bun.fetch(handshake("/handed"));
+				const wire = await rawRequest(bun.port!, "/wire");
+
+				expect([handed.status, wire.status]).toEqual([418, 101]);
+				expect(seen).toEqual([
+					["/handed", true, false],
+					["/wire", true, true],
+				]);
+			} finally {
+				await bun.stop(true);
+			}
+		});
+
+		it("should answer 400 to a handshake handed to the fetch of its listen() server, which Bun refuses to upgrade, where app.fetch in memory answers 426 and the wire 101", async () => {
+			using errors = spyErrors();
+
+			await using server = serveApp(echo);
+
+			const handed = await server.app.server!.fetch(handshake("/echo"));
+			const memory = await server.app.fetch(handshake("/echo"));
+			const wire = await rawRequest(server.port, "/echo");
+
+			expect([handed.status, memory.status, wire.status]).toEqual([400, 426, 101]);
+			expect(await handed.text()).toBe("");
+			expect(errors.calls()).toEqual([]);
+		});
+
 		it("should run the chain in memory and answer 426 instead of upgrading", async () => {
 			const module = new Module()
 				.store(({ request }) =>

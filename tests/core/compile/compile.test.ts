@@ -1483,7 +1483,7 @@ describe("core/compile/compile", () => {
 			]);
 		});
 
-		it("should register HEAD after the other methods whatever the declaration order", () => {
+		it("should register HEAD after the other methods whatever the declaration order, so Bun derives the HEAD of a static GET and a declared HEAD stays a function", () => {
 			const app = new Cudenix(
 				new Module()
 					.route("HEAD", "/h", ok(null))
@@ -1494,14 +1494,14 @@ describe("core/compile/compile", () => {
 
 			state.serve!();
 
-			const head = (path: string): Response =>
-				(state.routes[path]!.HEAD as unknown as (request: Request) => Response)(
-					new Request(`http://localhost${path}`, { method: "HEAD" }),
-				);
+			const head = state.routes["/h"]!["HEAD"] as unknown as (request: Request) => Response;
+			const answered = head(new Request("http://localhost/h", { method: "HEAD" }));
 
-			expect(state.routes["/g"]!.GET).toBeInstanceOf(Response);
-			expect(head("/g").headers.get("etag")).toStartWith('"');
-			expect(head("/h").headers.get("etag")).toBeNull();
+			expect(state.routes["/g"]!["GET"]).toBeInstanceOf(Response);
+			expect(state.routes["/g"]!["HEAD"]).toBeUndefined();
+			expect(head).toBeInstanceOf(Function);
+			expect(answered.status).toBe(204);
+			expect(answered.headers.get("etag")).toBeNull();
 		});
 	});
 

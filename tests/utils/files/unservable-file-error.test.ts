@@ -101,4 +101,27 @@ describe("unservableFileError", () => {
 	])("should not tell %s fails", (_, value) => {
 		expect(unservableFileError(value)).toBeUndefined();
 	});
+
+	it.each([
+		[
+			"a missing path",
+			() => missing().replace(/\.txt$/u, ".json"),
+			"application/json",
+			"ENOENT",
+		],
+		["a directory", () => root, "application/octet-stream", "EISDIR"],
+		["a file nobody can read", () => path.join(root, "locked.txt"), "text/plain", "EACCES"],
+	] as const)(
+		"should still see Bun build an in-memory 200 with a type from a Bun.file of %s and fail only once it is read",
+		async (_, target, type, code) => {
+			const result = new Response(Bun.file(target()));
+
+			expect(result.status).toBe(200);
+			expect(result.headers.get("content-type")).toStartWith(type);
+			expect(result.headers.get("content-length")).toBeNull();
+			expect(result.body).not.toBeNull();
+			expect(result.bodyUsed).toBe(false);
+			expect(await result.text().catch((error: unknown) => error)).toMatchObject({ code });
+		},
+	);
 });

@@ -73,6 +73,70 @@ describe("core/compile/compile", () => {
 				expect(result.serverFallbackCalls).toBe(0);
 			}
 		});
+
+		it("should resolve a static with a colon inside a segment as a literal, as Bun does", async () => {
+			await using server = serveApp(
+				new Module()
+					.route("GET", "/opens/09:30", () => ok("static"))
+					.route("GET", "/files/:name/meta:x", (context) => ok(context.request.params))
+					.route("POST", "/v1/:shelf/books:batchGet", (context) =>
+						ok(context.request.params),
+					)
+					.route("GET", "/:id/v:id", (context) => ok(context.request.params)),
+			);
+
+			for (const [method, path, body] of [
+				["GET", "/opens/09:30", "static"],
+				["GET", "/files/report/meta:x", '{"name":"report"}'],
+				["POST", "/v1/s1/books:batchGet", '{"shelf":"s1"}'],
+				["GET", "/7/v:id", '{"id":"7"}'],
+				["GET", "/opens/0930", ""],
+			] as const) {
+				const result = await compareRouters(server, path, { method });
+
+				expectSameResult(result);
+				expect(result.native).toEqual({ body, status: body === "" ? 404 : 200 });
+			}
+		});
+
+		it("should serve natively the routes whose colon inside a segment Bun reads literally", async () => {
+			await using server = serveApp(
+				new Module()
+					.route("GET", "/files:batchGet/:id", (context) => ok(context.request.params))
+					.route("GET", "/users:search", () => ok("search"))
+					.route("GET", "/opens/09:30", () => ok("static"))
+					.route("GET", "/v1/:shelf/books:batchGet", (context) =>
+						ok(context.request.params),
+					)
+					.route("GET", "/:id/v:id", (context) => ok(context.request.params)),
+			);
+
+			for (const [path, body, serverFallbackCalls] of [
+				["/files:batchGet/123", '{"id":"123"}', 0],
+				["/users:search", "search", 0],
+				["/opens/09:30", "static", 0],
+				["/v1/s1/books:batchGet", '{"shelf":"s1"}', 0],
+				["/7/v:id", '{"id":"7"}', 0],
+				["/files:other/123", "", 1],
+				["/users%3Asearch", "", 1],
+				["/opens/09%3A30", "", 1],
+				["/v1/s1/books:other", "", 1],
+				["/7/v:x", "", 1],
+			] as const) {
+				const result = await compareRouters(server, path);
+
+				expectSameResult(result);
+				expect({ path, ...result.native }).toEqual({
+					body,
+					path,
+					status: body === "" ? 404 : 200,
+				});
+				expect({ path, serverFallbackCalls: result.serverFallbackCalls }).toEqual({
+					path,
+					serverFallbackCalls,
+				});
+			}
+		});
 	});
 
 	describe("fallback-only grammar", () => {
@@ -147,31 +211,6 @@ describe("core/compile/compile", () => {
 
 				expectSameResult(result);
 				expect(result.native).toEqual({ body, status: 200 });
-			}
-		});
-
-		it("should keep a static with a colon inside a segment out of Bun's param grammar", async () => {
-			await using server = serveApp(
-				new Module()
-					.route("GET", "/opens/09:30", () => ok("static"))
-					.route("GET", "/files/:name/meta:x", (context) => ok(context.request.params))
-					.route("POST", "/v1/:shelf/books:batchGet", (context) =>
-						ok(context.request.params),
-					)
-					.route("GET", "/:id/v:id", (context) => ok(context.request.params)),
-			);
-
-			for (const [method, path, body] of [
-				["GET", "/opens/09:30", "static"],
-				["GET", "/files/report/meta:x", '{"name":"report"}'],
-				["POST", "/v1/s1/books:batchGet", '{"shelf":"s1"}'],
-				["GET", "/7/v:id", '{"id":"7"}'],
-				["GET", "/opens/0930", ""],
-			] as const) {
-				const result = await compareRouters(server, path, { method });
-
-				expectSameResult(result);
-				expect(result.native).toEqual({ body, status: body === "" ? 404 : 200 });
 			}
 		});
 
@@ -261,8 +300,8 @@ describe("core/compile/compile", () => {
 				["a/b%2Fc", '["a","b/c"]', 404],
 				["%2F/c", '["/","c"]', 404],
 				["a%252Fb/c", '["a%2Fb","c"]', 200],
-				["a%/b", '["a�","b"]', 200],
-				["%A/b", '["�A","b"]', 200],
+				["a%/b", '["a%","b"]', 200],
+				["%A/b", '["%A","b"]', 200],
 			] as const) {
 				const named = await compareRouters(server, `/pair/${suffix}`);
 				const rest = await compareRouters(server, `/rest-encoded/${suffix}`);
@@ -323,9 +362,10 @@ describe("core/compile/compile", () => {
 				["/params/%2F", '{"value":"/"}'],
 				["/params/%252F", '{"value":"%2F"}'],
 				["/params/%FF", '{"value":"�"}'],
-				["/params/%E0%A4%A", '{"value":"��A"}'],
+				["/params/%E0%A4%A", '{"value":"�%A"}'],
 				["/params/%ED%A0%80", '{"value":"�"}'],
-				["/params/%ZZ", '{"value":"�"}'],
+				["/params/%ZZ", '{"value":"%ZZ"}'],
+				["/params/%%41", '{"value":"%A"}'],
 			] as const) {
 				const result = await compareRouters(server, path);
 
@@ -562,7 +602,7 @@ describe("core/compile/compile", () => {
 				["GET /optional/value HTTP/1.0\r\n\r\n", 200, '{"value":"value"}', 1],
 				["GET /optional?q=1 HTTP/1.0\r\n\r\n", 200, "{}", 1],
 				["PURGE /purge HTTP/1.0\r\n\r\n", 200, "purge", 1],
-				// Bun 1.4 also leaves out the origin behind a malformed Host header
+				// Bun also leaves out the origin behind a malformed Host header
 				[
 					"GET /optional/value HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n",
 					200,

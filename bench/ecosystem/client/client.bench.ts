@@ -464,8 +464,11 @@ const targetFor = (subject: Subject, name: string, mode: string): Target | undef
 		case "post json": {
 			return async (i) => api.users!.post!({ body: { i, name: "a" } });
 		}
-		case "redirect": {
-			return async () => api.moved!.get!();
+		case "redirect":
+		case "redirect signal": {
+			const options = name === "redirect" ? undefined : { signal: LIVE_SIGNAL };
+
+			return async () => api.moved!.get!(options);
 		}
 		case "sse 16 frames": {
 			return subject.modern
@@ -654,6 +657,69 @@ const NO_BODY_GUARD: readonly Replacement[] = [
 	["signal.aborted ? response : guardBody(response, signal)", "response"],
 ];
 
+const APP_TYPE_BASIC: readonly Replacement[] = [
+	[
+		"const decode = (response: Response): Response => {",
+		`const BASIC = { value: "basic" };
+
+const markBasic = (response: Response): Response => {
+	Object.defineProperty(response, "type", BASIC);
+
+	return response;
+};
+
+const decode = (response: Response): Response => markBasic(decodeCoding(response));
+
+const decodeCoding = (response: Response): Response => {`,
+	],
+	[
+		`		markRedirected(guarded, url);
+	}
+
+	return guarded;`,
+		`		markRedirected(guarded, url);
+	}
+
+	return markBasic(guarded);`,
+	],
+];
+
+const TYPE_ALWAYS_DEFINED: readonly Replacement[] = [
+	[
+		`	const { type } = response;
+
+	// a rebuilt Response reads "default", and a fetch response a hop or a handler returns keeps its own
+	if (type !== "default") {
+		Object.defineProperty(guarded, "type", { value: type });
+	}
+`,
+		`	Object.defineProperty(guarded, "type", { value: response.type });
+`,
+	],
+];
+
+const TYPE_ONLY_WHEN_REDIRECTED: readonly Replacement[] = [
+	[
+		`	const { type } = response;
+
+	// a rebuilt Response reads "default", and a fetch response a hop or a handler returns keeps its own
+	if (type !== "default") {
+		Object.defineProperty(guarded, "type", { value: type });
+	}
+
+	if (redirected) {
+		markRedirected(guarded, url);`,
+		`	if (redirected) {
+		const { type } = response;
+
+		if (type !== "default") {
+			Object.defineProperty(guarded, "type", { value: type });
+		}
+
+		markRedirected(guarded, url);`,
+	],
+];
+
 const RACE_CONTENT: readonly Replacement[] = [
 	[
 		`	return content instanceof Promise
@@ -728,6 +794,7 @@ try {
 			scenario("init function", ["app"]),
 			scenario("first call", ["app"]),
 			scenario("redirect", ["app"]),
+			scenario("redirect signal", ["app"]),
 			scenario("sse 16 frames", ["app", "url"]),
 			scenario("cached chain", ["chain"]),
 			scenario("fresh chain", ["chain"]),
@@ -750,6 +817,12 @@ try {
 			variant("no memory mark", NO_MEMORY_MARK, TRANSPORT),
 			variant("copy global headers", COPY_GLOBAL_HEADERS),
 			variant("no body guard", NO_BODY_GUARD, TRANSPORT),
+			variant("app type basic", APP_TYPE_BASIC, TRANSPORT),
+			{ ...variant("type always defined", TYPE_ALWAYS_DEFINED, TRANSPORT), decided: false },
+			{
+				...variant("type only when redirected", TYPE_ONLY_WHEN_REDIRECTED, TRANSPORT),
+				decided: false,
+			},
 			raceContent,
 		],
 		warmupIterations: isHandshake ? HANDSHAKE_WARMUP_ITERATIONS : undefined,

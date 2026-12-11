@@ -115,7 +115,6 @@ export const isEventStream = (response: Response): boolean => {
 		return false;
 	}
 
-	// Bun drops the implicit content-type of a FormData, Blob or URLSearchParams body once body is read first
 	const contentType = response.headers.get("content-type");
 
 	return contentType !== null && EVENT_STREAM.test(contentType) && response.body !== null;

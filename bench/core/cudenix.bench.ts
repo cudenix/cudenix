@@ -88,7 +88,6 @@ const ORIGIN = "http://localhost";
 const CHAIN = "src/core/chain.ts";
 const COMPILE = "src/core/compile/compile.ts";
 const CUDENIX = "src/core/cudenix.ts";
-const NATIVE = "src/core/compile/native.ts";
 const FILE = path.join(currentRoot, "tests/fixtures/small.txt");
 const STREAMED = new TextEncoder().encode("t1");
 const RESPONSE = "src/core/response.ts";
@@ -1425,33 +1424,6 @@ const mergeStore = (
 	],
 ];
 
-const NEW_RESPONSE_PER_HEAD: readonly Replacement[] = [
-	[
-		"		return { etag, failed: undefined, head, unchanged: undefined };",
-		"		return { body, etag, failed: undefined, head, headers, unchanged: undefined };",
-	],
-	[
-		"	return {\n		etag,\n		failed: preconditionFailedOf(headers),\n		head,",
-		"	return {\n		body,\n		etag,\n		failed: preconditionFailedOf(headers),\n		head,\n		headers,",
-	],
-	[
-		"const { etag, failed, head, unchanged } = (built ??=\n			buildStaticHead(response));",
-		"const { body, etag, failed, head, headers: prebuilt, unchanged } = (built ??= buildStaticHead(response));",
-	],
-	[
-		"return stampDate(failed.clone());",
-		"return stampDate(new Response(undefined, { headers: failed.headers, status: PRECONDITION_FAILED_STATUS }));",
-	],
-	[
-		"return stampDate(unchanged.clone());",
-		"return stampDate(new Response(undefined, { headers: unchanged.headers, status: NOT_MODIFIED_STATUS }));",
-	],
-	[
-		"return stampDate(head.clone());",
-		"return stampDate(prebuilt === undefined ? head.clone() : new Response(body, { headers: prebuilt, status: head.status, statusText: head.statusText }));",
-	],
-];
-
 const coldRoutes = Number(argument("routes") ?? 300);
 
 const COLD_MISSES = [
@@ -1675,12 +1647,6 @@ await runBench<Subject, Request>({
 						],
 					],
 				),
-		},
-		{
-			decided: true,
-			load: loadSubject,
-			name: "new Response per HEAD",
-			root: () => patchedRoot(currentRoot, NATIVE, NEW_RESPONSE_PER_HEAD),
 		},
 		{ decided: true, load: loadSubject, name: "weakset unserved mark", root: weakSetMark },
 		{

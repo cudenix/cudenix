@@ -136,13 +136,13 @@ describe("core/compile/head", () => {
 			expect(await head.text()).toBe("");
 		});
 
-		it("should return the same response when served", () => {
+		it("should return the same response when served and leave the type of a string to Bun", () => {
 			const response = new Response("hello");
 
 			const head = toHead(response, "hello", true);
 
 			expect(head).toBe(response);
-			expect(head.headers.get("content-type")).toBe(TEXT_TYPE);
+			expect(head.headers.get("content-type")).toBeNull();
 		});
 
 		it("should make the implicit content type explicit", () => {
@@ -162,7 +162,7 @@ describe("core/compile/head", () => {
 			}
 		});
 
-		it("should leave an untyped Blob without the type Bun only picks while it sends a GET", () => {
+		it("should leave an untyped Blob without a type, which Bun picks once it serves it, for a GET or a HEAD alike", () => {
 			for (const served of [false, true]) {
 				const content = new Blob(["abc"]);
 				const head = toHead(new Response(content), content, served);
@@ -171,25 +171,36 @@ describe("core/compile/head", () => {
 			}
 		});
 
-		it("should answer an empty 500 for a missing file, in memory and served", () => {
+		it("should answer an empty 500 for a missing file in memory and leave it to Bun when served", () => {
 			const errors = spyOn(console, "error").mockReturnValue(undefined);
 
 			try {
-				for (const served of [false, true]) {
-					const content = Bun.file(
-						`${tmpdir()}/cudenix-missing-${crypto.randomUUID()}.txt`,
-					);
-					const response = new Response(content, { headers: { "x-custom": "v1" } });
+				const memoryContent = Bun.file(
+					`${tmpdir()}/cudenix-missing-${crypto.randomUUID()}.txt`,
+				);
+				const memoryResponse = new Response(memoryContent, {
+					headers: { "x-custom": "v1" },
+				});
+				const memory = toHead(memoryResponse, memoryContent, false);
 
-					const head = toHead(response, content, served);
+				expect(memory).not.toBe(memoryResponse);
+				expect(memory.status).toBe(500);
+				expect([...memory.headers]).toEqual([]);
+				expect(memory.body).toBeNull();
 
-					expect(head).not.toBe(response);
-					expect(head.status).toBe(500);
-					expect([...head.headers]).toEqual([]);
-					expect(head.body).toBeNull();
-				}
+				const servedContent = Bun.file(
+					`${tmpdir()}/cudenix-missing-${crypto.randomUUID()}.txt`,
+				);
+				const servedResponse = new Response(servedContent, {
+					headers: { "x-custom": "v1" },
+				});
+				const served = toHead(servedResponse, servedContent, true);
 
-				expect(errors).toHaveBeenCalledTimes(2);
+				expect(served).toBe(servedResponse);
+				expect(served.status).toBe(200);
+				expect(served.headers.get("x-custom")).toBe("v1");
+
+				expect(errors).toHaveBeenCalledTimes(1);
 				const error: unknown = errors.mock.calls[0]![0];
 
 				expect(error).toMatchObject({ code: "ENOENT" });
@@ -226,6 +237,14 @@ describe("core/compile/head", () => {
 			expect(toHead(response, "{}", false).headers.get("content-type")).toBe(
 				"application/json",
 			);
+		});
+
+		it("should leave an empty string without a type, in memory and served, as Bun serves it", () => {
+			for (const served of [false, true]) {
+				const head = toHead(new Response(""), "", served);
+
+				expect(head.headers.get("content-type")).toBeNull();
+			}
 		});
 
 		it("should not add a content type to non-string content without one", () => {
@@ -554,6 +573,7 @@ describe("core/compile/head", () => {
 					.route("GET", "/blob", () => ok(new Blob(["abc"], { type: "image/png" })))
 					.route("GET", "/form", () => ok(formData()))
 					.route("GET", "/search", () => ok(new URLSearchParams("a=1&b=2")))
+					.route("GET", "/bytes", () => ok(new Uint8Array([1, 2, 3])))
 					.route("GET", "/static", ok("static")),
 			);
 
@@ -562,6 +582,7 @@ describe("core/compile/head", () => {
 				["/blob", "image/png"],
 				["/form", "multipart/form-data; boundary="],
 				["/search", "application/x-www-form-urlencoded;charset=UTF-8"],
+				["/bytes", "application/octet-stream"],
 				["/static", TEXT_TYPE],
 			] as const) {
 				const get = await server.fetch(path);
@@ -601,7 +622,7 @@ describe("core/compile/head", () => {
 			}
 		});
 
-		it("should register a native HEAD that runs the derived endpoint once", async () => {
+		it("should register a native HEAD that runs the derived endpoint once, and leave the HEAD of a static GET to Bun", async () => {
 			let calls = 0;
 
 			await using server = serveApp(
@@ -618,7 +639,7 @@ describe("core/compile/head", () => {
 
 			expect(routes["/fn"]?.HEAD).toBeFunction();
 			expect(routes["/static"]?.GET).toBeInstanceOf(Response);
-			expect(routes["/static"]?.HEAD).toBeFunction();
+			expect(routes["/static"]?.HEAD).toBeUndefined();
 
 			const head = await server.fetch("/fn", { method: "HEAD" });
 
@@ -665,7 +686,7 @@ describe("core/compile/head", () => {
 			expect(server.fallbackCalls()).toBe(0);
 		});
 
-		it("should close the connection of an unknown method instead of answering it as GET", async () => {
+		it("should leave a method Bun does not know to the empty 501 or 400 of Bun when served, answer it the same in memory, and never run a route for it", async () => {
 			let calls = 0;
 
 			await using server = serveApp(
@@ -680,50 +701,130 @@ describe("core/compile/head", () => {
 					.ws("/chat", {}),
 			);
 
-			for (const method of ["FOO", "get", "constructor"]) {
-				const error = await rawRequest(
-					server.port,
-					"/users/1",
-					{ connection: "close" },
-					method,
-				).catch((error_: unknown) => error_);
+			for (const [method, expected] of [
+				["FOO", 501],
+				["get", 501],
+				["constructor", 501],
+				["toString", 501],
+				["__proto__", 400],
+			] as const) {
+				for (const path of ["/users/1", "/static", "/head-only", "/chat"] as const) {
+					const { body, headers, status } = await rawRequest(
+						server.port,
+						path,
+						{ connection: "close" },
+						method,
+					);
 
-				expect(error).toEqual(new Error("connection closed before the response"));
+					expect([method, path, status, body.length]).toEqual([
+						method,
+						path,
+						expected,
+						0,
+					]);
+					expect(headers.get("connection")).toBe("close");
+				}
+			}
+
+			for (const [method, expected] of [
+				["FOO", 501],
+				["constructor", 501],
+				["toString", 501],
+				["hasOwnProperty", 501],
+				["__proto__", 400],
+			] as const) {
+				const memory = await server.app.fetch(
+					new Request(server.url("/users/1"), { method }),
+				);
+
+				expect([method, memory.status, memory.headers.get("content-type")]).toEqual([
+					method,
+					expected,
+					null,
+				]);
+				expect(await memory.text()).toBe("");
 			}
 
 			const head = await server.fetch("/head-only", { method: "HEAD" });
 			const chat = await server.fetch("/chat", { method: "HEAD" });
 
-			expect(typeof appState(server.app).routes["/head-only"]?.HEAD).toBe("function");
-			expect(typeof appState(server.app).routes["/chat"]?.HEAD).toBe("function");
+			expect(appState(server.app).routes["/head-only"]?.HEAD).toBeInstanceOf(Function);
+			expect(appState(server.app).routes["/chat"]?.HEAD).toBeInstanceOf(Function);
 			expect(head.status).toBe(200);
+			expect(head.headers.get("etag")).toBeNull();
 			expect(chat.status).toBe(426);
 			expect(calls).toBe(0);
+			expect(server.fallbackCalls()).toBe(0);
 		});
 
-		it("should still see Bun answer an unknown method as GET when a static Response sits under HEAD", async () => {
+		it("should see Bun answer a method it does not know with an empty 501 that closes the connection, or 400 once a character besides a letter or a hyphen names it, before fetch, whatever sits under HEAD", async () => {
+			const seen: string[] = [];
 			const server = Bun.serve({
-				fetch: (request) => new Response(`fetch saw ${request.method}`),
+				fetch: (request) => {
+					seen.push(request.method);
+
+					return new Response(`fetch saw ${request.method}`);
+				},
 				hostname: "127.0.0.1",
 				port: 0,
-				routes: { "/x": { HEAD: new Response("x") } },
+				routes: {
+					"/fn": { HEAD: () => new Response("fn") },
+					"/get": { GET: () => new Response("get") },
+					"/x": { HEAD: new Response("x") },
+				},
 			});
 
 			try {
-				const response = await rawRequest(
+				for (const path of ["/anything", "/x", "/fn", "/get"] as const) {
+					const { body, headers, status } = await rawRequest(
+						server.port!,
+						path,
+						{ connection: "keep-alive" },
+						"FOO",
+					);
+
+					expect([path, status, headers.get("content-length"), body.length]).toEqual([
+						path,
+						501,
+						"0",
+						0,
+					]);
+					expect(headers.get("connection")).toBe("close");
+					expect(headers.get("date")).toMatch(IMF_FIXDATE);
+				}
+
+				for (const method of ["__proto__", "A1", "A.B"]) {
+					const { body, headers, status } = await rawRequest(
+						server.port!,
+						"/x",
+						{ connection: "keep-alive" },
+						method,
+					);
+
+					expect([method, status, headers.get("content-length"), body.length]).toEqual([
+						method,
+						400,
+						null,
+						0,
+					]);
+					expect(headers.get("connection")).toBe("close");
+				}
+
+				const purge = await rawRequest(
 					server.port!,
 					"/anything",
 					{ connection: "close" },
-					"FOO",
+					"PURGE",
 				);
 
-				expect(new TextDecoder().decode(response.body)).toBe("fetch saw GET");
+				expect(new TextDecoder().decode(purge.body)).toBe("fetch saw PURGE");
+				expect(seen).toEqual(["PURGE"]);
 			} finally {
 				await server.stop(true);
 			}
 		});
 
-		it("should never give the HEAD of an untyped Blob a type its GET contradicts", async () => {
+		it("should give the served HEAD of an untyped Blob the type Bun sniffs for its GET, and neither of them a type in memory", async () => {
 			const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 			await using server = serveApp(
@@ -738,31 +839,134 @@ describe("core/compile/head", () => {
 			] as const) {
 				const get = await server.fetch(path);
 				const head = await server.fetch(path, { method: "HEAD" });
+				const memoryGet = await server.app.fetch(new Request(server.url(path)));
 				const memory = await server.app.fetch(
 					new Request(server.url(path), { method: "HEAD" }),
 				);
 
 				await get.arrayBuffer();
+				await memoryGet.arrayBuffer();
 
 				expect(get.headers.get("content-type")).toBe(sniffed);
-				expect(head.headers.get("content-type")).toBeNull();
+				expect(head.headers.get("content-type")).toBe(sniffed);
 				expect(head.headers.get("content-length")).toBe(length);
+				expect(memoryGet.headers.get("content-type")).toBeNull();
 				expect(memory.headers.get("content-type")).toBeNull();
 			}
 		});
 
-		it("should still see Bun drop the implicit content type of a HEAD reply", async () => {
+		it("should give the served HEAD of a Response a route builds from a string the type Bun names for its GET, and neither of them a type in memory: documented limit", async () => {
+			await using server = serveApp(
+				new Module().route("GET", "/response/:id", () => ok(new Response("r"))),
+			);
+
+			const get = await server.fetch("/response/1");
+			const head = await server.fetch("/response/1", { method: "HEAD" });
+			const memoryGet = await server.app.fetch(new Request(server.url("/response/1")));
+			const memory = await server.app.fetch(
+				new Request(server.url("/response/1"), { method: "HEAD" }),
+			);
+
+			expect(await get.text()).toBe("r");
+			expect(await memoryGet.text()).toBe("r");
+			expect(get.headers.get("content-type")).toBe(TEXT_TYPE);
+			expect(head.headers.get("content-type")).toBe(TEXT_TYPE);
+			expect(head.headers.get("content-length")).toBe("1");
+			expect(memoryGet.headers.get("content-type")).toBeNull();
+			expect(memory.headers.get("content-type")).toBeNull();
+		});
+
+		it("should give the HEAD of a string, a Uint8Array and an ArrayBuffer in memory the type of the HEAD listen serves, as Bun serves it: no type for an empty string or empty bytes, text/plain or application/octet-stream otherwise", async () => {
+			const bodies = [
+				["", null, () => ""],
+				["x", TEXT_TYPE, () => "x"],
+				["Uint8Array(0)", null, () => new Uint8Array(0)],
+				["Uint8Array(1)", "application/octet-stream", () => new Uint8Array([1])],
+				["ArrayBuffer(0)", null, () => new ArrayBuffer(0)],
+				["ArrayBuffer(1)", "application/octet-stream", () => new ArrayBuffer(1)],
+			] as const;
+
+			await using server = serveApp(
+				new Module().route("GET", "/body/:index", (context) =>
+					ok(bodies[Number(context.request.params.index)]![2]()),
+				),
+			);
+
+			const bun = Bun.serve({
+				fetch: (request) =>
+					new Response(bodies[Number(new URL(request.url).pathname.slice(1))]![2]()),
+				hostname: "127.0.0.1",
+				port: 0,
+			});
+
+			try {
+				for (let i = 0; i < bodies.length; i++) {
+					const [label, type] = bodies[i]!;
+					const memory = await server.app.fetch(
+						new Request(server.url(`/body/${i}`), { method: "HEAD" }),
+					);
+					const served = await server.fetch(`/body/${i}`, { method: "HEAD" });
+					const bare = await fetch(`http://127.0.0.1:${bun.port}/${i}`, {
+						method: "HEAD",
+					});
+
+					expect([
+						label,
+						memory.headers.get("content-type"),
+						served.headers.get("content-type"),
+						bare.headers.get("content-type"),
+					]).toEqual([label, type, type, type]);
+				}
+			} finally {
+				await bun.stop(true);
+			}
+		});
+
+		it("should see Bun give a HEAD reply the implicit content type of its GET, from fetch, a route function, a method map and the GET handler it runs for HEAD, and of its own body under a method map with only HEAD", async () => {
+			const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 			const server = Bun.serve({
 				fetch: () => new Response("fetch"),
 				hostname: "127.0.0.1",
 				port: 0,
-				routes: { "/x": { HEAD: () => new Response("x") } },
+				routes: {
+					"/blob": { GET: () => new Response(new Blob([png])) },
+					"/fn": () => new Response("fn"),
+					"/head-only": { HEAD: () => new Response("x") },
+					"/head-only-bytes": { HEAD: () => new Response(new Uint8Array([1])) },
+					"/map": {
+						GET: () => new Response(new Uint8Array([1])),
+						HEAD: () => new Response(new Uint8Array([1])),
+					},
+				},
 			});
 
 			try {
-				const head = await fetch(`http://127.0.0.1:${server.port}/x`, { method: "HEAD" });
+				for (const [path, type] of [
+					["/fetch", TEXT_TYPE],
+					["/fn", TEXT_TYPE],
+					["/map", "application/octet-stream"],
+					["/blob", "image/png"],
+				] as const) {
+					const url = `http://127.0.0.1:${server.port}${path}`;
+					const get = await fetch(url);
+					const head = await fetch(url, { method: "HEAD" });
 
-				expect(head.headers.get("content-type")).toBeNull();
+					await get.arrayBuffer();
+
+					expect([path, get.headers.get("content-type")]).toEqual([path, type]);
+					expect([path, head.headers.get("content-type")]).toEqual([path, type]);
+				}
+
+				for (const [path, type] of [
+					["/head-only", TEXT_TYPE],
+					["/head-only-bytes", "application/octet-stream"],
+				] as const) {
+					const head = await fetch(`http://127.0.0.1:${server.port}${path}`, {
+						method: "HEAD",
+					});
+
+					expect([path, head.headers.get("content-type")]).toEqual([path, type]);
+				}
 			} finally {
 				await server.stop(true);
 			}
@@ -837,24 +1041,54 @@ describe("core/compile/head", () => {
 			expect(head.headers.get("date")).toBe(date);
 		});
 
-		it("should still see Bun send no date on a HEAD reply", async () => {
+		it("should see Bun send exactly one Date on every HEAD reply and keep the one a handler or a route sets", async () => {
+			const date = "Thu, 01 Jan 2026 00:00:00 GMT";
 			const server = Bun.serve({
 				fetch: () => new Response("fetch"),
 				hostname: "127.0.0.1",
 				port: 0,
-				routes: { "/fn": () => new Response("fn"), "/static": new Response("static") },
+				routes: {
+					"/dated": () => new Response("dated", { headers: { date } }),
+					"/fn": () => new Response("fn"),
+					"/static": new Response("static"),
+				},
 			});
 
+			await using served = serveApp(
+				new Module().route("GET", "/a", (context) => {
+					context.response.headers.set("date", date);
+
+					return ok("a");
+				}),
+			);
+
 			try {
-				for (const path of ["/fn", "/static", "/fetch"]) {
-					const url = `http://127.0.0.1:${server.port}${path}`;
-					const get = await fetch(url);
-					const head = await fetch(url, { method: "HEAD" });
+				for (const [port, path, expected] of [
+					[server.port!, "/fn", undefined],
+					[server.port!, "/static", undefined],
+					[server.port!, "/fetch", undefined],
+					[server.port!, "/dated", date],
+					[served.port, "/a", date],
+				] as const) {
+					for (const method of ["GET", "HEAD"]) {
+						const { headers } = await rawRequest(
+							port,
+							path,
+							{ connection: "close" },
+							method,
+						);
+						const sent = headers.get("date") ?? "";
 
-					await get.arrayBuffer();
+						expect([path, method, IMF_FIXDATE.test(sent)]).toEqual([
+							path,
+							method,
+							true,
+						]);
 
-					expect(get.headers.get("date")).toMatch(IMF_FIXDATE);
-					expect(head.headers.get("date")).toBeNull();
+						if (expected !== undefined) {
+							expect([path, method, sent]).toEqual([path, method, expected]);
+						}
+					}
 				}
 			} finally {
 				await server.stop(true);
@@ -925,7 +1159,7 @@ describe("core/compile/head", () => {
 						headersBesidesTypeAndDate(conditionalGet.headers),
 					]);
 					expect(conditionalHead.headers.get("content-type")).toBe(
-						path === "/tagged" ? null : conditionalGet.headers.get("content-type"),
+						conditionalGet.headers.get("content-type"),
 					);
 					expect(conditionalHead.headers.get("date")).toMatch(IMF_FIXDATE);
 				}
@@ -985,9 +1219,10 @@ describe("core/compile/head", () => {
 			}
 		});
 
-		it("should still see Bun answer the HEAD of a missing file with 200 and no length", async () => {
+		it("should see Bun answer the HEAD of a missing file with an empty 404 without an error handler", async () => {
 			const missing = `${tmpdir()}/cudenix-${crypto.randomUUID()}.txt`;
 			const server = Bun.serve({
+				development: false,
 				fetch: () => new Response("fetch"),
 				hostname: "127.0.0.1",
 				port: 0,
@@ -997,10 +1232,39 @@ describe("core/compile/head", () => {
 			try {
 				const head = await fetch(`http://127.0.0.1:${server.port}/x`, { method: "HEAD" });
 
-				expect(head.status).toBe(200);
+				expect(head.status).toBe(404);
 				expect(head.headers.get("content-length")).toBe("0");
+				expect(head.headers.get("content-type")).toBeNull();
 			} finally {
 				await server.stop(true);
+			}
+		});
+
+		it("should let Bun hand the HEAD of a missing file under listen to internalServerError, which the stat stands in for in memory", async () => {
+			const errors = spyOn(console, "error").mockReturnValue(undefined);
+			const missing = `${tmpdir()}/cudenix-${crypto.randomUUID()}.txt`;
+
+			try {
+				await using server = serveApp(
+					new Module().route("GET", "/file", () => ok(Bun.file(missing))),
+				);
+
+				const memory = await server.app.fetch(
+					new Request(server.url("/file"), { method: "HEAD" }),
+				);
+				const served = await server.fetch("/file", { method: "HEAD" });
+
+				expect([memory.status, served.status]).toEqual([500, 500]);
+				expect([
+					memory.headers.get("content-type"),
+					served.headers.get("content-type"),
+				]).toEqual([null, null]);
+				expect(errors.mock.calls.map(([error]: unknown[]) => error)).toMatchObject([
+					{ code: "ENOENT", syscall: "stat" },
+					{ code: "ENOENT", syscall: "open" },
+				]);
+			} finally {
+				errors.mockRestore();
 			}
 		});
 

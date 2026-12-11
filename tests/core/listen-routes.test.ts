@@ -55,6 +55,22 @@ describe("core/listen-routes", () => {
 		expect(joined["/b"]).toBeUndefined();
 	});
 
+	it("should read a listen key with a colon inside a segment as static, as Bun does", () => {
+		const own = { GET: fallback };
+		const joined = joinRoutes(
+			{ "/a": own },
+			{ "/09:30": new Response("x") },
+			new Map([
+				["/a", ["GET"]],
+				["/b", ["PROPFIND"]],
+			]),
+			fallback,
+		) as Record<string, unknown>;
+
+		expect(joined["/a"]).toBe(own);
+		expect(joined["/b"]).toBeUndefined();
+	});
+
 	it("should hand the root wildcard of a compiled rest to the fetch next to a pattern listen route", () => {
 		const joined = joinRoutes(
 			{},
@@ -78,11 +94,39 @@ describe("core/listen-routes", () => {
 		expect(joined["/a"]!.POST).toBe(fallback);
 	});
 
-	it("should reject a root wildcard listen route over a compiled route Bun reads as a pattern", () => {
+	it("should cover a compiled route with a colon inside a segment by its literal key next to a root wildcard listen route", () => {
+		const spa = new Response("spa");
+		const joined = joinRoutes(
+			{ "/a:b": { GET: fallback } },
+			{ "/*": spa },
+			new Map([["/a:b", ["GET"]]]),
+			fallback,
+		) as Record<string, unknown>;
+
+		expect(Object.keys(joined["/a:b"]!).toSorted()).toEqual([
+			"CONNECT",
+			"DELETE",
+			"GET",
+			"HEAD",
+			"OPTIONS",
+			"PATCH",
+			"POST",
+			"PUT",
+			"TRACE",
+		]);
+		expect(joined["/*"]).toBe(spa);
+	});
+
+	it("should reject a root wildcard listen route over a compiled route whose segment Bun reads as a wildcard", () => {
 		expect(() =>
-			joinRoutes({}, { "/*": new Response("spa") }, new Map([["/a:b", ["GET"]]]), fallback),
+			joinRoutes(
+				{},
+				{ "/*": new Response("spa") },
+				new Map([["/*draft", ["GET"]]]),
+				fallback,
+			),
 		).toThrow(
-			'listen routes cannot cover the compiled route "/a:b": Bun reads its segment "a:b" as a pattern',
+			'listen routes cannot cover the compiled route "/*draft": Bun reads its segment "*draft" as a pattern',
 		);
 	});
 });

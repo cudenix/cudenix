@@ -12,11 +12,9 @@ import {
 	encodeFirst,
 	endedStream,
 	keepAlive,
-	keepAliveFor,
 	serveStream,
 	type SettleReturn,
 	stream,
-	unixKeepAliveInterval,
 } from "@/core/sse";
 import { client } from "@/ecosystem/client/client";
 import { IN_MEMORY_REQUESTS } from "@/utils/requests/in-memory-requests";
@@ -25,11 +23,14 @@ import type { Ticker } from "@/utils/timers/create-ticker";
 import type { AnySSEFrame } from "@/utils/types/sse-frame";
 
 import { builtAtImport } from "../helpers/built-at-import";
+import { rawRequest } from "../helpers/raw-request";
 import { schema } from "../helpers/schema";
 import { serveApp } from "../helpers/serve-app";
 import { socketPath } from "../helpers/socket-path";
 import { tick } from "../helpers/tick";
 import { withBoundary } from "../helpers/with-boundary";
+
+type Address = { port: number } | { unix: string };
 
 interface FakeServer {
 	readonly server: Bun.Server<unknown>;
@@ -43,6 +44,7 @@ const DECODER = new TextDecoder();
 const RETURN_NULL = "event: return\ndata: null\n\n";
 const FAILED = 'event: return\ndata: {"status":500,"success":false}\n\n';
 const THROWN = new Error("thrown");
+const IMF_FIXDATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/u;
 
 let errors: Mock<typeof console.error>;
 
@@ -66,7 +68,7 @@ const fakeServer = (): FakeServer => {
 };
 
 const closesWhenIdle = async (
-	address: { port: number } | { unix: string },
+	address: Address,
 	target: string,
 	within: number,
 ): Promise<{ closed: boolean; received: string }> => {
@@ -191,6 +193,38 @@ const zero = (request: Request, server: Bun.Server<unknown>): Response => {
 	return new Response("ok");
 };
 
+const dots = async function* (count: number, pause: number): AsyncGenerator<string> {
+	yield ".";
+
+	for (let i = 1; i < count; i++) {
+		await Bun.sleep(pause);
+
+		yield ".";
+	}
+};
+
+const bunRoute = (request: Request, server: Bun.Server<unknown>): Response => {
+	const { pathname } = new URL(request.url);
+
+	if (pathname === "/zero") {
+		return zero(request, server);
+	}
+
+	return new Response(pathname === "/writing" ? dots(13, 500) : dots(2, 6000));
+};
+
+const bodyOrCut = async (address: Address, target: string): Promise<string> => {
+	try {
+		const result = await ("unix" in address
+			? fetch(`http://localhost${target}`, { unix: address.unix } as RequestInit)
+			: fetch(`http://127.0.0.1:${address.port}${target}`));
+
+		return await result.text();
+	} catch {
+		return "cut";
+	}
+};
+
 const serve = <const Routes extends AnyModule>(mode: "app" | "url", module: Routes) => {
 	const app = new Cudenix(module);
 	const unix = socketPath();
@@ -236,9 +270,8 @@ const gated = (gate: Promise<void>) =>
 
 const windowed = (module: AnyModule) => {
 	const { server, timeouts } = fakeServer();
-	const ticker = keepAliveFor(server);
-	const watch = spyOn(ticker, "watch").mockReturnValue(undefined);
-	const unwatch = spyOn(ticker, "unwatch").mockReturnValue(undefined);
+	const watch = spyOn(keepAlive, "watch").mockReturnValue(undefined);
+	const unwatch = spyOn(keepAlive, "unwatch").mockReturnValue(undefined);
 	const app = new Cudenix(module);
 
 	return {
@@ -300,7 +333,7 @@ describe("core/sse", () => {
 		errors.mockRestore();
 	});
 
-	it("should build no encoder, ticker table, or opening set at import, leaving only the shared keep-alive ticker to an app that never streams", () => {
+	it("should build no encoder or opening set at import, leaving only the shared keep-alive ticker to an app that never streams", () => {
 		expect(builtAtImport("src/core/sse.ts", ["Map", "Set", "TextEncoder", "WeakMap"])).toEqual({
 			Map: 0,
 			Set: 1,
@@ -1727,75 +1760,32 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		});
 
 		it.each([
-			[0, 15_000],
-			[5, 1500],
-			[8, 1500],
-			[9, 3500],
-			[10, 3500],
-			[12, 3500],
-			[13, 5500],
-			[32, 13_500],
-			[33, 15_000],
-			[3600, 15_000],
+			["a unix socket", undefined],
+			["TCP", 4321],
 		])(
-			"should keep a unix stream with idleTimeout %p alive every %p ms",
-			(idleTimeout, interval) => {
-				expect(unixKeepAliveInterval(idleTimeout)).toBe(interval);
+			"should watch a stream served over %s with idleTimeout 1 on the shared keep-alive ticker",
+			async (_, port) => {
+				const { server } = fakeServer();
+				const listened = Object.assign(server, { port });
+
+				LISTEN_SERVERS.set(listened, 1);
+
+				const watch = spyOn(keepAlive, "watch");
+
+				try {
+					const result = await new Cudenix(IDLE_ROUTES).fetch(
+						new Request("http://localhost/finished"),
+						listened,
+					);
+
+					expect(await result.text()).toBe(`data: 1\n\n${RETURN_NULL}`);
+					expect(watch).toHaveBeenCalledTimes(1);
+					expect(keepAlive.interval).toBe(15_000);
+				} finally {
+					watch.mockRestore();
+				}
 			},
 		);
-
-		it.each([1, 2, 3, 4])(
-			"should leave idleTimeout %p at the default interval, since listen refuses it for an app with event streams",
-			(idleTimeout) => {
-				expect(unixKeepAliveInterval(idleTimeout)).toBe(15_000);
-			},
-		);
-
-		it("should pick and cache one shared ticker per server from its transport and idle timeout", () => {
-			const tcp = { port: 4321 } as unknown as Bun.Server<unknown>;
-			const unix = { port: undefined } as unknown as Bun.Server<unknown>;
-			const sameTimeout = { port: undefined } as unknown as Bun.Server<unknown>;
-			const unregistered = { port: undefined } as unknown as Bun.Server<unknown>;
-			const disabled = { port: undefined } as unknown as Bun.Server<unknown>;
-
-			LISTEN_SERVERS.set(tcp, 5);
-			LISTEN_SERVERS.set(unix, 5);
-			LISTEN_SERVERS.set(sameTimeout, 6);
-			LISTEN_SERVERS.set(disabled, 0);
-
-			const ticker = keepAliveFor(unix);
-
-			expect(keepAliveFor(tcp)).toBe(keepAlive);
-			expect(keepAliveFor(disabled)).toBe(keepAlive);
-			expect(ticker.interval).toBe(1500);
-			LISTEN_SERVERS.set(unix, 9);
-
-			expect(keepAliveFor(unix)).toBe(ticker);
-			expect(keepAliveFor(sameTimeout)).toBe(ticker);
-			expect(keepAliveFor(unregistered).interval).toBe(3500);
-			expect(keepAlive.interval).toBe(15_000);
-		});
-
-		it("should watch a stream served over a unix socket on the ticker of its server", async () => {
-			const { server } = fakeServer();
-			const unix = Object.assign(server, { port: undefined });
-
-			LISTEN_SERVERS.set(unix, 7);
-
-			const watch = spyOn(keepAliveFor(unix), "watch");
-
-			try {
-				const result = await new Cudenix(IDLE_ROUTES).fetch(
-					new Request("http://localhost/finished"),
-					unix,
-				);
-
-				expect(await result.text()).toBe(`data: 1\n\n${RETURN_NULL}`);
-				expect(watch).toHaveBeenCalledTimes(1);
-			} finally {
-				watch.mockRestore();
-			}
-		});
 
 		it("should leave the idle timeout alone for a request from the in-memory transport", async () => {
 			const { server, timeouts } = fakeServer();
@@ -1810,124 +1800,96 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 		});
 
 		it(
-			"should let a socket close when idle after every way an event stream ends over TCP, keep a stream quiet for 6 s open past idleTimeout over TCP, and keep a quiet stream open past idleTimeout over a unix socket before and after its first frame, which Bun does not do by itself",
+			"should still see Bun cut a quiet response past idleTimeout, and see it keep a writing one or a connection given a zero timeout open, the same over a unix socket as over TCP, so an event stream stays open past idleTimeout 1 over both while it writes or stays quiet before or after its first frame, and its socket closes when idle after every way it ends",
 			async () => {
 				const WITHIN = 7000;
-				const unix = socketPath();
-				const quietUnix = socketPath();
-				const busyUnix = socketPath();
-				const bare = Bun.serve({
-					fetch: zero,
-					hostname: "127.0.0.1",
-					idleTimeout: 1,
-					port: 0,
-				});
-				const bareUnix = Bun.serve({
-					fetch: zero,
-					idleTimeout: 1,
-					unix,
+				const bunUnix = socketPath();
+				const appUnix = socketPath();
+				const bunOptions = { fetch: bunRoute, idleTimeout: 1 };
+				const bunTcp = Bun.serve({ ...bunOptions, hostname: "127.0.0.1", port: 0 });
+				const bunOverUnix = Bun.serve({
+					...bunOptions,
+					unix: bunUnix,
 				} as unknown as Parameters<typeof Bun.serve>[0]);
-				const busy = Bun.serve({
-					fetch: () =>
-						new Response(
-							new ReadableStream({
-								async pull(controller): Promise<void> {
-									for (let i = 0; i < 12; i++) {
-										await controller.write(".");
-										await Bun.sleep(500);
-									}
-
-									controller.close();
-								},
-								type: "direct",
-							}),
-						),
-					idleTimeout: 1,
-					unix: busyUnix,
-				} as unknown as Parameters<typeof Bun.serve>[0]);
-				const app = new Cudenix(
-					new Module().use(IDLE_ROUTES).sse("GET", "/silent", async function* () {
+				const module = new Module()
+					.use(IDLE_ROUTES)
+					.sse("GET", "/quiet", async function* () {
 						yield { data: 1 };
 
 						await Bun.sleep(6000);
 
 						yield { data: 2 };
-					}),
-				);
-				const { port } = app.listen({ hostname: "127.0.0.1", idleTimeout: 1, port: 0 });
-				const quiet = new Cudenix(
-					new Module()
-						.sse("GET", "/quiet", async function* () {
-							yield { data: 1 };
+					})
+					.sse("GET", "/late", async function* () {
+						await Bun.sleep(6000);
 
-							await Bun.sleep(8500);
+						yield { data: 1 };
+					})
+					.sse("GET", "/writing", async function* () {
+						for (let i = 0; i < 12; i++) {
+							yield { data: i };
 
-							yield { data: 2 };
-						})
-						.sse("GET", "/late", async function* () {
-							await Bun.sleep(8500);
+							await Bun.sleep(500);
+						}
+					});
+				const tcp = new Cudenix(module);
+				const unix = new Cudenix(module);
+				const { port } = tcp.listen({ hostname: "127.0.0.1", idleTimeout: 1, port: 0 });
 
-							yield { data: 1 };
-						}),
-				);
+				unix.listen({ idleTimeout: 1, unix: appUnix });
 
-				quiet.listen({ idleTimeout: 5, unix: quietUnix });
+				const observe = async (bun: Address, app: Address) => {
+					const [bunWriting, bunQuiet, bunZero, writing, quiet, late, ...ended] =
+						await Promise.all([
+							bodyOrCut(bun, "/writing"),
+							bodyOrCut(bun, "/quiet"),
+							closesWhenIdle(bun, "/zero", WITHIN),
+							bodyOrCut(app, "/writing"),
+							bodyOrCut(app, "/quiet"),
+							bodyOrCut(app, "/late"),
+							...["/early", "/empty", "/throws", "/finished", "/broken"].map(
+								async (target) => closesWhenIdle(app, target, WITHIN),
+							),
+						]);
+
+					return {
+						bunQuiet,
+						bunWriting,
+						bunZero: [bunZero.closed, bunZero.received.endsWith("ok")],
+						ended: ended.map(({ closed, received }) => [
+							closed,
+							received.startsWith("HTTP/1.1 "),
+						]),
+						late,
+						quiet,
+						writing,
+					};
+				};
 
 				try {
-					const [cut, kept, late, silent, held, ignored, ...ended] = await Promise.all([
-						(async (): Promise<string> => {
-							try {
-								const result = await fetch("http://localhost/", {
-									unix: busyUnix,
-								} as RequestInit);
+					const expected = {
+						bunQuiet: "cut",
+						bunWriting: ".".repeat(13),
+						bunZero: [false, true],
+						ended: Array.from({ length: 5 }, () => [true, true]),
+						late: `data: 1\n\n${RETURN_NULL}`,
+						quiet: `data: 1\n\ndata: 2\n\n${RETURN_NULL}`,
+						writing: `${Array.from({ length: 12 }, (_, i) => `data: ${i}\n\n`).join("")}${RETURN_NULL}`,
+					};
 
-								await result.text();
-
-								return "complete";
-							} catch {
-								return "cut";
-							}
-						})(),
-						fetch("http://localhost/quiet", { unix: quietUnix } as RequestInit).then(
-							async (result) => result.text(),
-						),
-						fetch("http://localhost/late", { unix: quietUnix } as RequestInit).then(
-							async (result) => result.text(),
-						),
-						fetch(`http://127.0.0.1:${port}/silent`).then(async (result) =>
-							result.text(),
-						),
-						closesWhenIdle({ port: bare.port! }, "/", WITHIN),
-						closesWhenIdle({ unix }, "/", WITHIN),
-						...["/early", "/empty", "/throws", "/finished", "/broken"].map(
-							async (target) => closesWhenIdle({ port: port! }, target, WITHIN),
-						),
-					]);
-
-					expect(cut).toBe("cut");
-					expect(kept).toStartWith("data: 1\n\n:\n\n");
-					expect(kept).toEndWith(`data: 2\n\n${RETURN_NULL}`);
-					expect(late).toStartWith(":\n\n");
-					expect(late).toEndWith(`data: 1\n\n${RETURN_NULL}`);
-					expect(silent).toBe(`data: 1\n\ndata: 2\n\n${RETURN_NULL}`);
-					expect(held.received).toEndWith("ok");
-					expect(held.closed).toBe(false);
-					expect(ignored.received).toEndWith("ok");
-					expect(ignored.closed).toBe(true);
-
-					for (const { closed, received } of ended) {
-						expect(received).toStartWith("HTTP/1.1 ");
-						expect(closed).toBe(true);
-					}
+					expect(
+						await Promise.all([
+							observe({ port: bunTcp.port! }, { port: port! }),
+							observe({ unix: bunUnix }, { unix: appUnix }),
+						]),
+					).toEqual([expected, expected]);
 				} finally {
-					await bare.stop(true);
-					await bareUnix.stop(true);
-					await app.server!.stop(true);
-					await quiet.server!.stop(true);
-					await busy.stop(true);
-					rmSync(busyUnix, { force: true });
-					rmSync(unix, { force: true });
-					rmSync(quietUnix, { force: true });
+					await bunTcp.stop(true);
+					await bunOverUnix.stop(true);
+					await tcp.server!.stop(true);
+					await unix.server!.stop(true);
+					rmSync(bunUnix, { force: true });
+					rmSync(appUnix, { force: true });
 				}
 			},
 			{ timeout: 15_000 },
@@ -2117,7 +2079,7 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			},
 		);
 
-		it("should answer 200 to a HEAD that outlasts the window", async () => {
+		it("should answer 200 to a HEAD that outlasts the window, and leave its Date to Bun", async () => {
 			const gate = Promise.withResolvers<void>();
 
 			using served = windowed(gated(gate.promise));
@@ -2132,9 +2094,40 @@ process.stdout.write(JSON.stringify([decoder.decode(first.value), rest, beats.le
 			gate.resolve();
 
 			expect(result.status).toBe(200);
-			expect(result.headers.has("date")).toBe(true);
+			expect(result.headers.has("date")).toBe(false);
 
 			await result.body?.cancel();
+		});
+
+		it("should get exactly one Date from Bun on a served HEAD that outlasts the window", async () => {
+			const gate = Promise.withResolvers<void>();
+			const watch = spyOn(keepAlive, "watch").mockReturnValue(undefined);
+			const unwatch = spyOn(keepAlive, "unwatch").mockReturnValue(undefined);
+
+			try {
+				await using server = serveApp(gated(gate.promise));
+
+				const pending = rawRequest(server.port, "/fail", {}, "HEAD");
+
+				for (let i = 0; i < 1000 && watch.mock.calls.length === 0; i++) {
+					await Bun.sleep(1);
+				}
+
+				watch.mock.calls.at(-1)![0]();
+				watch.mock.calls.at(-1)![0]();
+
+				const { body, headers, status } = await pending;
+
+				gate.resolve();
+
+				expect(status).toBe(200);
+				expect(headers.get("content-type")).toBe("text/event-stream");
+				expect(headers.get("date")).toMatch(IMF_FIXDATE);
+				expect(body).toEqual(new Uint8Array());
+			} finally {
+				watch.mockRestore();
+				unwatch.mockRestore();
+			}
 		});
 
 		it("should cancel a stream the window opens after something else took the reply and log what the generator throws later", async () => {

@@ -2,7 +2,68 @@ import { describe, expect, it, spyOn } from "bun:test";
 
 import { percentDecode } from "@/utils/encodings/percent-decode";
 
+import { random } from "../../helpers/random";
+
 const CJK = "%E6%97%A5%E6%9C%AC%E8%AA%9E";
+
+const PIECES = [
+	"%",
+	"%%",
+	"%2",
+	"%A",
+	"%Z",
+	"%G1",
+	"%4G",
+	"%41",
+	"%20",
+	"%C3",
+	"%A9",
+	"%E2",
+	"%82",
+	"%AC",
+	"%F0",
+	"%9F",
+	"%ED",
+	"%A0",
+	"%C0",
+	"%80",
+	"%FF",
+	"%F8",
+	"a",
+	"F",
+	"é",
+	"Ā",
+	"€",
+	"😀",
+];
+
+const bunDecode = (value: string): null | string => new Bun.CookieMap(`a=${value}`).get("a");
+
+const mismatches = (values: Iterable<string>): string[] => {
+	const found: string[] = [];
+
+	for (const value of values) {
+		if (percentDecode(value) !== bunDecode(value)) {
+			found.push(value);
+		}
+	}
+
+	return found;
+};
+
+const sequences = function* (): Generator<string> {
+	for (const first of PIECES) {
+		yield first;
+
+		for (const second of PIECES) {
+			yield first + second;
+
+			for (const third of PIECES) {
+				yield first + second + third;
+			}
+		}
+	}
+};
 
 const countNativeCalls = (value: string): { calls: number; decoded: string } => {
 	const spy = spyOn(globalThis, "decodeURIComponent");
@@ -64,90 +125,115 @@ describe("percentDecode", () => {
 			["%C3a%A9", "�a�"],
 			["%C3%C3%A9", "�é"],
 			["%E2%82%41", "�A"],
-			["%C3%ZZ", "��"],
-			["%C3%AG", "��"],
-			["%C3%A", "��A"],
-			["%C3%Ā1", "��1"],
-			["%C3%AĀ", "���"],
-			["%C3%éa", "��a"],
-			["%E2%82%€", "���"],
+			["%C3%A9%A9", "é�"],
 		] as const)("should replace the truncated sequence %j with %j", (encoded, expected) => {
 			expect(percentDecode(encoded)).toBe(expected);
 		});
 
 		it.each([
-			["%", "�"],
-			["%A", "�A"],
-			["a%ZZb", "a�b"],
-			["%G1", "�"],
-			["%1G", "�"],
-			["%%20", "�0"],
-		] as const)("should replace the broken escape %j with %j", (encoded, expected) => {
-			expect(percentDecode(encoded)).toBe(expected);
+			["%C3%ZZ", "�%ZZ"],
+			["%C3%AG", "�%AG"],
+			["%C3%A", "�%A"],
+			["%C3%Ā1", "�%Ā1"],
+			["%C3%AĀ", "�%AĀ"],
+			["%C3%éa", "�%éa"],
+			["%E2%82%€", "�%€"],
+			["%E0%A4%A", "�%A"],
+			["%FF%A", "�%A"],
+		] as const)(
+			"should replace the truncated sequence in %j and keep the broken escape after it literal, giving %j",
+			(encoded, expected) => {
+				expect(percentDecode(encoded)).toBe(expected);
+			},
+		);
+
+		it.each([
+			["%", "%"],
+			["%A", "%A"],
+			["a%", "a%"],
+			["100%", "100%"],
+			["50%_off", "50%_off"],
+			["a%ZZb", "a%ZZb"],
+			["%G1", "%G1"],
+			["%1G", "%1G"],
+			["%%", "%%"],
+			["%%20", "% "],
+			["%%41", "%A"],
+			["%41%", "A%"],
+			["a%2Fb%", "a/b%"],
+		] as const)(
+			"should keep the broken escape in %j literal and decode the rest as %j",
+			(encoded, expected) => {
+				expect(percentDecode(encoded)).toBe(expected);
+			},
+		);
+
+		it.each([
+			"%éa",
+			"%Ã©x",
+			"%Āx",
+			"%€x",
+			"%０１",
+			"%😀x",
+			"%1é",
+			"%2Ā",
+			"%Gé",
+			"%%é",
+			"%1€x",
+			"%A０x",
+			"%1😀x",
+			"%é",
+			"a%Ā",
+			"%€",
+			"%😀",
+			"%1😀",
+			"%ࠀx",
+			"%Aࠀ",
+			"%𐀀x",
+			"%🐀x",
+			"%🟿x",
+			"a%\u0080",
+			"%\u0080Ax",
+			"%A\u0080x",
+			"%\u007Féx",
+		])("should keep %j unchanged when a non-ASCII character cuts its escape", (encoded) => {
+			expect(percentDecode(encoded)).toBe(encoded);
 		});
 
 		it.each([
-			["%éa", "�a"],
-			["%Ã©x", "�©x"],
-			["%Āx", "�x"],
-			["%€x", "��x"],
-			["%０１", "��１"],
-			["%😀x", "���x"],
-			["%\uD800x", "��x"],
-		] as const)(
-			"should replace %j with %j, consuming two UTF-8 bytes of the character after '%'",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
+			["%\uD800x", "%�x"],
+			["%1\uDC00x", "%1�x"],
+			["%\uD800", "%�"],
+		])(
+			"should keep the lone surrogate of %j after a literal '%', where Bun.CookieMap gives %j: documented limit",
+			(encoded, replaced) => {
+				expect(percentDecode(encoded)).toBe(encoded);
+				expect(bunDecode(encoded)).toBe(replaced);
 			},
 		);
+	});
 
-		it.each([
-			["%1é", "��"],
-			["%2Ā", "��"],
-			["%Gé", "��"],
-			["%%é", "��"],
-			["%1€x", "���x"],
-			["%A０x", "���x"],
-			["%1😀x", "����x"],
-			["%1\uDC00x", "���x"],
-		] as const)(
-			"should replace %j with %j, consuming one ASCII character and the first UTF-8 byte of the character after it",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
-			},
-		);
+	describe("parity with Bun.CookieMap", () => {
+		it("should match Bun.CookieMap on every sequence of up to three malformed and valid pieces", () => {
+			expect(mismatches(sequences())).toEqual([]);
+		});
 
-		it.each([
-			["%é", "�"],
-			["a%Ā", "a�"],
-			["%€", "��"],
-			["%\uD800", "��"],
-			["%😀", "���"],
-			["%1😀", "����"],
-		] as const)(
-			"should replace %j with %j when the cut character ends the value",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
-			},
-		);
+		it("should match Bun.CookieMap on long generated values that reach the native decoder", () => {
+			const next = random(424_242);
+			const values: string[] = [];
 
-		it.each([
-			["%ࠀx", "��x"],
-			["%Aࠀ", "���"],
-			["%𐀀x", "���x"],
-			["%🐀x", "���x"],
-			["%🟿x", "���x"],
-			["a%\u0080", "a�"],
-			["%\u0080Ax", "�Ax"],
-			["%A\u0080x", "��x"],
-			["%\u007Féx", "��x"],
-			["%C3%A9%A9", "é�"],
-		] as const)(
-			"should replace %j with %j at the bounds of each UTF-8 length and of ASCII",
-			(encoded, expected) => {
-				expect(percentDecode(encoded)).toBe(expected);
-			},
-		);
+			for (let iteration = 0; iteration < 20_000; iteration++) {
+				let value = "";
+
+				for (let piece = 6 + Math.floor(next() * 14); piece > 0; piece--) {
+					value += PIECES[Math.floor(next() * PIECES.length)];
+				}
+
+				values.push(value);
+			}
+
+			expect(mismatches(values)).toEqual([]);
+		});
 	});
 
 	describe("native decoder path", () => {
@@ -229,7 +315,7 @@ describe("percentDecode", () => {
 			[
 				"a long dense value ending in a cut escape",
 				`${"a%20".repeat(12)}%2`,
-				`${"a ".repeat(12)}�2`,
+				`${"a ".repeat(12)}%2`,
 			],
 			[
 				"sparse escapes across a long value",

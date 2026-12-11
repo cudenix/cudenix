@@ -11,15 +11,26 @@ describe("utils/paths/cover-keys", () => {
 		["/files/...path", ["/files/*"]],
 		["/files/...path?", ["/files", "/files/*"]],
 		["/café", ["/caf%C3%A9", "/caf%c3%a9"]],
-		["/a:b", ["/*"]],
-		["/v1/:id/books:batchGet", ["/v1/:id/*"]],
 		["/*draft", ["/*"]],
 	] as const)("should cover %p with the Bun route keys that reach it", (path, keys) => {
 		expect(coverKeys(path)).toEqual([...keys]);
 	});
 
 	it.each([
-		["a:b", true],
+		["/a:b", ["/a:b"]],
+		["/opens/09:30", ["/opens/09:30"]],
+		["/v1/:id/books:batchGet", ["/v1/:id/books:batchGet"]],
+		["/:id/v:id", ["/:id/v:id"]],
+	] as const)(
+		"should cover %p with its literal key, since Bun reads a colon inside a segment literally",
+		(path, keys) => {
+			expect(coverKeys(path)).toEqual([...keys]);
+		},
+	);
+
+	it.each([
+		["a:b", false],
+		["09:30", false],
 		["*x", true],
 		[":a", false],
 		["a", false],

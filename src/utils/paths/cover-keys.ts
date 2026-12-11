@@ -13,8 +13,7 @@ const coverSegment = (segment: string): string[] => {
 	return upper === lower ? [upper] : [upper, lower];
 };
 
-export const isPatternSegment = (segment: string): boolean =>
-	segment.startsWith("*") || segment.indexOf(":") > 0;
+export const isPatternSegment = (segment: string): boolean => segment.startsWith("*");
 
 export const coverKeys = (path: string): string[] => {
 	const segments = path.split("/");
@@ -25,7 +24,7 @@ export const coverKeys = (path: string): string[] => {
 		const segment = segments[i]!;
 		const isOptional = segment.endsWith("?");
 
-		// Bun reads a ":" inside a segment as a param and a leading "*" as a wildcard, so the cover closes there and catches more, never less
+		// Bun reads a leading "*" as a wildcard, so the cover closes there and catches more, never less
 		if (segment.startsWith("...") || isPatternSegment(segment)) {
 			const wildcards = keys.map((key) => `${key}/*`);
 

@@ -41,7 +41,6 @@ const OPTIONAL_FILES = [
 	"src/utils/headers/media-types.ts",
 	"src/utils/files/is-path-file.ts",
 	"src/utils/files/is-missing-file.ts",
-	"src/utils/headers/http-date.ts",
 ];
 
 const filesOf = (root: string): string[] => [
@@ -99,6 +98,8 @@ const SCENARIOS: readonly Scenario[] = [
 	scenario("204 empty", () => undefined),
 	scenario("path file", () => Bun.file(import.meta.path)),
 	scenario("json served", () => OBJECT, true),
+	scenario("text served", () => "hello world", true),
+	scenario("path file served", () => Bun.file(import.meta.path), true),
 ];
 
 const loadSubject = async (root: string, copy: string): Promise<Subject> => {
@@ -170,21 +171,23 @@ await runBench<Subject, Input>({
 		{
 			decided: true,
 			load: loadSubject,
-			name: "unservable check on every HEAD",
+			name: "unservable check on every in-memory HEAD",
 			root: () =>
 				patchedRoot(currentRoot, HEAD, [
 					[
-						`	if (isPathFile(content)) {
+						`	if (!served && isPathFile(content)) {
 		const failed = unservableFile(content);
 
 		if (failed !== undefined) {
 			return failed;
 		}
 	}`,
-						`	const failed = unservableFile(content);
+						`	if (!served) {
+		const failed = unservableFile(content);
 
-	if (failed !== undefined) {
-		return failed;
+		if (failed !== undefined) {
+			return failed;
+		}
 	}`,
 					],
 				]),

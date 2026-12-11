@@ -3,7 +3,6 @@ import type { AsyncLocalStorage } from "node:async_hooks";
 import { logError } from "@/core/guard";
 import type { AnyFail, AnyOk } from "@/core/reply";
 import type { SSEGenerator } from "@/core/route";
-import { BUN_IDLE_TIMEOUT, LISTEN_SERVERS } from "@/core/servers";
 import { isAbort } from "@/utils/requests/is-abort";
 import { serializeFrame, serializeReturn } from "@/utils/sse/serialize-frame";
 import { createTicker, type Ticker } from "@/utils/timers/create-ticker";
@@ -30,7 +29,6 @@ let ENCODER: TextEncoder;
 let KEEP_ALIVE: Uint8Array;
 let FAILED: Uint8Array;
 const KEEP_ALIVE_INTERVAL = 15_000;
-const IDLE_TICK = 4;
 const WINDOW_TICKS = 2;
 
 // node:async_hooks would cost every import of the root 0.1 ms, so the first served stream loads it
@@ -38,8 +36,6 @@ let asyncStorage: typeof AsyncLocalStorage | undefined;
 
 export const keepAlive = createTicker(KEEP_ALIVE_INTERVAL);
 
-let tickers: Map<number, Ticker>;
-let serverTickers: WeakMap<Bun.Server<unknown>, Ticker>;
 // nothing reads a stream inside its first-frame window, so the window pins its beat until it ends
 let OPENING: Set<DirectBeat>;
 
@@ -52,45 +48,7 @@ const prepare = (): void => {
 	ENCODER = new TextEncoder();
 	KEEP_ALIVE = ENCODER.encode(":\n\n");
 	FAILED = ENCODER.encode('event: return\ndata: {"status":500,"success":false}\n\n');
-	tickers = new Map([[KEEP_ALIVE_INTERVAL, keepAlive]]);
-	serverTickers = new WeakMap();
 	OPENING = new Set();
-};
-
-export const unixKeepAliveInterval = (idleTimeout: number): number => {
-	const ticks = Math.ceil(idleTimeout / IDLE_TICK);
-
-	// Bun ignores server.timeout on a unix socket and closes it on the 4 s tick that ends ceil(T / 4) ticks after the last write; a comment goes out within two intervals, with a second to spare
-	return ticks < 2
-		? KEEP_ALIVE_INTERVAL
-		: Math.min(KEEP_ALIVE_INTERVAL, ((ticks - 1) * IDLE_TICK - 1) * 500);
-};
-
-const tickerFor = (interval: number): Ticker => {
-	let ticker = tickers.get(interval);
-
-	if (ticker === undefined) {
-		ticker = createTicker(interval);
-		tickers.set(interval, ticker);
-	}
-
-	return ticker;
-};
-
-export const keepAliveFor = (server: Bun.Server<unknown>): Ticker => {
-	prepare();
-
-	let ticker = serverTickers.get(server);
-
-	if (ticker === undefined) {
-		ticker =
-			server.port === undefined
-				? tickerFor(unixKeepAliveInterval(LISTEN_SERVERS.get(server) ?? BUN_IDLE_TIMEOUT))
-				: keepAlive;
-		serverTickers.set(server, ticker);
-	}
-
-	return ticker;
 };
 
 const ignore = (): void => undefined;

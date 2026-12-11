@@ -49,7 +49,7 @@ export const deriveHeadRoutes = (compiled: Partial<Record<HttpMethod, CompiledRo
 };
 
 export const toHead = (response: Response, content: unknown, served: boolean): Response => {
-	if (isPathFile(content)) {
+	if (!served && isPathFile(content)) {
 		const failed = unservableFile(content);
 
 		if (failed !== undefined) {
@@ -57,16 +57,16 @@ export const toHead = (response: Response, content: unknown, served: boolean): R
 		}
 	}
 
-	const { headers } = response;
-
-	// Bun drops the implicit content-type of a HEAD reply; reading headers before body keeps the ones it already knows
-	if (typeof content === "string" && !headers.has("content-type")) {
-		headers.set("content-type", TEXT_PLAIN_TYPE);
+	if (served) {
+		// Bun consumes a non-empty text, bytes or stream body of a HEAD it serves, unlike a Blob or Bun.file, so a Response a route may return again goes on a copy
+		return content === response ? copyResponse(response) : response;
 	}
 
-	if (served) {
-		// the Date of each HEAD goes on a copy of a Response a route may return again
-		return content === response ? copyResponse(response) : response;
+	const { headers } = response;
+
+	// a Response built in memory names no type for a string, which Bun names once it serves it unless it is empty
+	if (typeof content === "string" && content !== "" && !headers.has("content-type")) {
+		headers.set("content-type", TEXT_PLAIN_TYPE);
 	}
 
 	const head = new Response(undefined, {

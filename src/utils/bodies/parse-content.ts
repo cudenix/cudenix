@@ -38,7 +38,6 @@ export const parseContent = (response: Response): MaybePromise<unknown> => {
 		return undefined;
 	}
 
-	// Bun drops the implicit content-type of a FormData, Blob or URLSearchParams body once body is read first
 	const contentType = response.headers.get("content-type");
 
 	if (contentType === null || contentType === "") {
