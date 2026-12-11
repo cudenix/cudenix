@@ -70,10 +70,13 @@
 	"scripts": {
 		"bench:verify": "status=0; for bench in $(find bench -name '*.bench.ts' | sort); do bun \"$bench\" --verify-variants || { echo \"FAIL $bench\"; status=1; }; done; exit $status",
 		"build": "bun --bun scripts/build.ts",
-		"check": "oxfmt --check && oxlint --disable-nested-config",
-		"format": "oxfmt",
+		"check": "bun run fmt:check && bun run lint && bun run typecheck",
+		"fmt": "oxfmt",
+		"fmt:check": "oxfmt --check",
+		"lint": "oxlint --disable-nested-config",
+		"lint:fix": "oxlint --disable-nested-config --fix",
 		"prepublishOnly": "bun run check && bun run test && bun run build",
-		"test": "bun run typecheck && bun --bun scripts/check-coverage.ts",
+		"test": "bun --bun scripts/check-coverage.ts",
 		"typecheck": "bun check --no-script && bun check --no-script --exactOptionalPropertyTypes false"
 	},
 	"devDependencies": {
